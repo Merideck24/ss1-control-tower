@@ -9,7 +9,7 @@ import { DAY } from '../shared/util.ts';
 
 export type Lifecycle = 'sin_deposito' | 'nuevo' | 'activo' | 'en_riesgo' | 'inactivo' | 'reactivado';
 export const LIFECYCLE_LABELS: Record<Lifecycle, string> = {
-  sin_deposito: 'Registrado sin depósito', nuevo: 'Nuevo (FTD ≤ 14 d)', activo: 'Activo (≤ 14 d)', en_riesgo: 'En riesgo (15–30 d)', inactivo: 'Inactivo (> 30 d)', reactivado: 'Reactivado',
+  sin_deposito: 'Activación (sin depósito)', nuevo: 'Nuevo (FTD ≤ 14 d)', activo: 'Activo (≤ 14 d)', en_riesgo: 'En riesgo (15–30 d)', inactivo: 'Inactivo (> 30 d)', reactivado: 'Reactivado',
 };
 export const LIFECYCLE_WINDOWS = { newDays: 14, activeDays: 14, riskDays: 30, gapForReactivationDays: 30 };
 

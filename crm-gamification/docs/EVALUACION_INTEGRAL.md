@@ -66,33 +66,34 @@
 
 ## 4. Resultados sobre la demo (1.223 jugadores)
 
-**Jugadores por etapa**
+**Jugadores por etapa** (recalculado el 29 de noviembre con la categoría «Activación = sin depósito» y el reto de bienvenida con depósito mínimo)
 
 | Etapa | Jugadores | Lectura |
 |---|---:|---|
-| Verificación | 187 | 15 %: el recorrido de recordatorio de KYC ya los cubre |
-| Primer depósito | 562 | **46 %**: el mayor cuello de botella del embudo |
-| Activación | 64 | |
-| Hábito | 79 | |
-| Fidelizado | 103 | |
-| En riesgo | 89 | Candidatos al reto o regalo de regreso |
-| Inactivo | 64 | |
-| Reactivado | 8 | |
+| Activación (sin depósito) | 675 | **55 %**: 113 con KYC pendiente y 562 verificados que pueden depositar. Es el mayor cuello de botella |
+| Nuevo (FTD ≤ 14 d) | 72 | |
+| Hábito | 94 | |
+| Fidelizado | 127 | |
+| En riesgo | 98 | Candidatos al reto o regalo de regreso |
+| Inactivo | 75 | |
+| Reactivado | 15 | |
 | Pausa por juego responsable | 19 | Solo servicio; ningún incentivo |
 | Baja | 48 | Ningún contacto de marketing |
+
+Antes, 74 jugadores que ya habían depositado pero tenían el KYC pendiente quedaban en «Verificación». Ahora se clasifican por su actividad y siguen recibiendo el recordatorio de KYC.
 
 **Acciones proactivas**
 
 | Acción | Listas | Bloqueadas |
 |---|---:|---:|
-| Invitar al primer depósito | 517 | 45 |
-| Invitar a un concurso | 225 | 25 |
+| Invitar al primer depósito (Activación, KYC verificado) | 517 | 45 |
+| Invitar a un concurso | 274 | 28 |
 | Recordar KYC (servicio) | 187 | 0 |
-| Reto de regreso | 111 | 10 |
-| Cerca del siguiente nivel | 77 | 4 |
-| Invitar al reto de bienvenida | 52 | 11 |
-| Sugerir compartir un logro | 48 | 2 |
-| Regalo de regreso | 38 | 1 |
+| Reto de regreso | 127 | 10 |
+| Cerca del siguiente nivel | 91 | 5 |
+| Invitar al reto de bienvenida | 59 | 11 |
+| Sugerir compartir un logro | 46 | 4 |
+| Regalo de regreso | 40 | 5 |
 | Solo servicio (juego responsable) | 19 | 0 |
 | «Te falta poco» en un reto | 6 | 0 |
 
@@ -129,7 +130,7 @@ El impacto todavía no tiene jugadores maduros: D7 exige 14 días desde la expos
 1. **Conectar las recomendaciones a recorridos:** regalo por vencer, «te falta poco», reto de regreso e invitaciones. Se haría con eventos internos que el Constructor dispare con política, topes y grupo de control. Hoy son automáticas solo las de KYC, bono de bienvenida, nivel e intervención de juego responsable.
 2. **Precalcular etapa y acciones en el worker** y guardar el cambio de etapa como evento (`route.stage_changed`), para medir el tránsito entre etapas.
 3. **Agregar grupo de control** a «Primeros pasos» en su próxima versión: hoy es la tarea «Medición» de la cola.
-4. **Atacar el cuello de botella «Primer depósito»** (46 %) con un experimento con grupo de control sobre la invitación, sin aumentar la presión: los topes se mantienen.
+4. **Atacar el cuello de botella «Activación»** (55 %, sin depósito) con un experimento con grupo de control sobre la invitación, sin aumentar la presión: los topes se mantienen.
 5. **Dependencias de SS1:**
    - mecanismo de sorteo autorizado;
    - eventos `player.activity` del sitio;

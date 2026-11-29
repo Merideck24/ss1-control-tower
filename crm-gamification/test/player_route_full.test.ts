@@ -38,26 +38,26 @@ const A = { id: 'ana@ss1', tenant_id: T }, B = { id: 'beto@ss1', tenant_id: T };
 test('Ruta completa: un jugador recorre todas las etapas; acciones proactivas, efectos y cifras cuadran', async () => {
   const w = world();
   const P = 'ruta_01';
-  // ── 1. Registro → verificación pendiente: solo acción de servicio ──
+  // ── 1. Registro sin depósito ni KYC: Activación (KYC pendiente); solo acción de servicio ──
   onboard(w.app, w.clock, P, T, { verify: false });
   let r = await w.rt(P);
-  assert.equal(r.stage, 'verificacion');
+  assert.deepEqual([r.stage, r.substage], ['activacion', 'kyc_pendiente']);
   assert.deepEqual(w.ids(r), ['kyc_reminder']);
   assert.equal(r.actions[0].kind, 'servicio');
   assert.ok(w.app.runtime.instances(T, { player_id: P, journey_id: 'j1_verification' }).length, 'recorrido de verificación iniciado');
   // ── 2. Verificado sin depósito: invitar al primer depósito ──
   w.send(P, 'player.verified', { kyc_status: 'verified' });
   r = await w.rt(P);
-  assert.equal(r.stage, 'primer_deposito');
+  assert.deepEqual([r.stage, r.substage], ['activacion', 'kyc_verificado'], 'verificado y sin depósito: sigue en Activación');
   // los recorridos de bienvenida ya usaron los topes de marketing del día: la invitación espera
   assert.deepEqual(r.actions.map((a: any) => [a.id, a.status, a.blocked_by]), [['ftd_invite', 'bloqueada', ['frequency_cap']]]);
   w.advance(D);
   r = await w.rt(P);
   assert.deepEqual(r.actions.map((a: any) => [a.id, a.status]), [['ftd_invite', 'lista']], 'al día siguiente se libera el tope');
-  // ── 3. Primer depósito: activación; invitación al reto de bienvenida ──
+  // ── 3. Primer depósito: Nuevo; invitación al reto de bienvenida ──
   w.send(P, 'deposit.settled', { deposit_id: 'dep1', amount_minor: 5_000_000, currency: 'COP' });
   r = await w.rt(P);
-  assert.equal(r.stage, 'activacion');
+  assert.equal(r.stage, 'nuevo');
   assert.ok(r.actions.some((a: any) => a.id === 'challenge_invite:reto_primeros_pasos' && a.status === 'lista'), JSON.stringify(r.actions));
   // regalo de bienvenida aprobado por otra persona, que vence pronto
   w.app.gifts.saveDraft(A, { id: 'regalo_bienvenida', brand_id: 'rumbawin', name: 'Regalo de bienvenida', message: 'Gracias por unirte', reward: { xp: 100, coins: 30 }, audience: { players: [P] }, max_recipients: 10, expires_at: new Date(w.clock.now().getTime() + D).toISOString() } as never);
@@ -163,7 +163,7 @@ test('Ruta: sin consentimiento de marketing, las acciones de marketing aparecen 
   w.send('sin_cons', 'rg.status_changed', { status: 'none' });
   w.send('sin_cons', 'player.verified', { kyc_status: 'verified' });
   const r = await w.rt('sin_cons');
-  assert.equal(r.stage, 'primer_deposito');
+  assert.equal(r.stage, 'activacion');
   assert.equal(r.actions[0].status, 'bloqueada');
   assert.ok(r.actions[0].blocked_by.some((x: string) => x.startsWith('no_marketing_consent')), JSON.stringify(r.actions[0]));
 });
@@ -178,7 +178,8 @@ test('Ruta: definición completa de etapas, distribución por etapa y permisos',
   for (const s of st) for (const k of ['entry', 'goal', 'exit', 'kpi']) assert.ok(s[k]?.length > 5, `${s.key}.${k}`);
   const dist = (await w.call('GET', '/route/distribution', 'crm_analyst')).body;
   const by = Object.fromEntries(dist.stages.map((x: any) => [x.key, x.players]));
-  assert.deepEqual([by.primer_deposito, by.activacion, by.pausa_jr], [1, 1, 1]);
+  // d1 verificado sin depósito → Activación; d2 con depósito → Nuevo; d3 en pausa
+  assert.deepEqual([by.activacion, by.nuevo, by.pausa_jr], [1, 1, 1]);
   // regresión: leer la ruta desde el backoffice no cuenta como exposición al reto (sesgaría el impacto)
   const before = w.app.challenges.exposures(T, 'reto_diario_explora').length;
   for (const p of ['d1', 'd2']) await w.call('GET', `/players/${p}/route`, 'crm_analyst');
@@ -197,5 +198,8 @@ test('Reto de bienvenida: exige al menos un depósito, no exige KYC', async () =
   assert.throws(() => w.app.challenges.saveDraft(A, { ...w.app.challenges.get(T, 'reto_primeros_pasos')!, id: 'reto_mal_dep', min_deposits: 50 } as never), /entre 0 y 10/);
   w.send('dep0', 'deposit.settled', { deposit_id: 'd0', amount_minor: 1_000_000, currency: 'COP' });
   assert.deepEqual(view().ineligible, [], 'con un depósito y sin KYC: disponible');
+  const rr = await w.rt('dep0');
+  assert.equal(rr.stage, 'nuevo', 'con depósito ya no es Activación, aunque falte el KYC');
+  assert.ok(rr.actions.some((a: any) => a.id === 'kyc_reminder'), 'sigue el recordatorio de KYC');
   assert.equal((await w.call('POST', '/players/dep0/challenges/reto_primeros_pasos/enroll', 'support', { notify: false })).status, 200);
 });

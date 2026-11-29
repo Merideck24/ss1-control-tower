@@ -15,7 +15,7 @@ test('Ruta del jugador: tareas proactivas, etapas y acciones en Perfil 360', asy
   await p.waitForFunction(() => /Tareas proactivas para el equipo/.test(document.querySelector('#view')?.textContent ?? ''), null, { timeout: 30000 });
   const tower = await p.innerText('#view');
   ok('T.1', /Tareas proactivas para el equipo/.test(tower) && /sorteo de demostración/i.test(tower), 'cola de tareas con el aviso del sorteo');
-  ok('T.2', /jugadores por etapa/i.test(tower) && /Primer depósito/.test(tower) && /En riesgo/.test(tower), 'distribución por etapa');
+  ok('T.2', /jugadores por etapa/i.test(tower) && /Activación \(sin depósito\)/.test(tower) && /Nuevo/.test(tower) && /En riesgo/.test(tower), 'distribución por etapa');
   ok('T.3', /listas/.test(tower), 'acciones proactivas listas y bloqueadas');
   let vs = await axeRun(p); ok('T.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones');
   // Perfil 360 de un jugador en riesgo
@@ -26,6 +26,10 @@ test('Ruta del jugador: tareas proactivas, etapas y acciones en Perfil 360', asy
   ok('P.1', /Ruta del jugador/.test(prof) && /En riesgo/.test(prof), 'etapa visible');
   ok('P.2', /Objetivo:/.test(prof) && /KPI:/.test(prof), 'definición de la etapa');
   ok('P.3', /Acciones proactivas/.test(prof) && /(Lista|Bloqueada)/.test(prof) && /regreso/i.test(prof), 'acciones de regreso');
+  const pa = await p.evaluate(async () => { const h = { 'x-tenant-id': 'tenant-rumbawin', 'x-roles': 'crm_analyst', 'x-actor': 'qa@ss1' }; const ps = await (await fetch('/api/players?limit=400', { headers: h })).json(); for (const x of ps) { if (x.deposits_minor) continue; const r = await (await fetch(`/api/players/${x.player_id}/route`, { headers: h })).json(); if (r.stage === 'activacion') return x.player_id; } return null; });
+  await p.goto(PAGE + `#/perfil-360?rol=crm_analyst&jugador=${pa}`); await p.reload(); await p.waitForSelector('#proute h2', { timeout: 60000 });
+  const pat = await p.innerText('#proute');
+  ok('P.4', /Activación \(sin depósito\)/.test(pat) && /KYC (pendiente|verificado)/.test(pat), `sin depósito → Activación: ${pa}`);
   vs = await axeRun(p); ok('P.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones');
   const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await m.goto(PAGE + '#/control-tower?rol=tenant_admin'); await m.waitForSelector('#tabs [data-k]', { timeout: 90000 }); await settle(m);

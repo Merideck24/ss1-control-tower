@@ -1,6 +1,6 @@
 # Ruta del jugador y ciclo de vida · SS1 CRM & Loyalty
 
-**Estado al 29 de noviembre de 2026.** Esta es la definición vigente de la ruta del jugador. Está implementada en `src/gamification/route.ts` (`ROUTE_STAGES`, `playerRoute`, `operatorTasks`) y se prueba de punta a punta en `test/player_route_full.test.ts`. La evaluación completa está en [EVALUACION_INTEGRAL.md](EVALUACION_INTEGRAL.md).
+**Estado al 29 de noviembre de 2026.** Categoría CRM: todo jugador registrado **sin depósito** está en **Activación** (con sub-etapa «KYC pendiente» o «KYC verificado»); tras el primer depósito pasa a **Nuevo**. Esta es la definición vigente de la ruta del jugador. Está implementada en `src/gamification/route.ts` (`ROUTE_STAGES`, `playerRoute`, `operatorTasks`) y se prueba de punta a punta en `test/player_route_full.test.ts`. La evaluación completa está en [EVALUACION_INTEGRAL.md](EVALUACION_INTEGRAL.md).
 
 ## 1. Qué une la ruta
 
@@ -20,7 +20,7 @@ El juego responsable manda sobre todo. Con restricción, caso de riesgo abierto 
 
 ```mermaid
 flowchart LR
-  R[Registro] --> V[Verificación KYC] --> F[Primer depósito] --> A[Activación] --> H[Hábito] --> L[Fidelizado]
+  R[Registro] --> A[Activación: sin depósito<br/>KYC pendiente o verificado] --> N[Nuevo: FTD ≤ 14 d] --> H[Hábito] --> L[Fidelizado]
   H --> ER[En riesgo]
   L --> ER
   ER --> I[Inactivo]
@@ -36,9 +36,8 @@ flowchart LR
 | Etapa | Entra cuando | Objetivo | Mecánicas | Sale cuando | KPI |
 |---|---|---|---|---|---|
 | **Registro** | Sin registro confirmado (alta incompleta o falta el evento del PAM) | Datos y consentimiento | Ninguna con recompensa: el reto de bienvenida se abre con el primer depósito | KYC en curso o verificado | Registro → KYC verificado en 72 h |
-| **Verificación (KYC)** | Registrado con KYC pendiente o rechazado en el PAM | Verificar la identidad | Ninguna con incentivo: sin KYC no hay bonos | `player.verified` | Tiempo a KYC; % verificados |
-| **Primer depósito** | Verificado y sin depósitos | Primer depósito (FTD) | Bono de bienvenida (presupuesto y política); regalo de bienvenida sin depósito | `deposit.settled` | Verificado → FTD en 7 días |
-| **Activación** | FTD hace ≤ 14 días y reto de bienvenida sin completar | Primeras apuestas, conocer las mecánicas | Reto secuencial «Primeros pasos» (requiere al menos un depósito; no exige KYC), mini-juego gratis, torneo con inscripción | Completa el reto de bienvenida o pasan 14 días | Finalización del reto de bienvenida; D7 |
+| **Activación (sin depósito)** | Registrado y sin ningún depósito confirmado, con KYC pendiente o verificado. Categoría CRM «Activación» | Verificar la identidad si falta y hacer el primer depósito (FTD) | Con KYC pendiente: ninguna con incentivo. Con KYC verificado: bono de bienvenida (presupuesto y política). Regalo de bienvenida sin depósito | `deposit.settled` (pasa a Nuevo) | Registro → FTD en 7 días; registro → KYC en 72 h |
+| **Nuevo** | FTD hace ≤ 14 días y reto de bienvenida sin completar | Primeras apuestas, conocer las mecánicas | Reto secuencial «Primeros pasos» (requiere al menos un depósito; no exige KYC), mini-juego gratis, torneo con inscripción | Completa el reto de bienvenida o pasan 14 días | Finalización del reto de bienvenida; D7 |
 | **Hábito** | Activo (actividad ≤ 14 días), nivel de entrada (Bronce) | Volver con regularidad sin presionar el gasto | Retos diarios y semanales sin depósito, torneos y clasificaciones, tienda, predicciones gratis | Llega a Plata o cae a En riesgo | Días activos por semana; D30; incremento contra control |
 | **Fidelizado** | Activo y nivel Plata o superior | Reconocimiento y pertenencia | Logros y tarjetas, concursos sin compra, regalos de nivel | Cae a En riesgo | Retención D30; participación en concursos |
 | **En riesgo** | 15 a 30 días sin actividad | Volver sin incentivar el gasto | Reto de regreso sin depósito ni apuesta; regalo de regreso (XP o monedas) | Vuelve (Reactivado) o pasa de 30 días (Inactivo) | Regreso en 14 días contra control |
@@ -59,14 +58,14 @@ Cada acción se **verifica contra la política** antes de mostrarse.
 
 | Acción | Etapa | Condición | Tipo | Mecánica | Hoy |
 |---|---|---|---|---|---|
-| Recordar la verificación | Registro, Verificación | KYC no verificado | Servicio | Recorrido `j1_verification` | **Automática** (recorrido, 24 h) |
-| Invitar al primer depósito | Primer depósito | Verificado sin depósitos | Marketing con incentivo | Bono de bienvenida | Automática para el bono (`jx_welcome_bonus`); la invitación es recomendación |
-| Invitar al reto de bienvenida | Activación | FTD reciente, reto sin inscripción | Marketing | Retos | Recomendación |
-| «Te falta poco» | Activación, Hábito | Reto inscrito con ≥ 50 % de avance | Marketing | Retos | Recomendación (el aviso en vivo al jugador sí es automático) |
+| Recordar la verificación | Cualquier etapa activa | KYC no verificado (también si ya depositó) | Servicio | Recorrido `j1_verification` | **Automática** (recorrido, 24 h) |
+| Invitar al primer depósito | Activación | KYC verificado y sin depósitos | Marketing con incentivo | Bono de bienvenida | Automática para el bono (`jx_welcome_bonus`); la invitación es recomendación |
+| Invitar al reto de bienvenida | Nuevo | FTD reciente, reto sin inscripción | Marketing | Retos | Recomendación |
+| «Te falta poco» | Nuevo, Hábito | Reto inscrito con ≥ 50 % de avance | Marketing | Retos | Recomendación (el aviso en vivo al jugador sí es automático) |
 | Recordar un regalo por vencer | Cualquiera activa | Regalo disponible que vence en < 48 h | Marketing | Regalos | Recomendación |
-| Invitar a un torneo | Activación, Hábito, Fidelizado, Reactivado | Torneo con inscripción abierto y elegible | Marketing | Torneos | Recomendación |
-| Invitar a un concurso | Activación, Hábito, Fidelizado, Reactivado | Concurso abierto, elegible y sin participar | Marketing | Concursos | Recomendación |
-| Cerca del siguiente nivel | Activación, Hábito, Fidelizado | ≥ 50 % al siguiente nivel | Marketing | Fidelidad | **Automática** (`j4_loyalty_halfway`) |
+| Invitar a un torneo | Nuevo, Hábito, Fidelizado, Reactivado | Torneo con inscripción abierto y elegible | Marketing | Torneos | Recomendación |
+| Invitar a un concurso | Nuevo, Hábito, Fidelizado, Reactivado | Concurso abierto, elegible y sin participar | Marketing | Concursos | Recomendación |
+| Cerca del siguiente nivel | Nuevo, Hábito, Fidelizado | ≥ 50 % al siguiente nivel | Marketing | Fidelidad | **Automática** (`j4_loyalty_halfway`) |
 | Felicitación de nivel | Fidelizado | Subida de nivel | Marketing (topes 2/día y 5/semana) | Fidelidad | **Automática** (`j5_level_up`) |
 | Sugerir compartir un logro | Cualquiera activa | Logro de los últimos 7 días sin compartir | Marketing | Logros | Recomendación (el jugador decide y confirma) |
 | Reto de regreso | En riesgo, Inactivo, Reactivado | Reto activo sin pasos de depósito ni apuesta | Marketing | Retos | Recomendación |

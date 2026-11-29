@@ -2065,7 +2065,7 @@ const BIND = {
       api(`/players/${encodeURIComponent(p.player_id)}/route`).then((r) => {
         const box = $('#proute'); if (!box) return;
         box.innerHTML = `<h2 id="proute-h" style="margin-top:12px">Ruta del jugador</h2>
-          <div class="row"><span class="chip brand">${esc(r.label)}</span><span class="muted">${esc(r.reasons.join(' · '))}</span>${r.mechanics_used.length ? `<span class="muted">· usa: ${esc(r.mechanics_used.join(', '))}</span>` : ''}</div>
+          <div class="row"><span class="chip brand">${esc(r.label)}</span>${r.substage ? `<span class="chip">${r.substage === 'kyc_pendiente' ? 'KYC pendiente' : 'KYC verificado: puede depositar'}</span>` : ''}<span class="muted">${esc(r.reasons.join(' · '))}</span>${r.mechanics_used.length ? `<span class="muted">· usa: ${esc(r.mechanics_used.join(', '))}</span>` : ''}</div>
           <p class="muted"><b>Objetivo:</b> ${esc(r.definition.goal)} · <b>Sale de la etapa cuando:</b> ${esc(r.definition.exit)} · <b>KPI:</b> ${esc(r.definition.kpi)}</p>
           ${r.actions.length ? `<h3 class="sub">Acciones proactivas</h3><ul class="jpending">${r.actions.map((a) => `<li><span class="chip ${a.status === 'lista' ? 'ok' : 'warn'}">${a.status === 'lista' ? 'Lista' : 'Bloqueada'}</span> <b>${esc(a.label)}</b> <span class="muted">${esc(a.kind === 'servicio' ? 'servicio' : 'marketing')} · ${esc(a.mechanic)} · ${esc(a.why)}${a.blocked_by ? ` · bloqueada por: ${esc(a.blocked_by.map(lbl).join(', '))}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Sin acciones proactivas en esta etapa.</p>'}`;
       }).catch(() => undefined);

@@ -50,7 +50,7 @@ const TYPES: Record<string, Omit<FieldMeta, 'field' | 'label'>> = {
   kyc: { type: 'enum', values: E('pending', 'verified', 'rejected') },
   rg: { type: 'enum', values: E('none', 'self_excluded', 'cooling_off', 'limited') },
   'risk.level': { type: 'enum', values: E('none', 'medium', 'high') },
-  lifecycle: { type: 'enum', values: [['nuevo', 'Nuevo'], ['sin_deposito', 'Sin depósito'], ['activo', 'Activo'], ['en_riesgo', 'En riesgo'], ['inactivo', 'Inactivo'], ['reactivado', 'Reactivado']] },
+  lifecycle: { type: 'enum', values: [['nuevo', 'Nuevo'], ['sin_deposito', 'Activación (sin depósito)'], ['activo', 'Activo'], ['en_riesgo', 'En riesgo'], ['inactivo', 'Inactivo'], ['reactivado', 'Reactivado']] },
   'rfm.segment': { type: 'enum', values: [['campeones', 'Campeones'], ['leales', 'Leales'], ['no_podemos_perderlos', 'No podemos perderlos'], ['en_riesgo', 'En riesgo'], ['potenciales_leales', 'Potenciales leales'], ['nuevos', 'Nuevos'], ['necesitan_atencion', 'Necesitan atención'], ['hibernando', 'Hibernando']] },
   'abuse.tier': { type: 'enum', values: [['ok', 'Sin señales'], ['watch', 'Vigilar'], ['high', 'Alto']] },
   'nba.action': { type: 'enum', values: [['no_contact', 'No contactar'], ['retention_offer', 'Oferta de retención'], ['deposit_nudge', 'Empujón al depósito'], ['reactivation', 'Reactivación'], ['loyalty_progress', 'Progreso de fidelidad'], ['vip_handover', 'Pasar a VIP']] },
