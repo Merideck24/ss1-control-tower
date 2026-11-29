@@ -1,6 +1,6 @@
 # Evaluación integral · SS1 CRM & Loyalty
 
-**Fecha: 29 de noviembre de 2026.** Prueba completa del sistema con la gamificación ampliada. Cubre funcionalidades, flujo del jugador de punta a punta, resultados sobre los datos de la demo, defectos encontrados y tareas proactivas.
+**Fecha: 29 de noviembre de 2026** (commit `5038849`, CI verde: https://github.com/Merideck24/ss1-control-tower/actions/runs/46204802187). Prueba completa del sistema con la gamificación ampliada. Cubre funcionalidades, flujo del jugador de punta a punta, resultados sobre los datos de la demo, defectos encontrados y tareas proactivas.
 
 - La ruta del jugador y su ciclo de vida están en [RUTA_DEL_JUGADOR.md](RUTA_DEL_JUGADOR.md).
 - La matriz de funcionalidades por área está en [GAMIFICACION.md](GAMIFICACION.md).
