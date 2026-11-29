@@ -45,6 +45,9 @@
       "name": "Concursos"
     },
     {
+      "name": "Gamificación"
+    },
+    {
       "name": "Logros"
     },
     {
@@ -52,9 +55,6 @@
     },
     {
       "name": "Recompensas"
-    },
-    {
-      "name": "Gamificación"
     },
     {
       "name": "Clasificaciones"
@@ -2363,6 +2363,146 @@
         ]
       }
     },
+    "/v1/players/{player_id}/hub": {
+      "get": {
+        "tags": [
+          "Jugador"
+        ],
+        "summary": "Centro de juego: pase de temporada, boletos, álbum de medallas, nivel y torneos con boletos",
+        "operationId": "getPlayersPlayerIdHub",
+        "description": "Permiso de rol: `gamification.player` (support, tenant_admin, crm_analyst). Llaves de servicio: alcance `players:write`.",
+        "parameters": [
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "players:write"
+            ]
+          }
+        ],
+        "x-ss1-scope": "players:write",
+        "x-ss1-permission": [
+          "gamification.player"
+        ]
+      }
+    },
+    "/v1/players/{player_id}/pass/{tier}/claim": {
+      "post": {
+        "tags": [
+          "Jugador"
+        ],
+        "summary": "Reclamar un nivel alcanzado del pase de temporada (una vez)",
+        "operationId": "postPlayersPlayerIdPassTierClaim",
+        "description": "Permiso de rol: `gamification.player` (support, tenant_admin, crm_analyst). Llaves de servicio: alcance `players:write`.",
+        "parameters": [
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "players:write"
+            ]
+          }
+        ],
+        "x-ss1-scope": "players:write",
+        "x-ss1-permission": [
+          "gamification.player"
+        ]
+      }
+    },
     "/v1/players/{player_id}/leaderboards": {
       "get": {
         "tags": [
@@ -3596,6 +3736,57 @@
               "type": "string"
             }
           },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "journeys:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "journeys:read",
+        "x-ss1-permission": [
+          "gamification.read"
+        ]
+      }
+    },
+    "/v1/gamification/season": {
+      "get": {
+        "tags": [
+          "Gamificación"
+        ],
+        "summary": "Pase de temporada (niveles y recompensas), boletos emitidos y usados, medallas por titulares, reglas",
+        "operationId": "getGamificationSeason",
+        "description": "Permiso de rol: `gamification.read` (crm_analyst, approver, tenant_admin, auditor, support). Llaves de servicio: alcance `journeys:read`.",
+        "parameters": [
           {
             "$ref": "#/components/parameters/TenantId"
           }

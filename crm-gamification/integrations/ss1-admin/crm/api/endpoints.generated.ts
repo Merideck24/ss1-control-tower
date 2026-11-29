@@ -77,6 +77,10 @@ export const CRM_ENDPOINTS = {
   getGiftsGiftId: { method: 'GET', path: '/gifts/{gift_id}', params: ['gift_id'] as const, query: [] as const } as Op<{ gift_id: string }>,
   /** Ciclo: enviar, aprobar y asignar (otra persona), cerrar con motivo */
   postGiftsGiftIdAction: { method: 'POST', path: '/gifts/{gift_id}/{action}', params: ['gift_id', 'action'] as const, query: [] as const } as Op<{ gift_id: string; action: 'submit' | 'approve' | 'close' }>,
+  /** Centro de juego: pase de temporada, boletos, álbum de medallas, nivel y torneos con boletos · alcance players:write */
+  getPlayersPlayerIdHub: { method: 'GET', path: '/players/{player_id}/hub', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
+  /** Reclamar un nivel alcanzado del pase de temporada (una vez) · alcance players:write */
+  postPlayersPlayerIdPassTierClaim: { method: 'POST', path: '/players/{player_id}/pass/{tier}/claim', params: ['player_id', 'tier'] as const, query: [] as const } as Op<{ player_id: string; tier: string }>,
   /** Clasificaciones visibles para el jugador, con su posición · alcance players:write */
   getPlayersPlayerIdLeaderboards: { method: 'GET', path: '/players/{player_id}/leaderboards', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
   /** Una clasificación (alias autorizado o nombre opaco; fila propia aparte) · alcance players:write */
@@ -115,6 +119,8 @@ export const CRM_ENDPOINTS = {
   postContestsContestIdEntriesPlayerIdAction: { method: 'POST', path: '/contests/{contest_id}/entries/{player_id}/{action}', params: ['contest_id', 'player_id', 'action'] as const, query: [] as const } as Op<{ contest_id: string; player_id: string; action: 'disqualify' | 'reinstate' }>,
   /** Verificación del sorteo: compromiso, semilla revelada y reproducción · alcance journeys:read */
   getContestsContestIdDrawProof: { method: 'GET', path: '/contests/{contest_id}/draw-proof', params: ['contest_id'] as const, query: [] as const } as Op<{ contest_id: string }>,
+  /** Pase de temporada (niveles y recompensas), boletos emitidos y usados, medallas por titulares, reglas · alcance journeys:read */
+  getGamificationSeason: { method: 'GET', path: '/gamification/season', params: [] as const, query: [] as const } as Op<{  }>,
   /** Catálogo de logros con niveles y condiciones · alcance journeys:read */
   getAchievementsCatalog: { method: 'GET', path: '/achievements/catalog', params: [] as const, query: [] as const } as Op<{  }>,
   /** Interacciones con tarjetas: clic, descarga, visita atribuida, publicación confirmada · alcance analytics:read */

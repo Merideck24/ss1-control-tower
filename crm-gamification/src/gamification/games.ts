@@ -17,7 +17,7 @@ import { DomainError, sha256, uuid, type Clock } from '../shared/util.ts';
 import type { RealtimeHub } from './realtime.ts';
 import { rgIneligibility } from './safeguards.ts';
 
-type Deps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; policy: PolicyEngine; profile: (t: string, p: string) => PlayerProfile | undefined; realtime?: RealtimeHub; riskHold?: (t: string, p: string) => boolean };
+type Deps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; policy: PolicyEngine; profile: (t: string, p: string) => PlayerProfile | undefined; realtime?: RealtimeHub; riskHold?: (t: string, p: string) => boolean; tickets?: import('./tickets.ts').TicketService };
 export type TournamentEntry = { tenant_id: string; tournament_id: string; player_id: string; enrolled_at?: string; events: ScoreEvent[] };
 type Prize = { xp?: number; reward_id?: string };
 const excluded = (d: Deps, p: PlayerProfile | undefined) => !p || d.loyalty.isOptedOut(p.tenant_id, p.player_id) || (!!p.rg && p.rg.value !== 'none');
@@ -32,6 +32,8 @@ export type Tournament = {
   enrollment?: 'auto' | 'opt_in';
   /** minutos tras el fin en que todavía se aceptan eventos ocurridos dentro de la ventana (llegan tarde) */
   late_grace_minutes?: number;
+  /** boletos de participación que cuesta inscribirse (0 = gratis); exige inscripción voluntaria */
+  entry_tickets?: number;
   /** quién ve la clasificación desde el sitio: todos, solo participantes, o nadie (solo backoffice) */
   leaderboard_visibility?: 'public' | 'participants' | 'hidden';
   status: 'draft' | 'pending_approval' | 'active' | 'results_pending' | 'finished'; created_by: string; approved_by?: string;
@@ -44,7 +46,7 @@ export type Tournament = {
 export type ScoreEvent = { player_id: string; event_id: string; at: string; points: number };
 export type Standing = { rank: number; player_id: string; score: number; reached_at: string };
 /** Reglas que se fijan al iniciar (su hash se verifica al aprobar resultados). */
-export const tournamentRules = (t: Tournament) => ({ id: t.id, brand_id: t.brand_id, metric: t.metric, stake_cap_minor: t.stake_cap_minor ?? null, product: t.product ?? null, starts_at: t.starts_at, ends_at: t.ends_at, min_score: t.min_score, prizes: t.prizes, enrollment: t.enrollment ?? 'auto', late_grace_minutes: t.late_grace_minutes ?? 60 });
+export const tournamentRules = (t: Tournament) => ({ id: t.id, brand_id: t.brand_id, metric: t.metric, stake_cap_minor: t.stake_cap_minor ?? null, product: t.product ?? null, starts_at: t.starts_at, ends_at: t.ends_at, min_score: t.min_score, prizes: t.prizes, enrollment: t.enrollment ?? 'auto', late_grace_minutes: t.late_grace_minutes ?? 60, ...(t.entry_tickets ? { entry_tickets: t.entry_tickets } : {}) });
 
 /** Ranking puro y determinista: mismo conjunto de eventos ⇒ mismo resultado, en cualquier orden. */
 export function rankTournament(events: readonly ScoreEvent[], minScore = 0): Standing[] {
@@ -95,6 +97,9 @@ export class GamesService {
   // ---- torneos ----
   /** Persistencia: torneos y puntajes que cambiaron. */
   onChange?: (x: { tournaments?: Tournament[]; entries?: TournamentEntry[] }) => void;
+  onRewarded?: (x: import('./challenges.ts').Rewarded) => void;
+  /** inscripción en un torneo (medalla de debut) */
+  onEnrolled?: (tenant: string, player: string, id: string) => void;
   #entries = new Map<string, TournamentEntry>(); // tenant::tournament::player (inscripción y eventos de puntaje)
   #entry(t: string, id: string, p: string) { const k = `${t}::${id}::${p}`; let e = this.#entries.get(k); if (!e) this.#entries.set(k, (e = { tenant_id: t, tournament_id: id, player_id: p, events: [] })); return e; }
 
@@ -105,6 +110,8 @@ export class GamesService {
     if (Date.parse(t.ends_at) <= Date.parse(t.starts_at)) throw new DomainError('invalid_tournament', 'ventana inválida');
     if (t.late_grace_minutes !== undefined && !(Number.isInteger(t.late_grace_minutes) && t.late_grace_minutes >= 0 && t.late_grace_minutes <= 1440)) throw new DomainError('invalid_tournament', 'margen de eventos tardíos: 0 a 1.440 minutos');
     if (t.enrollment && !['auto', 'opt_in'].includes(t.enrollment)) throw new DomainError('invalid_tournament', 'inscripción inválida');
+    if (t.entry_tickets !== undefined && !(Number.isInteger(t.entry_tickets) && t.entry_tickets >= 0 && t.entry_tickets <= 20)) throw new DomainError('invalid_tournament', 'boletos de entrada: 0 a 20');
+    if (t.entry_tickets && t.enrollment !== 'opt_in') throw new DomainError('invalid_tournament', 'un torneo con boletos de entrada necesita inscripción voluntaria');
     if (t.leaderboard_visibility && !['public', 'participants', 'hidden'].includes(t.leaderboard_visibility)) throw new DomainError('invalid_tournament', 'visibilidad inválida');
     const k = `${actor.tenant_id}::${t.id}`;
     const prev = this.#tournaments.get(k);
@@ -156,7 +163,12 @@ export class GamesService {
     const why = rgIneligibility({ loyalty: this.#d.loyalty, riskHold: this.#d.riskHold }, p, this.#d.clock.now().toISOString());
     if (why.length) throw new DomainError('not_eligible', `No puedes inscribirte: ${why.join(', ')}.`);
     const e = this.#entry(tenant, id, player);
-    if (!e.enrolled_at) { e.enrolled_at = this.#d.clock.now().toISOString(); this.#d.audit.record(tenant, player, 'tournament.enrolled', id, {}); this.onChange?.({ entries: [e] }); }
+    if (!e.enrolled_at) {
+      // boletos de entrada: se cobran una sola vez por torneo y jugador
+      if (t.entry_tickets) { if (!this.#d.tickets) throw new DomainError('no_tickets', 'Boletos no disponibles.'); this.#d.tickets.spend(tenant, player, t.entry_tickets, `torneo: ${t.name}`, `tournament:${id}:${player}`); }
+      e.enrolled_at = this.#d.clock.now().toISOString(); this.#d.audit.record(tenant, player, 'tournament.enrolled', id, { tickets: t.entry_tickets ?? 0 }); this.onChange?.({ entries: [e] });
+      this.onEnrolled?.(tenant, player, id);
+    }
     return e;
   }
   isEnrolled(tenant: string, player: string, id: string) { return !!this.#entries.get(`${tenant}::${id}::${player}`)?.enrolled_at; }
@@ -233,6 +245,7 @@ export class GamesService {
         status = dec.kind === 'allow' ? this.#d.rewards.grant({ tenant_id: t.tenant_id, player_id: pl.player_id, reward_id: pl.prize.reward_id, idempotency_key: ref, actor: `tournament:${id}` }).status : `suppressed:${dec.reasons.join(',')}`;
       }
       payouts.push({ player_id: pl.player_id, rank: pl.rank, status });
+      if (status === 'xp_awarded' || status === 'confirmed') this.onRewarded?.({ tenant: t.tenant_id, player: pl.player_id, source: 'tournament', ref, rank: pl.rank });
       this.#d.realtime?.publish(t.tenant_id, pl.player_id, 'tournament.result', { tournament_id: id, name: t.name, rank: pl.rank, status });
     }
     t.final = { at: this.#d.clock.now().toISOString(), hash: t.results.hash, standings: t.results.standings, excluded: t.results.excluded, payouts, approved_by: actor.id };

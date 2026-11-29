@@ -57,6 +57,17 @@ Estados:
 | 10 | Experiencia y diseño | **Parcial** | Prioridad móvil (sin desborde a 390 px), estados de carga, vacío, error, reconexión y éxito; animación breve solo con movimiento permitido; tokens de marca SS1 en tarjetas; textos del jugador en ES, EN y PT | `test/e2e/demo/gamification.spec.ts` (axe 0 violaciones, 390 px) | Textos del backoffice en EN y PT; tokens SS1 aplicados al resto de la interfaz (hoy usa el tema del admin) |
 | 11 | Verificación | **Hecho para lo entregado** | Flujo completo, duplicados, secuencia, reversos, juego responsable, presupuesto e incertidumbre del bono, versiones, reconexión, aislamiento entre tenants, persistencia, SSE real, enlace público real | §5 | Pruebas de regalos, torneos ampliados y concursos cuando existan |
 
+### Temporada: pase, boletos de participación y álbum de medallas (29 de noviembre)
+
+| Mecánica | Qué hace | Salvaguardas | Evidencia |
+|---|---|---|---|
+| **Pase de temporada** | 20 niveles de 150 XP. Cada nivel se reclama una vez y da monedas y boletos; los niveles 5, 10, 15 y 20 dan además una medalla y 3 boletos | Gratis, sin versión de pago. **Solo cuenta el XP de actividades del CRM** (retos, regalos, torneos, concursos); el XP de apuestas liquidadas no lo hace avanzar. En pausa por juego responsable no se reclama | `test/gamification_season.test.ts`, `test/e2e/demo/hub.spec.ts` |
+| **Boletos de participación** | Cada recompensa confirmada da 1 boleto: reto completado, regalo reclamado, premio de torneo o de concurso, nivel del pase. Sirven para entrar a torneos con «boletos de entrada» (`entry_tickets`, solo con inscripción voluntaria); se cobran una sola vez | No se compran, no se cambian por dinero ni bonos, no se transfieren. Libro durable, idempotente y nunca negativo (`ticket_ledger`, migración 008). En pausa no se ganan ni se usan | Mismas pruebas y `test/db_runtime.test.ts` (temporada tras reinicio) |
+| **Álbum de medallas** | 15 medallas en 5 sets (Bienvenida, Constancia, Competición, Temporada, Comunidad) con 4 rarezas: común, rara, épica y legendaria. Las bloqueadas se ven como silueta con la pista para ganarlas | Ninguna se gana por depositar ni por el monto apostado | Mismas pruebas |
+| **Centro de juego del jugador** | Rediseño del teléfono con los tokens de SS1: portada con nivel del pase, boletos y medallas; atajos por sección; pista horizontal del pase que se abre en el primer nivel por reclamar; álbum; torneos con boletos | Accesible (axe sin violaciones), teclado, movimiento reducido respetado, sin desborde a 390 px | `test/e2e/demo/hub.spec.ts` |
+
+Además, **corrección**: el tope de 3 retos a la vez contaba también los retos ya completados en su período, y un jugador que los terminaba no podía inscribirse en otro. Ahora solo cuentan los que están en curso.
+
 ## 3. Juego responsable (no configurable)
 
 - Ningún reto puede invitar a **recuperar pérdidas**: se rechaza el texto al guardar.

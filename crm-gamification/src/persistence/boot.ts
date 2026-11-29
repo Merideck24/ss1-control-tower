@@ -35,7 +35,7 @@ export async function bootWithDb(app: App, o: { role: OpsRole; tenants: string[]
   const gamLoaded = await loadGam(app, gam, o.tenants);
   const gamP = attachGam(app, gam);
   // libros de XP y monedas: se cargan antes de los eventos, así un evento repetido no vuelve a sumar
-  const ledgers = new PgLedgerStore(db), ledgerCursors = new Map<string, { xp: number; coins: number }>();
+  const ledgers = new PgLedgerStore(db), ledgerCursors = new Map<string, { xp: number; coins: number; tickets?: number }>();
   const ledgerLoaded = await syncLedgers(app, ledgers, o.tenants, ledgerCursors);
   const ledgerP = attachLedgers(app, ledgers);
   // el worker no crea recorridos: los recibe de la base (los publica la web)

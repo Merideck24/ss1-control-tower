@@ -75,7 +75,7 @@ test('DB fase 2: actualizar desde la fase 1 conserva los datos y habilita los es
   await admin.query(`INSERT INTO journey_versions (tenant_id, journey_id, version, status, definition, created_by) VALUES ($1, 'j_old', 1, 'published', '{"id":"j_old"}', 'ana@ss1')`, [T]);
   await assert.rejects(admin.query(`UPDATE delivery_receipts SET status = 'uncertain' WHERE idempotency_key = 'k-fase1'`), /check/i, 'la fase 1 no admite «uncertain»');
   const r = await migrate(admin);
-  assert.deepEqual(r.applied, ['002_runtime_persistence.sql', '003_gamification.sql', '004_ledgers.sql', '005_gifts_contests.sql', '006_leaderboard_prefs.sql', '007_challenge_exposures.sql']);
+  assert.deepEqual(r.applied, ['002_runtime_persistence.sql', '003_gamification.sql', '004_ledgers.sql', '005_gifts_contests.sql', '006_leaderboard_prefs.sql', '007_challenge_exposures.sql', '008_tickets_medals_pass.sql']);
   const row = (await admin.query(`SELECT status, attempts, vars, journey_id FROM delivery_receipts WHERE idempotency_key = 'k-fase1'`)).rows[0];
   assert.deepEqual([row.status, row.attempts, row.vars, row.journey_id], ['accepted', 1, null, null], 'el recibo de la fase 1 sigue igual');
   await admin.query(`UPDATE delivery_receipts SET status = 'uncertain' WHERE idempotency_key = 'k-fase1'`);
@@ -398,5 +398,23 @@ test('DB impacto: las exposiciones al reto (tratamiento o control) sobreviven al
   w = await proc('all', clock);
   w.app.ingestor.ingest(ev(T, 'e1', 'player.activity' as never, { action: 'feature_visited', feature: 'y' } as never, clock.now().toISOString(), { event_id: 'e1-y' }));
   assert.deepEqual(w.app.challenges.exposures(T, 'reto_exp').map((x) => [x.player_id, x.arm, x.at]).sort(), before, 'misma fecha de exposición tras reiniciar');
+  await w.boot.stop();
+});
+
+test('DB temporada: boletos, medallas y niveles reclamados del pase sobreviven al reinicio; nada se paga dos veces', { skip }, async () => {
+  await freshSchema();
+  const clock = new ManualClock('2026-11-20T15:00:00Z');
+  let w = await proc('all', clock);
+  onboard(w.app, clock, 's1');
+  w.app.loyalty.award(T, 'rumbawin', 's1', 800, 'challenge:z', 'challenge:z:s1');
+  for (let t = 1; t <= 5; t++) w.app.seasonPass.claim(T, 's1', '2026-Q4', t);
+  w.app.tickets.spend(T, 's1', 2, 'torneo de prueba', 'tournament:x:s1');
+  await w.boot.stop();
+  w = await proc('all', clock);
+  assert.equal(w.app.tickets.balance(T, 's1'), 7 - 2, 'boletos: 7 ganados menos 2 usados');
+  assert.ok(w.app.medals.album(T, 's1').items.find((x) => x.id === 'pase_5')!.owned);
+  assert.equal(w.app.seasonPass.claim(T, 's1', '2026-Q4', 5).already, true, 'el nivel sigue reclamado');
+  assert.equal(w.app.tickets.spend(T, 's1', 2, 'torneo de prueba', 'tournament:x:s1'), undefined, 'no cobra dos veces');
+  assert.equal(w.app.tickets.balance(T, 's1'), 5);
   await w.boot.stop();
 });

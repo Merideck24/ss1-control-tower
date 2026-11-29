@@ -80,6 +80,8 @@ export class ContestService {
   #contests = new Map<string, Contest>();
   #entries = new Map<string, ContestEntry>(); // tenant::contest::player
   #secrets = new Map<string, string>(); // tenant::contest → semilla (se revela al sortear)
+  onRewarded?: (x: import('./challenges.ts').Rewarded) => void;
+  onEntered?: (tenant: string, player: string, id: string) => void;
   onChange?: (x: { contests?: Contest[]; entries?: ContestEntry[]; secrets?: { tenant_id: string; contest_id: string; secret: string }[] }) => void;
   constructor(d: ContestDeps) { this.#d = d; this.#draw = d.draw ?? demoDrawProvider; }
   #now() { return this.#d.clock.now().toISOString(); }
@@ -197,6 +199,7 @@ export class ContestService {
     this.#entries.set(`${tenant}::${id}::${player}`, e);
     this.#d.audit.record(tenant, `player:${player}`, 'contest.entered', id, { rules_signature: c.rules_signature });
     this.onChange?.({ entries: [e] });
+    this.onEntered?.(tenant, player, id);
     return e;
   }
 
@@ -296,6 +299,7 @@ export class ContestService {
         status = dec.kind === 'allow' ? this.#d.rewards.grant({ tenant_id: c.tenant_id, player_id: w.player_id, reward_id: prize.reward_id, idempotency_key: key, actor: `contest:${id}` }).status : `suppressed:${dec.reasons.join(',')}`;
       }
       payouts.push({ player_id: w.player_id, place: w.place, status });
+      if (status === 'confirmed') this.onRewarded?.({ tenant: c.tenant_id, player: w.player_id, source: 'contest', ref: key, rank: w.place });
       this.#d.realtime.publish(c.tenant_id, w.player_id, 'contest.result', { contest_id: id, name: c.name, place: w.place, prize: prize.label, status });
     }
     c.payouts = payouts; c.winners_approved_by = actor.id; c.status = 'finished'; c.updated_at = this.#now();

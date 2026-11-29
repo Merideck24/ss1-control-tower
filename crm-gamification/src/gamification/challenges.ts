@@ -30,6 +30,7 @@ import type { StoreService } from './store.ts';
 import { DAY, LOSS_CHASING, rgIneligibility } from './safeguards.ts';
 import { assignArm } from '../experiments/experiments.ts';
 import type { Exposure } from '../analytics/gamImpact.ts';
+export type Rewarded = { tenant: string; player: string; source: 'challenge' | 'gift' | 'tournament' | 'contest'; ref: string; rank?: number };
 export type ChallengeExposure = Exposure & { tenant_id: string; challenge_id: string };
 
 export type StepKind = 'count' | 'sum' | 'activity' | 'loyalty_level';
@@ -77,6 +78,8 @@ export class ChallengeService {
   #enroll = new Map<string, Enrollment>(); // tenant::challenge::player
   #exposed = new Map<string, ChallengeExposure>(); // tenant::challenge::player
   onExposure?: (x: ChallengeExposure) => void;
+  /** recompensa confirmada (boletos de participación y medallas) */
+  onRewarded?: (x: Rewarded) => void;
   /** Operación: duplicados suprimidos y retraso entre el evento y la actualización (por tenant). */
   #ops = new Map<string, { duplicates: number; lag_ms: number[] }>();
   #op(t: string) { let o = this.#ops.get(t); if (!o) this.#ops.set(t, (o = { duplicates: 0, lag_ms: [] })); return o; }
@@ -224,7 +227,13 @@ export class ChallengeService {
     const k = `${tenant}::${id}::${player}`;
     const prev = this.#enroll.get(k);
     if (prev?.status === 'active') return prev; // repetir la inscripción no duplica
-    const active = [...this.#enroll.values()].filter((e) => e.tenant_id === tenant && e.player_id === player && e.status === 'active' && this.get(tenant, e.challenge_id)?.status === 'active').length;
+    // cuentan para el tope solo los retos en curso: uno ya completado en su período no ocupa lugar
+    const now = this.#now();
+    const active = [...this.#enroll.values()].filter((e) => {
+      if (e.tenant_id !== tenant || e.player_id !== player || e.status !== 'active') return false;
+      const ch = this.get(tenant, e.challenge_id, e.version) ?? this.get(tenant, e.challenge_id);
+      return ch?.status === 'active' && !e.periods[periodKey(ch, now)]?.completed_at;
+    }).length;
     if (active >= MAX_ACTIVE_ENROLLMENTS) throw new DomainError('limit_reached', `Puedes participar en hasta ${MAX_ACTIVE_ENROLLMENTS} retos a la vez.`);
     if (c.max_participants && [...this.#enroll.values()].filter((e) => e.tenant_id === tenant && e.challenge_id === id && e.status === 'active').length >= c.max_participants) throw new DomainError('full', 'El reto alcanzó su cupo.');
     const e: Enrollment = prev ? { ...prev, status: 'active', version: c.version, notify, suspended_reason: undefined } : { challenge_id: id, version: c.version, player_id: player, tenant_id: tenant, enrolled_at: this.#now(), notify, status: 'active', periods: {} };
@@ -361,6 +370,7 @@ export class ChallengeService {
     this.#d.realtime.publish(p.tenant_id, p.player_id, 'challenge.completed', { challenge_id: c.id, name: c.name, period: pk, reward: per.reward.status });
     this.#d.realtime.publish(p.tenant_id, p.player_id, 'reward.status', { challenge_id: c.id, status: per.reward.status, detail: per.reward.detail ?? null });
     this.#d.achievements.recordChallengeCompleted(p.tenant_id, p.brand_id, p.player_id);
+    if (per.reward?.status === 'confirmed') this.onRewarded?.({ tenant: p.tenant_id, player: p.player_id, source: 'challenge', ref: key });
   }
 
   /** Reverso de un depósito contado: compensa el paso; si el reto ya se pagó en XP o monedas, asiento compensatorio. */

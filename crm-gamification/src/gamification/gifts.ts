@@ -51,6 +51,7 @@ export class GiftService {
   #gifts = new Map<string, Gift>(); // tenant::id
   #asg = new Map<string, GiftAssignment>(); // tenant::gift::player
   onChange?: (x: { gifts?: Gift[]; assignments?: GiftAssignment[] }) => void;
+  onRewarded?: (x: import('./challenges.ts').Rewarded) => void;
   constructor(d: GiftDeps) { this.#d = d; }
   #now() { return this.#d.clock.now().toISOString(); }
   #emit(x: { gifts?: Gift[]; assignments?: GiftAssignment[] }) { this.onChange?.(x); }
@@ -176,6 +177,7 @@ export class GiftService {
       a.reward = { status: r.status === 'confirmed' ? 'confirmed' : r.status === 'failed' ? 'failed' : 'pending', detail: r.reason, grant_id: r.grant_id };
     } else a.reward = { status: 'confirmed', detail: 'xp/monedas en el libro del CRM' };
     this.#d.audit.record(tenant, `player:${player}`, 'gift.claimed', id, { reward: a.reward.status });
+    if (a.reward.status === 'confirmed') this.onRewarded?.({ tenant, player, source: 'gift', ref: a.idempotency_key });
     this.#d.realtime.publish(tenant, player, 'reward.status', { gift_id: id, status: a.reward.status, detail: a.reward.detail ?? null });
     this.#emit({ assignments: [a] });
     return a;

@@ -387,6 +387,12 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       if (!can(actor, 'gamification.read')) return forbid('gamification.read');
       return ok(app.leaderboards.board(T, r[1] as never, r[2], { page: Number(req.query.get('page')) || 1, size: Number(req.query.get('size')) || 20 }));
     }
+    if (r0 === 'GET /gamification/season') {
+      if (!can(actor, 'gamification.read')) return forbid('gamification.read');
+      const season = app.loyalty.program(T, 'rumbawin')?.season ?? 'sin-temporada';
+      return ok({ season, tiers: app.seasonPass.view(T, '__catalogo__', season).tiers.map(({ state: _s, ...x }) => x), pass: app.seasonPass.stats(T, season), tickets: app.tickets.stats(T), medals: app.medals.holders(T),
+        rules: { pass: 'El pase avanza solo con XP de actividades del CRM (retos, regalos, torneos, concursos); el XP de apuestas no cuenta. Gratis, sin versión de pago.', tickets: 'Cada recompensa confirmada da 1 boleto; cada nivel del pase da 1 (3 en los niveles 5, 10, 15 y 20). No se compran ni se cambian por dinero. Sirven para inscribirse en torneos con boletos de entrada.', rg: 'Con restricción, caso abierto o señal reciente no se ganan ni se usan boletos ni se reclaman niveles.' } });
+    }
     if (r0 === 'GET /gamification/store') {
       if (!can(actor, 'gamification.read')) return forbid('gamification.read');
       const reds = app.store.redemptions(T);
@@ -782,6 +788,18 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       if (!app.challenges.get(T, r[2])) return { status: 404, body: { error: 'not_found', message: 'Reto inexistente' } };
       return ok(r[3] === 'enroll' ? app.challenges.enroll(T, r[1], r[2], req.body.notify === true) : r[3] === 'leave' ? app.challenges.leave(T, r[1], r[2]) : app.challenges.setNotify(T, r[1], r[2], req.body.notify === true));
     }
+    if ((r = m(/^GET \/players\/([\w-]+)\/hub$/))) {
+      const c = playerCtx(r[1]); if (isResp(c)) return c;
+      const season = app.loyalty.program(T, c.prof.brand_id)?.season ?? 'sin-temporada';
+      return ok({ season, pass: app.seasonPass.view(T, r[1], season), tickets: { balance: app.tickets.balance(T, r[1]), recent: app.tickets.ledger(T, r[1]).slice(-8).reverse(), blocked: app.tickets.blocked(T, r[1]) }, medals: app.medals.album(T, r[1]),
+        level: app.loyalty.program(T, c.prof.brand_id) ? app.loyalty.progress(T, c.prof.brand_id, r[1]) : null,
+        ticket_tournaments: app.games.tournaments(T).filter((t) => t.status === 'active' && t.entry_tickets && t.brand_id === c.prof.brand_id).map((t) => ({ id: t.id, name: t.name, entry_tickets: t.entry_tickets, ends_at: t.ends_at, enrolled: app.games.isEnrolled(T, r![1], t.id) })) });
+    }
+    if ((r = m(/^POST \/players\/([\w-]+)\/pass\/([\w-]+)\/claim$/))) {
+      const c = playerCtx(r[1]); if (isResp(c)) return c;
+      const season = app.loyalty.program(T, c.prof.brand_id)?.season ?? 'sin-temporada';
+      return ok(app.seasonPass.claim(T, r[1], season, Number(r[2])));
+    }
     if ((r = m(/^GET \/players\/([\w-]+)\/leaderboards$/))) {
       const c = playerCtx(r[1]); if (isResp(c)) return c;
       const open = app.games.tournaments(T).filter((t) => t.status === 'active' && t.enrollment === 'opt_in' && t.brand_id === c.prof.brand_id && !app.games.isEnrolled(T, r![1], t.id)).map((t) => ({ id: t.id, name: t.name, ends_at: t.ends_at }));
@@ -834,6 +852,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       const c = playerCtx(r[1]); if (isResp(c)) return c;
       if (req.body.confirm !== true) return { status: 422, body: { error: 'confirmation_required', message: 'Compartir es una decisión del jugador: confirma que quieres crear un enlace público.' } };
       const l = app.achievements.createLink(T, c.prof.brand_id, r[1], r[2]);
+      app.medals.award(T, r[1], 'compartir');
       return ok({ ...l, url: `/api/public/share/${l.id}` });
     }
     if ((r = m(/^POST \/players\/([\w-]+)\/share-links\/([A-Za-z0-9_-]+)\/revoke$/))) {

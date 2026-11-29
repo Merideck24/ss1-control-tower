@@ -12,6 +12,9 @@ import { StoreService } from './gamification/store.ts';
 import { GiftService } from './gamification/gifts.ts';
 import { LeaderboardService } from './gamification/leaderboards.ts';
 import { ContestService } from './gamification/contests.ts';
+import { TicketService, TICKETS_PER_REWARD } from './gamification/tickets.ts';
+import { MedalService } from './gamification/medals.ts';
+import { SeasonPassService } from './gamification/seasonPass.ts';
 import { ChannelHub, isSent, MemoryAdapter } from './channels/channels.ts';
 import { FailureQueue } from './channels/failures.ts';
 import { RealtimeHub } from './gamification/realtime.ts';
@@ -80,7 +83,9 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   // en reprocesamiento histórico solo se actualizan proyección y métricas: sin recorridos ni avisos
   const gamification = new GamificationService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p) });
   const realtime = new RealtimeHub(() => clock.now());
-  const games = new GamesService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p), realtime, riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
+  const tickets = new TicketService({ clock, audit, loyalty, realtime, profile: (t, p) => ingestor.get(t, p), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
+  const medals = new MedalService({ clock, audit, realtime });
+  const games = new GamesService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p), realtime, riskHold: (t, p) => policy.riskHold?.(t, p) ?? false, tickets });
   const store = new StoreService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p) });
   // Retos, logros y tarjetas compartibles, con aviso en tiempo real al jugador
   const BRAND_NAMES: Record<string, string> = { rumbawin: 'RumbaWin', rumbabet: 'RumbaBet' };
@@ -91,6 +96,20 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
   const contests = new ContestService({ clock, audit, loyalty, rewards, store, policy, realtime, achievements, profile: (t, p) => ingestor.get(t, p), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false,
     allowUnauthorizedDraw: env.NODE_ENV !== 'production' || env.CRM_ALLOW_DEMO_DRAW === '1' });
+  const seasonPass = new SeasonPassService({ clock, audit, loyalty, store, tickets, medals, realtime, profile: (t, p) => ingestor.get(t, p), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
+  // cada recompensa confirmada entrega boletos de participación y cuenta para el álbum de medallas
+  const rewarded = (x: { tenant: string; player: string; source: string; ref: string; rank?: number }) => {
+    const e = tickets.earn(x.tenant, x.player, TICKETS_PER_REWARD, `recompensa: ${x.source}`, x.ref);
+    if (e) medals.award(x.tenant, x.player, 'primer_boleto');
+    if (x.source === 'challenge') medals.count(x.tenant, x.player, 'retos', [[1, 'primer_reto'], [5, 'retos_5'], [20, 'retos_20']]);
+    if (x.source === 'gift') medals.award(x.tenant, x.player, 'primer_regalo');
+    if (x.source === 'tournament' && x.rank && x.rank <= 3) medals.award(x.tenant, x.player, x.rank === 1 ? 'campeon' : 'podio');
+    if (x.source === 'tournament' && x.rank === 1) medals.award(x.tenant, x.player, 'podio');
+    if (x.source === 'contest') medals.award(x.tenant, x.player, 'ganador_concurso');
+  };
+  challenges.onRewarded = rewarded; gifts.onRewarded = rewarded; games.onRewarded = rewarded; contests.onRewarded = rewarded;
+  games.onEnrolled = (t, p) => { medals.award(t, p, 'torneo_debut'); };
+  contests.onEntered = (t, p) => { medals.award(t, p, 'concursante'); };
   const leaderboards = new LeaderboardService({ games, challenges, loyalty, achievements, profile: (t, p) => ingestor.get(t, p), now: () => clock.now().toISOString(), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
   ingestor.subscribe((e, prof, meta) => { performance.onEvent(e); splits.onEvent(e); if (meta.replay) return; loyalty.onEvent(e); gamification.onEvent(e, prof); games.onEvent(e, prof); store.onEvent(e, prof); risk.onEvent(e, prof); runtime.onEvent(e); challenges.onEvent(e, prof); if (e.event_type === 'loyalty.level_up') { achievements.evaluate(e.tenant_id, e.brand_id, e.player_id); challenges.refresh(e.tenant_id, e.player_id); } });
   risk.emit = (e) => ingestor.ingest(e);
@@ -169,7 +188,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   channels.onReceipt = (r) => { if (r.status === 'accepted' || r.status === 'failed') webhooks.emit(r.tenant_id, r.status === 'accepted' ? 'delivery.accepted' : 'delivery.failed', { player_id: r.player_id, channel: r.channel, template: r.template, status: r.status, reason: r.reason ?? null, at: r.at }); };
   const serviceKeys = new ServiceKeys({ audit, clock });
   const failures = new FailureQueue({ hub: channels, policy, registry, audit, clock, profile: (t, p) => ingestor.get(t, p) });
-  return { contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
+  return { tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
 }
 
 /** Plantillas, política, catálogo, programa y los 5 primeros recorridos del piloto. */

@@ -353,6 +353,12 @@ export function seedDemoChallenges(app: App, tenant: string, now: number) {
       opens_at: new Date(now - DAY).toISOString(), closes_at: new Date(now + 10 * DAY).toISOString(), prizes: [{ place: 1, label: 'Camiseta oficial + 1.000 XP', xp: 1000 }, { place: 2, label: '200 monedas', coins: 200 }] } as never);
     app.contests.submit(analyst, 'concurso_fin_de_ano'); app.contests.approve(approver, 'concurso_fin_de_ano');
   }
+  // torneo con boletos de entrada (los boletos se ganan con cada recompensa; no se compran)
+  if (!app.games.tournament(tenant, 't_copa_boletos')) {
+    app.games.saveTournament(analyst, { id: 't_copa_boletos', brand_id: 'rumbawin', name: 'Copa de boletos', metric: 'bet_count', product: 'sports', enrollment: 'opt_in', entry_tickets: 2,
+      starts_at: new Date(now - DAY).toISOString(), ends_at: new Date(now + 6 * DAY).toISOString(), min_score: 1, prizes: [{ from: 1, to: 1, prize: { xp: 600 } }, { from: 2, to: 5, prize: { xp: 150 } }] } as never);
+    app.games.activateTournament({ ...analyst, canApprove: false }, 't_copa_boletos');
+  }
   if (!app.gifts.get(tenant, 'regalo_temporada')) {
     app.gifts.saveDraft(analyst, { id: 'regalo_temporada', brand_id: 'rumbawin', name: 'Regalo de temporada', message: 'Gracias por jugar con nosotros esta temporada.', reward: { xp: 150, coins: 20 },
       audience: { segment: { field: 'country', op: 'eq', value: 'CO' } }, max_recipients: 500, expires_at: new Date(now + 14 * DAY).toISOString() } as never);
