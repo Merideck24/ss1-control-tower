@@ -984,6 +984,7 @@ const VIEWS = {
         <div class="muted">p50 ${num(t.latency.p50_ms, 2)} · p99 ${num(t.latency.p99_ms, 2)} ms · objetivo ≤ ${t.latency.slo_p95_ms} ms · ${int(t.latency.n)} eventos${window.SS1_STATIC ? ' · medida en vivo en este navegador (varía entre cargas)' : ''}${t.latency.lag_p95_ms ? ` · llegada p95 ${Math.round(t.latency.lag_p95_ms / 1000)} s` : ''}</div></div>
     </div><br>
     ${t.brand ? `<p class="muted">Vista filtrada por la marca <b>${esc(t.brand)}</b>.</p>` : ''}
+    <div id="ctroute" aria-live="polite"></div>
     <div class="card scroll"><h2>Recorridos</h2><table><tr><th>Recorrido</th><th>Versión</th><th>Estado</th><th>Propósito</th><th>Control</th><th>Instancias</th></tr>
       ${t.journeys.map((j) => `<tr><td>${esc(j.name)}<br><span class="muted">${esc(j.id)}</span></td><td>v${j.version}</td><td>${statusChip(j.status)}</td><td>${j.purpose === 'service' ? 'Servicio' : 'Marketing'}</td><td>${j.control_group_pct}%</td><td>${kv(j.instances)}</td></tr>`).join('')}
     </table></div><br>
@@ -1804,6 +1805,20 @@ async function openFailure(key, focus = true) {
     } catch (e) { $('#frpout').innerHTML = `<span class="bad">${esc(e.message)}</span>`; sync(); }
   };
 }
+/** Control Tower: tareas proactivas y ruta por etapa; se cargan después de pintar (la distribución recorre a todos los jugadores). */
+async function towerRoute() {
+  const box = $('#ctroute'); if (!box) return;
+  const [ptasks, rdist] = await Promise.all([can('gamification.read') ? api('/proactive/tasks').catch(() => null) : null, can('analytics.read') ? api('/route/distribution').catch(() => null) : null]);
+  const PR = { 1: ['bad', 'Alta'], 2: ['warn', 'Media'], 3: ['', 'Baja'] };
+  const ROLE = { approver: 'Aprobador', crm_analyst: 'Analista CRM', rg_officer: 'Oficial de juego responsable', tenant_admin: 'Admin de tenant' };
+  const tasksHtml = ptasks ? `<div class="card scroll"><h2>Tareas proactivas para el equipo</h2>
+      ${ptasks.tasks.length ? `<table><caption class="sr-only">Tareas pendientes</caption><tr><th>Prioridad</th><th>Área</th><th>Tarea</th><th>Quién</th><th><span class="sr-only">Ir</span></th></tr>${ptasks.tasks.map((x) => `<tr><td><span class="chip ${PR[x.priority][0]}">${PR[x.priority][1]}</span></td><td>${esc(x.area)}</td><td><b>${esc(x.title)}</b><div class="muted">${esc(x.detail)}</div></td><td>${esc(ROLE[x.role] ?? x.role)}</td><td>${document.querySelector(`#tabs [data-k="${x.tab}"]`) ? `<button class="ghost" data-gotab="${esc(x.tab)}">Abrir</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Sin tareas pendientes.</p>'}
+      <p class="muted">Decisiones humanas que esperan (aprobaciones, cierres, sorteos, ganadores) y brechas de control o de medición. Se recalculan con cada vista.</p></div><br>` : '';
+  const distHtml = rdist ? `<div class="card scroll"><h2>Ruta del jugador: jugadores por etapa</h2><table><caption class="sr-only">Jugadores por etapa</caption><tr><th>Etapa</th><th class="num">Jugadores</th></tr>${rdist.stages.map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${int(x.players)}</td></tr>`).join('')}</table>
+      <h3 class="sub">Acciones proactivas</h3><div class="row">${Object.entries(rdist.actions).sort((a, b) => (b[1].ready + b[1].blocked) - (a[1].ready + a[1].blocked)).map(([k, v]) => `<span class="chip">${esc(({ ftd_invite: 'Invitar al primer depósito', kyc_reminder: 'Recordar KYC', contest_invite: 'Invitar a concurso', comeback_challenge: 'Reto de regreso', comeback_gift: 'Regalo de regreso', level_close: 'Cerca del siguiente nivel', share_suggest: 'Sugerir compartir', challenge_invite: 'Invitar al reto de bienvenida', challenge_close: 'Le falta poco en un reto', tournament_invite: 'Invitar a torneo', gift_expiring: 'Regalo por vencer', rg_service_only: 'Solo servicio (JR)' })[k] ?? k)}: ${int(v.ready)} listas${v.blocked ? ` · ${int(v.blocked)} bloqueadas` : ''}</span>`).join('')}</div>
+      <p class="muted">Cada acción se verifica contra la política: «bloqueada» es por consentimiento, topes de frecuencia o juego responsable. La definición de cada etapa está en Perfil 360 y en docs/RUTA_DEL_JUGADOR.md.</p></div><br>` : '';
+  if ($('#ctroute')) { $('#ctroute').innerHTML = tasksHtml + distHtml; $('#ctroute').querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click()); }
+}
 const BIND = {
   contests() {
     const CODES = { duplicate_account: 'Cuenta duplicada', rules_breach: 'Incumple las bases', ineligible: 'No elegible', fraud_suspected: 'Sospecha de fraude', offensive_content: 'Contenido ofensivo' };
@@ -1937,6 +1952,7 @@ const BIND = {
     if (FQ.open) openFailure(FQ.open, false);
   },
   tower() {
+    towerRoute().catch(() => undefined);
     if ($('#perfDays')) $('#perfDays').onchange = () => { perfDays = Number($('#perfDays').value); show(); };
     drawCharts();
     BIND.towerCsv();
@@ -2013,7 +2029,7 @@ const BIND = {
         <ol class="jstages">${js.stages.map((x) => `<li${x.key === js.stage ? ' aria-current="step"' : ''}><span class="chip ${ST[x.status][0]}">${ST[x.status][1]}</span> <b>${esc(x.label)}</b> <span class="muted">${esc(x.detail)}</span></li>`).join('')}</ol>
         ${js.pending.length ? `<h3 class="sub">Pendientes</h3><ul class="jpending">${js.pending.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">Sin pendientes.</p>'}</section>` : '';
       $('#pdetail').innerHTML = `${backBtn}<h2 id="pdetail-h" tabindex="-1">${esc(p.player_id)} · ${esc(p.brand_id)}</h2>
-        ${stateHtml}
+        ${stateHtml}<section id="proute" aria-labelledby="proute-h"></section>
         <div class="scroll"><table class="psheet" aria-label="Datos del jugador">${f('Email', p.contact.email)}${f('KYC', p.kyc, true)}${f('Juego responsable', p.rg, true)}${f('País', p.country)}${f('Zona horaria', p.timezone)}
         ${Object.entries(p.consents).map(([k, v]) => f('Consentimiento ' + label(k), { ...v, value: v.value === true || v.value === 'granted' ? 'Otorgado' : v.value === false || v.value === 'revoked' ? 'Retirado' : v.value })).join('')}</table></div>
         <h2 style="margin-top:12px">Por qué recibe o no marketing</h2>
@@ -2044,6 +2060,14 @@ const BIND = {
         <h2 style="margin-top:12px">Línea de tiempo</h2><div class="scroll"><table aria-label="Línea de tiempo del jugador">${p.timeline.map((t) => `<tr><td class="muted">${when(t.occurred_at)}</td><td>${lbl(t.event_type)}</td><td class="muted">${esc(t.source)}</td></tr>`).join('')}</table></div>`;
       $('#pback').onclick = closeDetail;
       reveal();
+      // ruta del jugador (etapa con su definición y acciones proactivas verificadas contra la política)
+      api(`/players/${encodeURIComponent(p.player_id)}/route`).then((r) => {
+        const box = $('#proute'); if (!box) return;
+        box.innerHTML = `<h2 id="proute-h" style="margin-top:12px">Ruta del jugador</h2>
+          <div class="row"><span class="chip brand">${esc(r.label)}</span><span class="muted">${esc(r.reasons.join(' · '))}</span>${r.mechanics_used.length ? `<span class="muted">· usa: ${esc(r.mechanics_used.join(', '))}</span>` : ''}</div>
+          <p class="muted"><b>Objetivo:</b> ${esc(r.definition.goal)} · <b>Sale de la etapa cuando:</b> ${esc(r.definition.exit)} · <b>KPI:</b> ${esc(r.definition.kpi)}</p>
+          ${r.actions.length ? `<h3 class="sub">Acciones proactivas</h3><ul class="jpending">${r.actions.map((a) => `<li><span class="chip ${a.status === 'lista' ? 'ok' : 'warn'}">${a.status === 'lista' ? 'Lista' : 'Bloqueada'}</span> <b>${esc(a.label)}</b> <span class="muted">${esc(a.kind === 'servicio' ? 'servicio' : 'marketing')} · ${esc(a.mechanic)} · ${esc(a.why)}${a.blocked_by ? ` · bloqueada por: ${esc(a.blocked_by.map(lbl).join(', '))}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Sin acciones proactivas en esta etapa.</p>'}`;
+      }).catch(() => undefined);
     };
     PROFILE.page = 0;
     const refilter = () => { PROFILE.page = 0; renderList(); };

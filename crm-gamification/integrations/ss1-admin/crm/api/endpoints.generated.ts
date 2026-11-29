@@ -89,6 +89,14 @@ export const CRM_ENDPOINTS = {
   getPlayersPlayerIdContests: { method: 'GET', path: '/players/{player_id}/contests', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
   /** Participar aceptando las bases (una vez por jugador) · alcance players:write */
   postPlayersPlayerIdContestsContestIdEnter: { method: 'POST', path: '/players/{player_id}/contests/{contest_id}/enter', params: ['player_id', 'contest_id'] as const, query: [] as const } as Op<{ player_id: string; contest_id: string }>,
+  /** Etapa de la ruta, motivo, mecánicas usadas y acciones proactivas verificadas contra la política · alcance players:read */
+  getPlayersPlayerIdRoute: { method: 'GET', path: '/players/{player_id}/route', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
+  /** Definición de las etapas: entrada, objetivo, mecánicas, acciones proactivas, salida y KPI · alcance players:read */
+  getRouteStages: { method: 'GET', path: '/route/stages', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Jugadores por etapa y acciones proactivas listas o bloqueadas · alcance analytics:read */
+  getRouteDistribution: { method: 'GET', path: '/route/distribution', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Cola de tareas para operadores: aprobaciones, cierres, sorteos, ganadores y brechas de medición · alcance journeys:read */
+  getProactiveTasks: { method: 'GET', path: '/proactive/tasks', params: [] as const, query: [] as const } as Op<{  }>,
   /** Mis regalos: disponibles, reclamados, en pausa y vencidos · alcance players:write */
   getPlayersPlayerIdGifts: { method: 'GET', path: '/players/{player_id}/gifts', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
   /** Reclamar un regalo (única aunque llegue dos veces) · alcance players:write */

@@ -17,6 +17,7 @@ import { runSegment, validateRules, SEGMENT_FIELDS } from '../segments/segmentEn
 import { DomainError, HOUR, toCsv } from '../shared/util.ts';
 import { DISQUALIFY_CODES } from '../gamification/contests.ts';
 import { ACTIVITY_EVENTS, challengeImpact } from '../analytics/gamImpact.ts';
+import { operatorTasks, playerRoute, ROUTE_STAGES } from '../gamification/route.ts';
 import { journeyImpact } from '../analytics/journeyImpact.ts';
 import { sourceQuality } from '../analytics/affiliates.ts';
 import { CSV_TYPES, csvToEvents } from '../ingestion/csvImport.ts';
@@ -268,6 +269,27 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       if (recent) all.sort((a, b) => (b.timeline.at(-1)?.occurred_at ?? '').localeCompare(a.timeline.at(-1)?.occurred_at ?? ''));
       const limit = Math.min(5000, Math.max(1, Number(req.query.get('limit')) || 100));
       return ok(all.slice(0, limit).map((p) => ({ player_id: p.player_id, kyc: p.kyc?.value, rg: p.rg?.value, deposits_minor: p.stats.deposits_minor, currency: p.stats.currency, level: app.loyalty.program(T, p.brand_id) ? app.loyalty.progress(T, p.brand_id, p.player_id).level : null })));
+    }
+    if ((r = m(/^GET \/players\/([\w-]+)\/route$/))) {
+      if (!can(actor, 'players.read')) return forbid('players.read');
+      const p = app.ingestor.get(T, r[1]);
+      if (!p) return { status: 404, body: { error: 'not_found', message: `No existe el jugador ${r[1]} en ${T}` } };
+      return ok(playerRoute(app, T, p));
+    }
+    if (r0 === 'GET /route/stages') {
+      if (!can(actor, 'players.read')) return forbid('players.read');
+      return ok(ROUTE_STAGES);
+    }
+    if (r0 === 'GET /route/distribution') {
+      if (!can(actor, 'analytics.read')) return forbid('analytics.read');
+      const counts: Record<string, number> = Object.fromEntries(ROUTE_STAGES.map((x) => [x.key, 0]));
+      const actions: Record<string, { ready: number; blocked: number }> = {};
+      for (const p of app.ingestor.all(T)) { const rt = playerRoute(app, T, p); counts[rt.stage]++; for (const a of rt.actions) { const k = a.id.split(':')[0]; actions[k] ??= { ready: 0, blocked: 0 }; a.status === 'lista' ? actions[k].ready++ : actions[k].blocked++; } }
+      return ok({ as_of: app.clock.now().toISOString(), stages: ROUTE_STAGES.map((x) => ({ key: x.key, label: x.label, players: counts[x.key] })), actions });
+    }
+    if (r0 === 'GET /proactive/tasks') {
+      if (!can(actor, 'gamification.read')) return forbid('gamification.read');
+      return ok({ as_of: app.clock.now().toISOString(), tasks: operatorTasks(app, T) });
     }
     if ((r = m(/^GET \/players\/([\w-]+)$/))) {
       if (!can(actor, 'players.read')) return forbid('players.read');

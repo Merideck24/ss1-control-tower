@@ -387,10 +387,11 @@ export class ChallengeService {
     else if (g?.status === 'failed') r.status = 'failed';
     return r;
   }
-  playerView(tenant: string, player: string) {
+  /** Vista del jugador. `expose: false` para lecturas internas (backoffice, ruta): no cuentan como exposición. */
+  playerView(tenant: string, player: string, o: { expose?: boolean } = {}) {
     const p = this.#d.profile(tenant, player);
     const now = this.#now();
-    if (p) for (const c of this.list(tenant)) this.#expose(c, p, now);
+    if (p && o.expose !== false) for (const c of this.list(tenant)) this.#expose(c, p, now);
     // el grupo de control no ve el reto (salvo que ya estuviera inscrito antes de que existiera el grupo)
     return this.list(tenant).filter((c) => (c.status === 'active' || c.status === 'scheduled' || this.#enroll.has(`${tenant}::${c.id}::${player}`)) && (this.arm(c, player) === 'treatment' || this.#enroll.has(`${tenant}::${c.id}::${player}`))).map((latest) => {
       const en = this.#enroll.get(`${tenant}::${latest.id}::${player}`);

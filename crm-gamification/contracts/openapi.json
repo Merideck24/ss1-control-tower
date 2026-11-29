@@ -39,6 +39,9 @@
       "name": "Jugador"
     },
     {
+      "name": "Ruta del jugador"
+    },
+    {
       "name": "Concursos"
     },
     {
@@ -2808,6 +2811,218 @@
         "x-ss1-scope": "players:write",
         "x-ss1-permission": [
           "gamification.player"
+        ]
+      }
+    },
+    "/v1/players/{player_id}/route": {
+      "get": {
+        "tags": [
+          "Ruta del jugador"
+        ],
+        "summary": "Etapa de la ruta, motivo, mecánicas usadas y acciones proactivas verificadas contra la política",
+        "operationId": "getPlayersPlayerIdRoute",
+        "description": "Permiso de rol: `players.read` (crm_analyst, approver, support, rg_officer, tenant_admin, auditor). Llaves de servicio: alcance `players:read`.",
+        "parameters": [
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "players:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "players:read",
+        "x-ss1-permission": [
+          "players.read"
+        ]
+      }
+    },
+    "/v1/route/stages": {
+      "get": {
+        "tags": [
+          "Ruta del jugador"
+        ],
+        "summary": "Definición de las etapas: entrada, objetivo, mecánicas, acciones proactivas, salida y KPI",
+        "operationId": "getRouteStages",
+        "description": "Permiso de rol: `players.read` (crm_analyst, approver, support, rg_officer, tenant_admin, auditor). Llaves de servicio: alcance `players:read`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "players:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "players:read",
+        "x-ss1-permission": [
+          "players.read"
+        ]
+      }
+    },
+    "/v1/route/distribution": {
+      "get": {
+        "tags": [
+          "Ruta del jugador"
+        ],
+        "summary": "Jugadores por etapa y acciones proactivas listas o bloqueadas",
+        "operationId": "getRouteDistribution",
+        "description": "Permiso de rol: `analytics.read` (crm_analyst, approver, tenant_admin, auditor). Llaves de servicio: alcance `analytics:read`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "analytics:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "analytics:read",
+        "x-ss1-permission": [
+          "analytics.read"
+        ]
+      }
+    },
+    "/v1/proactive/tasks": {
+      "get": {
+        "tags": [
+          "Ruta del jugador"
+        ],
+        "summary": "Cola de tareas para operadores: aprobaciones, cierres, sorteos, ganadores y brechas de medición",
+        "operationId": "getProactiveTasks",
+        "description": "Permiso de rol: `gamification.read` (crm_analyst, approver, tenant_admin, auditor, support). Llaves de servicio: alcance `journeys:read`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "journeys:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "journeys:read",
+        "x-ss1-permission": [
+          "gamification.read"
         ]
       }
     },

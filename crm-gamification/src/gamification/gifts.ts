@@ -3,8 +3,8 @@
  * concretos o a un segmento.
  *
  * Ciclo: borrador → enviado → aprobado por otra persona (firma sobre el contenido) → activo → cerrado.
- * Al aprobar, la asignación es determinista: los destinatarios se ordenan por id y se asignan hasta el
- * cupo; quien no es elegible en ese momento queda fuera con su motivo (no recibe nada ni aviso).
+ * Al aprobar, la asignación es determinista: los destinatarios se ordenan por un hash estable de regalo y
+ * jugador (no por id, para que el cupo no favorezca a ciertos ids) y se asignan hasta el cupo; quien no es elegible en ese momento queda fuera con su motivo (no recibe nada ni aviso).
  *
  * Reclamación: el jugador abre «Mis regalos» y reclama. Es única aunque lleguen dos solicitudes a la vez:
  * el estado cambia en una sola sección crítica y el efecto usa una clave idempotente por regalo y
@@ -134,7 +134,8 @@ export class GiftService {
     const t = g.tenant_id, at = this.#now();
     const ids = new Set<string>(g.audience.players ?? []);
     if (g.audience.segment) for (const p of this.#d.profiles(t)) if (evaluate(g.audience.segment, p, new Date(at))) ids.add(p.player_id);
-    const sorted = [...ids].sort();
+    // orden estable pero no alfabético: con cupo, quedar dentro no depende de cómo empieza el id
+    const sorted = [...ids].sort().map((p) => [p, sha256(`${g.tenant_id}:${g.id}:${p}`)] as const).sort((a, b) => a[1].localeCompare(b[1])).map(([p]) => p);
     const skipped: Record<string, number> = {};
     const out: GiftAssignment[] = [];
     for (const pid of sorted) {

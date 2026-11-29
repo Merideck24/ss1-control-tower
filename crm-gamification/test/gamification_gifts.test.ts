@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { route } from '../src/api/router.ts';
 import { setup, onboard, ev, T, T2 } from './helpers.ts';
+import { sha256 } from '../src/shared/util.ts';
 
 type R = { status: number; body: any };
 function world() {
@@ -31,25 +32,28 @@ test('Regalos · flujo completo: crear → aprobar y asignar → aviso → Mis r
   const ap = await w.call('POST', '/gifts/regalo_bienvenida/approve', 'approver');
   assert.deepEqual([ap.status, ap.body.status, ap.body.assignment.assigned, ap.body.assignment.skipped], [200, 'active', 2, { over_capacity: 1 }]);
   assert.ok(ap.body.approval_signature);
-  // asignación determinista: por id, hasta el cupo (r1 y r2; r3 queda fuera por cupo)
-  assert.deepEqual(w.app.gifts.assignments(T, 'regalo_bienvenida').map((a) => a.player_id).sort(), ['r1', 'r2']);
+  // asignación determinista por hash estable de regalo y jugador, hasta el cupo (no por orden de id)
+  const order = ['r1', 'r2', 'r3'].map((p) => [p, sha256(`${T}:regalo_bienvenida:${p}`)] as const).sort((a, b) => a[1].localeCompare(b[1])).map(([p]) => p);
+  const got = w.app.gifts.assignments(T, 'regalo_bienvenida').map((a) => a.player_id);
+  assert.deepEqual(got.sort(), order.slice(0, 2).sort());
+  const out = order[2], inn = order[0];
   // aviso en vivo al jugador
-  assert.ok(w.app.realtime.since(T, 'r1', 0).events.some((e) => e.type === 'gift.received'));
-  assert.equal(w.app.realtime.since(T, 'r3', 0).events.filter((e) => e.type === 'gift.received').length, 0);
+  assert.ok(w.app.realtime.since(T, inn, 0).events.some((e) => e.type === 'gift.received'));
+  assert.equal(w.app.realtime.since(T, out, 0).events.filter((e) => e.type === 'gift.received').length, 0);
   // Mis regalos
-  const mine = await w.call('GET', '/players/r1/gifts', 'support');
+  const mine = await w.call('GET', `/players/${inn}/gifts`, 'support');
   assert.deepEqual(mine.body.map((g: any) => [g.gift_id, g.status]), [['regalo_bienvenida', 'available']]);
-  assert.deepEqual((await w.call('GET', '/players/r3/gifts', 'support')).body, []);
+  assert.deepEqual((await w.call('GET', `/players/${out}/gifts`, 'support')).body, []);
   // reclamar dos veces a la vez: un solo efecto
-  const xp0 = w.app.loyalty.balance(T, 'r1', '2026-Q4'), c0 = w.app.store.balance(T, 'r1');
-  const [a, b] = await Promise.all([w.call('POST', '/players/r1/gifts/regalo_bienvenida/claim', 'support'), w.call('POST', '/players/r1/gifts/regalo_bienvenida/claim', 'support')]);
+  const xp0 = w.app.loyalty.balance(T, inn, '2026-Q4'), c0 = w.app.store.balance(T, inn);
+  const [a, b] = await Promise.all([w.call('POST', `/players/${inn}/gifts/regalo_bienvenida/claim`, 'support'), w.call('POST', `/players/${inn}/gifts/regalo_bienvenida/claim`, 'support')]);
   assert.deepEqual([a.status, b.status, a.body.status, b.body.status], [200, 200, 'claimed', 'claimed']);
-  assert.equal(w.app.loyalty.balance(T, 'r1', '2026-Q4') - xp0, 200, 'XP una sola vez');
-  assert.equal(w.app.store.balance(T, 'r1') - c0, 30, 'monedas una sola vez');
+  assert.equal(w.app.loyalty.balance(T, inn, '2026-Q4') - xp0, 200, 'XP una sola vez');
+  assert.equal(w.app.store.balance(T, inn) - c0, 30, 'monedas una sola vez');
   assert.equal(w.app.audit.list(T).filter((x) => x.action === 'gift.claimed').length, 1);
-  assert.equal((await w.call('GET', '/players/r1/gifts', 'support')).body[0].reward_state.status, 'confirmed');
+  assert.equal((await w.call('GET', `/players/${inn}/gifts`, 'support')).body[0].reward_state.status, 'confirmed');
   // un jugador sin el regalo no lo puede reclamar
-  assert.equal((await w.call('POST', '/players/r3/gifts/regalo_bienvenida/claim', 'support')).status, 404);
+  assert.equal((await w.call('POST', `/players/${out}/gifts/regalo_bienvenida/claim`, 'support')).status, 404);
   const st = (await w.call('GET', '/gifts', 'crm_analyst')).body.items[0];
   assert.deepEqual([st.assigned, st.claimed, st.claim_rate, st.rewards_confirmed], [2, 1, 0.5, 1]);
   assert.ok((await w.call('GET', '/gifts', 'crm_analyst')).body.definitions.claim_rate);
