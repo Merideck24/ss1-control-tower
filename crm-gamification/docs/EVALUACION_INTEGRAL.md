@@ -121,7 +121,7 @@ El impacto todavía no tiene jugadores maduros: D7 exige 14 días desde la expos
 ## 6. Observaciones (no son defectos)
 
 - **Los recorridos de bienvenida agotan el tope del día.** Tras verificarse, el jugador ya recibió los mensajes de bienvenida y la invitación al primer depósito queda bloqueada hasta el día siguiente. Es correcto (respeta los topes), pero conviene decidir el orden de prioridad de los mensajes de bienvenida.
-- **El reto «Primeros pasos» es elegible sin KYC ni depósito** (1.035 elegibles). Premia con XP y monedas, no con bonos, así que no contradice la política. **Decisión de producto pendiente:** ¿se permite XP y monedas antes del KYC?
+- **El reto «Primeros pasos» era elegible sin KYC ni depósito** (1.035 elegibles). **Decidido (29 de noviembre):** sigue sin exigir KYC, pero exige **al menos un depósito confirmado** (`min_deposits: 1`). Sin depósito el jugador ve «Disponible después de tu primer depósito» y no puede inscribirse. El requisito es de entrada: el depósito no es un paso premiado del reto.
 - **Rendimiento.** La distribución por etapa se calcula al consultar: 0,7 s para 1.223 jugadores (unos 0,6 ms por jugador). Con 100.000 jugadores tardaría alrededor de un minuto, así que hay que precalcularla en el worker.
 
 ## 7. Tareas proactivas siguientes (en orden)

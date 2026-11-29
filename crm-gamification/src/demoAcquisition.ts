@@ -315,7 +315,7 @@ export function seedDemoChallenges(app: App, tenant: string, now: number) {
   const analyst = { id: 'analyst@ss1', tenant_id: tenant }, approver = { id: 'approver@ss1', tenant_id: tenant };
   const window = { starts_at: new Date(now - 7 * DAY).toISOString(), ends_at: new Date(now + 45 * DAY).toISOString(), timezone: 'America/Bogota' };
   const defs = [
-    { id: 'reto_primeros_pasos', brand_id: 'rumbawin', name: 'Primeros pasos', description: 'Completa tu perfil, explora dos secciones y juega tres rondas de casino', period: 'season' as const, season: '2026-T4', mode: 'sequential' as const,
+    { id: 'reto_primeros_pasos', brand_id: 'rumbawin', name: 'Primeros pasos', description: 'Completa tu perfil, explora dos secciones y juega tres rondas de casino', period: 'season' as const, season: '2026-T4', mode: 'sequential' as const, min_deposits: 1,
       reward: { xp: 300, coins: 50 }, steps: [
         { id: 'perfil', label: 'Completa tu perfil', kind: 'activity' as const, action: 'profile_completed' as const, target: 1 },
         { id: 'explora', label: 'Visita dos secciones del sitio', kind: 'activity' as const, action: 'feature_visited' as const, target: 2 },

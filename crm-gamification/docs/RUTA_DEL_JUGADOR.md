@@ -35,10 +35,10 @@ flowchart LR
 
 | Etapa | Entra cuando | Objetivo | Mecánicas | Sale cuando | KPI |
 |---|---|---|---|---|---|
-| **Registro** | Sin registro confirmado (alta incompleta o falta el evento del PAM) | Datos y consentimiento | Reto «Primeros pasos»: completar perfil (sin depósito) | KYC en curso o verificado | Registro → KYC verificado en 72 h |
+| **Registro** | Sin registro confirmado (alta incompleta o falta el evento del PAM) | Datos y consentimiento | Ninguna con recompensa: el reto de bienvenida se abre con el primer depósito | KYC en curso o verificado | Registro → KYC verificado en 72 h |
 | **Verificación (KYC)** | Registrado con KYC pendiente o rechazado en el PAM | Verificar la identidad | Ninguna con incentivo: sin KYC no hay bonos | `player.verified` | Tiempo a KYC; % verificados |
 | **Primer depósito** | Verificado y sin depósitos | Primer depósito (FTD) | Bono de bienvenida (presupuesto y política); regalo de bienvenida sin depósito | `deposit.settled` | Verificado → FTD en 7 días |
-| **Activación** | FTD hace ≤ 14 días y reto de bienvenida sin completar | Primeras apuestas, conocer las mecánicas | Reto secuencial «Primeros pasos», mini-juego gratis, torneo con inscripción | Completa el reto de bienvenida o pasan 14 días | Finalización del reto de bienvenida; D7 |
+| **Activación** | FTD hace ≤ 14 días y reto de bienvenida sin completar | Primeras apuestas, conocer las mecánicas | Reto secuencial «Primeros pasos» (requiere al menos un depósito; no exige KYC), mini-juego gratis, torneo con inscripción | Completa el reto de bienvenida o pasan 14 días | Finalización del reto de bienvenida; D7 |
 | **Hábito** | Activo (actividad ≤ 14 días), nivel de entrada (Bronce) | Volver con regularidad sin presionar el gasto | Retos diarios y semanales sin depósito, torneos y clasificaciones, tienda, predicciones gratis | Llega a Plata o cae a En riesgo | Días activos por semana; D30; incremento contra control |
 | **Fidelizado** | Activo y nivel Plata o superior | Reconocimiento y pertenencia | Logros y tarjetas, concursos sin compra, regalos de nivel | Cae a En riesgo | Retención D30; participación en concursos |
 | **En riesgo** | 15 a 30 días sin actividad | Volver sin incentivar el gasto | Reto de regreso sin depósito ni apuesta; regalo de regreso (XP o monedas) | Vuelve (Reactivado) o pasa de 30 días (Inactivo) | Regreso en 14 días contra control |

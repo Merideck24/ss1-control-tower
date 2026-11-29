@@ -187,3 +187,15 @@ test('Ruta: definición completa de etapas, distribución por etapa y permisos',
   assert.equal((await w.call('GET', '/route/distribution', 'support')).status, 403);
   assert.equal((await w.call('GET', '/players/d1/route', 'support')).status, 200);
 });
+
+test('Reto de bienvenida: exige al menos un depósito, no exige KYC', async () => {
+  const w = world();
+  onboard(w.app, w.clock, 'dep0', T, { verify: false });
+  const view = () => w.app.challenges.playerView(T, 'dep0', { expose: false }).find((c) => c.id === 'reto_primeros_pasos')!;
+  assert.deepEqual(view().ineligible, ['no_deposit'], 'sin depósito: no disponible');
+  assert.equal((await w.call('POST', '/players/dep0/challenges/reto_primeros_pasos/enroll', 'support', { notify: false })).status, 422);
+  assert.throws(() => w.app.challenges.saveDraft(A, { ...w.app.challenges.get(T, 'reto_primeros_pasos')!, id: 'reto_mal_dep', min_deposits: 50 } as never), /entre 0 y 10/);
+  w.send('dep0', 'deposit.settled', { deposit_id: 'd0', amount_minor: 1_000_000, currency: 'COP' });
+  assert.deepEqual(view().ineligible, [], 'con un depósito y sin KYC: disponible');
+  assert.equal((await w.call('POST', '/players/dep0/challenges/reto_primeros_pasos/enroll', 'support', { notify: false })).status, 200);
+});

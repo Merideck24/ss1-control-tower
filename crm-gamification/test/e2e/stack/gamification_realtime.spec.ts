@@ -30,7 +30,8 @@ async function readSse(base: string, player: string, lastId: number, n: number, 
 test('Tiempo real: SSE entrega el progreso al momento y reanuda desde Last-Event-ID', async () => {
   const { base } = main();
   const p = uid('rt');
-  for (const [t, pl, i] of [['player.registered', { email_masked: 'r***@x.test', country: 'CO', locale: 'es', timezone: 'America/Bogota' }, 1], ['rg.status_changed', { status: 'none' }, 2]] as const)
+  // el reto de bienvenida exige al menos un depósito (no exige KYC)
+  for (const [t, pl, i] of [['player.registered', { email_masked: 'r***@x.test', country: 'CO', locale: 'es', timezone: 'America/Bogota' }, 1], ['rg.status_changed', { status: 'none' }, 2], ['deposit.settled', { deposit_id: 'rtd1', amount_minor: 1_000_000, currency: 'COP' }, 4]] as const)
     expect((await api(base, 'tenant_admin', 'POST', '/events', event(t, p, pl, `${p}-${i}`))).status).toBeLessThan(300);
   expect((await api(base, 'support', 'POST', `/players/${p}/challenges/reto_primeros_pasos/enroll`, { notify: true })).status).toBe(200);
   // conectados al canal: el evento del sitio llega como aviso de progreso

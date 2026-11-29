@@ -43,6 +43,8 @@ export type Challenge = {
   starts_at: string; ends_at: string; timezone: string; max_participants?: number;
   /** % de jugadores elegibles que no ven el reto (grupo de control estable), para medir el incremento */
   control_group_pct?: number;
+  /** depósitos confirmados que el jugador debe tener para participar (requisito de entrada, no un paso premiado) */
+  min_deposits?: number;
   status: ChallengeStatus; version: number; created_by: string; approved_by?: string; approval_signature?: string; updated_at: string; close_reason?: string;
 };
 export type RewardState = { status: 'pending' | 'confirmed' | 'suppressed' | 'failed' | 'reversed'; detail?: string; idempotency_key: string; grant_id?: string };
@@ -66,7 +68,7 @@ function periodKey(c: Challenge, iso: string): string {
   const week = 1 + Math.round(((d.getTime() - firstThu.getTime()) / DAY - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
-const signed = (c: Challenge) => ({ id: c.id, version: c.version, steps: c.steps, reward: c.reward, period: c.period, mode: c.mode, starts_at: c.starts_at, ends_at: c.ends_at, segment: c.segment ?? null, market: c.market ?? null, ...(c.control_group_pct ? { control_group_pct: c.control_group_pct } : {}) });
+const signed = (c: Challenge) => ({ id: c.id, version: c.version, steps: c.steps, reward: c.reward, period: c.period, mode: c.mode, starts_at: c.starts_at, ends_at: c.ends_at, segment: c.segment ?? null, market: c.market ?? null, ...(c.control_group_pct ? { control_group_pct: c.control_group_pct } : {}), ...(c.min_deposits ? { min_deposits: c.min_deposits } : {}) });
 
 export type ChallengeDeps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; store: StoreService; policy: PolicyEngine; achievements: AchievementService; realtime: RealtimeHub; profile: (t: string, p: string) => PlayerProfile | undefined; riskHold?: (t: string, p: string) => boolean };
 
@@ -98,6 +100,7 @@ export class ChallengeService {
     if (!(Date.parse(c.ends_at) > Date.parse(c.starts_at))) e.push('La fecha de fin debe ser posterior al inicio.');
     try { new Intl.DateTimeFormat('en', { timeZone: c.timezone }); } catch { e.push('Zona horaria inválida.'); }
     if (!c.reward || !(c.reward.xp || c.reward.coins || c.reward.reward_id)) e.push('El reto necesita una recompensa (XP, monedas o un bono del catálogo).');
+    if (c.min_deposits !== undefined && !(Number.isInteger(c.min_deposits) && c.min_deposits >= 0 && c.min_deposits <= 10)) e.push('Los depósitos mínimos para participar deben ser un entero entre 0 y 10.');
     if (c.control_group_pct !== undefined && !(Number.isInteger(c.control_group_pct) && c.control_group_pct >= 0 && c.control_group_pct <= 50)) e.push('El grupo de control debe ser un entero entre 0 y 50 %.');
     if (LOSS_CHASING.test(`${c.name} ${c.description} ${(c.steps ?? []).map((s) => s.label).join(' ')}`)) e.push('Juego responsable: un reto no puede invitar a recuperar pérdidas.');
     const ids = new Set<string>();
@@ -192,6 +195,7 @@ export class ChallengeService {
     if (c.market && p.country?.value !== c.market) r.push('other_market');
     r.push(...rgIneligibility({ loyalty: this.#d.loyalty, riskHold: this.#d.riskHold }, p, at));
     if (c.segment && !evaluate(c.segment, p, new Date(at))) r.push('not_in_segment');
+    if (c.min_deposits && (p.stats.deposit_count ?? 0) < c.min_deposits) r.push('no_deposit');
     if (this.arm(c, p.player_id) === 'control') r.push('control_group');
     return r;
   }
