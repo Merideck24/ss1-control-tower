@@ -17,6 +17,8 @@ export type MarketPolicy = {
   incentives_allowed: boolean;
   rg_feed_max_staleness_ms: number;
   require_kyc_for_incentives: boolean;
+  /** Premio «compra de bonificación» (entrada gratis a la ronda de bonificación). Apagado salvo que el mercado lo permita. */
+  bonus_buy_allowed?: boolean;
 };
 
 export type DecisionKind = 'allow' | 'suppress' | 'defer';

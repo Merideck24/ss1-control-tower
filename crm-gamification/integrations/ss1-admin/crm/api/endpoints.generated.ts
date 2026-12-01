@@ -81,6 +81,10 @@ export const CRM_ENDPOINTS = {
   getPlayersPlayerIdHub: { method: 'GET', path: '/players/{player_id}/hub', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
   /** Reclamar un nivel alcanzado del pase de temporada (una vez) · alcance players:write */
   postPlayersPlayerIdPassTierClaim: { method: 'POST', path: '/players/{player_id}/pass/{tier}/claim', params: ['player_id', 'tier'] as const, query: [] as const } as Op<{ player_id: string; tier: string }>,
+  /** Ruletas de premios: espacios, probabilidades, giros gratis y con boletos, compromiso de la semilla · alcance players:write */
+  getPlayersPlayerIdWheels: { method: 'GET', path: '/players/{player_id}/wheels', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
+  /** Girar (gratis o con boletos); idempotente por request_id; resultado verificable · alcance players:write */
+  postPlayersPlayerIdWheelsGameIdSpin: { method: 'POST', path: '/players/{player_id}/wheels/{game_id}/spin', params: ['player_id', 'game_id'] as const, query: [] as const } as Op<{ player_id: string; game_id: string }>,
   /** Clasificaciones visibles para el jugador, con su posición · alcance players:write */
   getPlayersPlayerIdLeaderboards: { method: 'GET', path: '/players/{player_id}/leaderboards', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
   /** Una clasificación (alias autorizado o nombre opaco; fila propia aparte) · alcance players:write */

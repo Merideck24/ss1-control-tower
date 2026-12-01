@@ -11,7 +11,7 @@ export type Rarity = 'comun' | 'rara' | 'epica' | 'legendaria';
 export type MedalDef = { id: string; set: string; name: string; hint: string; rarity: Rarity; icon: string };
 export const RARITY_LABEL: Record<Rarity, string> = { comun: 'Común', rara: 'Rara', epica: 'Épica', legendaria: 'Legendaria' };
 
-export const MEDAL_SETS = ['Bienvenida', 'Constancia', 'Competición', 'Temporada', 'Comunidad'] as const;
+export const MEDAL_SETS = ['Bienvenida', 'Constancia', 'Competición', 'Temporada', 'Comunidad', 'Suerte'] as const;
 export const MEDALS: MedalDef[] = [
   { id: 'primer_reto', set: 'Bienvenida', name: 'Primer reto', hint: 'Completa tu primer reto', rarity: 'comun', icon: 'flag' },
   { id: 'primer_regalo', set: 'Bienvenida', name: 'Primer regalo', hint: 'Reclama tu primer regalo', rarity: 'comun', icon: 'gift' },
@@ -27,6 +27,10 @@ export const MEDALS: MedalDef[] = [
   { id: 'pase_20', set: 'Temporada', name: 'Pase completo', hint: 'Completa los 20 niveles del pase', rarity: 'legendaria', icon: 'star' },
   { id: 'concursante', set: 'Comunidad', name: 'Concursante', hint: 'Participa en un concurso', rarity: 'comun', icon: 'spark' },
   { id: 'compartir', set: 'Comunidad', name: 'Orgullo', hint: 'Comparte un logro', rarity: 'rara', icon: 'share' },
+  { id: 'primer_giro', set: 'Suerte', name: 'Primer giro', hint: 'Gira la ruleta de premios', rarity: 'comun', icon: 'spark' },
+  { id: 'trebol', set: 'Suerte', name: 'Trébol', hint: 'Sale en la ruleta de premios', rarity: 'rara', icon: 'clover' },
+  { id: 'descubridor', set: 'Suerte', name: 'Descubridor', hint: 'Desbloquea un reto secreto', rarity: 'epica', icon: 'key' },
+  { id: 'gran_premio', set: 'Suerte', name: 'Gran premio', hint: 'Consigue el premio mayor de la ruleta', rarity: 'legendaria', icon: 'crown' },
   { id: 'ganador_concurso', set: 'Comunidad', name: 'Ganador de concurso', hint: 'Gana un concurso', rarity: 'legendaria', icon: 'trophy' },
 ];
 

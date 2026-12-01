@@ -13,6 +13,8 @@ import type { Contest, ContestEntry } from '../gamification/contests.ts';
 type Secret = { tenant_id: string; contest_id: string; secret: string };
 import type { MedalState } from '../gamification/medals.ts';
 import type { PassClaims } from '../gamification/seasonPass.ts';
+import type { Spin } from '../gamification/games.ts';
+type Unlock = { tenant_id: string; challenge_id: string; player_id: string; at: string };
 import { withTenant, type Db } from './db.ts';
 
 type Metrics = { tenant_id: string; achievement_id: string; counts: Record<ShareMetric, number> };
@@ -20,7 +22,7 @@ type Metrics = { tenant_id: string; achievement_id: string; counts: Record<Share
 export class PgGamStore {
   #db: Db;
   constructor(db: Db) { this.#db = db; }
-  async write(tenant: string, x: { challenges: Challenge[]; enrollments: Enrollment[]; players: PlayerAchState[]; links: ShareLink[]; metrics: Metrics[]; gifts?: Gift[]; giftAssignments?: GiftAssignment[]; tournaments?: Tournament[]; entries?: TournamentEntry[]; prefs?: Pref[]; contests?: Contest[]; contestEntries?: ContestEntry[]; secrets?: Secret[]; exposures?: ChallengeExposure[]; medals?: MedalState[]; passClaims?: PassClaims[] }) {
+  async write(tenant: string, x: { challenges: Challenge[]; enrollments: Enrollment[]; players: PlayerAchState[]; links: ShareLink[]; metrics: Metrics[]; gifts?: Gift[]; giftAssignments?: GiftAssignment[]; tournaments?: Tournament[]; entries?: TournamentEntry[]; prefs?: Pref[]; contests?: Contest[]; contestEntries?: ContestEntry[]; secrets?: Secret[]; exposures?: ChallengeExposure[]; medals?: MedalState[]; passClaims?: PassClaims[]; spins?: Spin[]; unlocks?: Unlock[] }) {
     await withTenant(this.#db, tenant, async (c) => {
       for (const ch of x.challenges) await c.query(
         `INSERT INTO gamification_definitions (tenant_id, kind, id, status, definition, created_by, approved_by, updated_at) VALUES ($1,'challenge',$2,$3,$4,$5,$6,now())
@@ -53,6 +55,8 @@ export class PgGamStore {
       for (const k of x.secrets ?? []) await prog('contest_result', k.contest_id, '-', k);
       for (const m of x.medals ?? []) await prog('medals', 'album', m.player_id, m);
       for (const pc of x.passClaims ?? []) await prog('pass_claim', pc.season, pc.player_id, pc);
+      for (const sp of x.spins ?? []) await prog('minigame', `${sp.game_id}:${sp.request_id.split('|').slice(1).join('|')}`, sp.player_id, sp);
+      for (const u of x.unlocks ?? []) await prog('challenge_unlock', u.challenge_id, u.player_id, u);
       // una exposición no cambia: solo se inserta la primera
       for (const e of x.exposures ?? []) await c.query(`INSERT INTO gamification_progress (tenant_id, kind, id, player_id, state, updated_at) VALUES ($1,'challenge_exposure',$2,$3,$4,now()) ON CONFLICT (tenant_id, kind, id, player_id) DO NOTHING`, [tenant, e.challenge_id, e.player_id, JSON.stringify(e)]);
     });
@@ -61,23 +65,23 @@ export class PgGamStore {
     return withTenant(this.#db, tenant, async (c) => {
       const drows = (await c.query(`SELECT kind, definition FROM gamification_definitions WHERE kind IN ('challenge','gift','tournament','contest')`)).rows;
       const defs = drows.filter((r) => r.kind === 'challenge').map((r) => r.definition as Challenge);
-      const rows = (await c.query(`SELECT kind, state FROM gamification_progress WHERE kind IN ('challenge','achievements','share_link','share_metrics','gift','tournament_entry','leaderboard_pref','contest_entry','contest_result','challenge_exposure','medals','pass_claim')`)).rows;
+      const rows = (await c.query(`SELECT kind, state FROM gamification_progress WHERE kind IN ('challenge','achievements','share_link','share_metrics','gift','tournament_entry','leaderboard_pref','contest_entry','contest_result','challenge_exposure','medals','pass_claim','minigame','challenge_unlock')`)).rows;
       const of = <T,>(k: string) => rows.filter((r) => r.kind === k).map((r) => r.state as T);
       return { challenges: defs, enrollments: of<Enrollment>('challenge'), players: of<PlayerAchState>('achievements'), links: of<ShareLink>('share_link'), metrics: of<Metrics>('share_metrics'),
         gifts: drows.filter((r) => r.kind === 'gift').map((r) => r.definition as Gift), giftAssignments: of<GiftAssignment>('gift'),
         tournaments: drows.filter((r) => r.kind === 'tournament').map((r) => r.definition as Tournament), entries: of<TournamentEntry>('tournament_entry'), prefs: of<Pref>('leaderboard_pref'),
-        contests: drows.filter((r) => r.kind === 'contest').map((r) => r.definition as Contest), contestEntries: of<ContestEntry>('contest_entry'), secrets: of<Secret>('contest_result'), exposures: of<ChallengeExposure>('challenge_exposure'), medals: of<MedalState>('medals'), passClaims: of<PassClaims>('pass_claim') };
+        contests: drows.filter((r) => r.kind === 'contest').map((r) => r.definition as Contest), contestEntries: of<ContestEntry>('contest_entry'), secrets: of<Secret>('contest_result'), exposures: of<ChallengeExposure>('challenge_exposure'), medals: of<MedalState>('medals'), passClaims: of<PassClaims>('pass_claim'), spins: of<Spin>('minigame'), unlocks: of<Unlock>('challenge_unlock') };
     });
   }
 }
 
 /** Conecta los servicios con la base: encola cada cambio y lo escribe por lotes. */
 export function attachGam(app: App, store: PgGamStore, onError: (e: unknown) => void = (e) => console.error('[persistencia de gamificación]', e)) {
-  type Q = { challenges: Map<string, Challenge>; enrollments: Map<string, Enrollment>; players: Map<string, PlayerAchState>; links: Map<string, ShareLink>; metrics: Map<string, Metrics>; gifts: Map<string, Gift>; giftAssignments: Map<string, GiftAssignment>; tournaments: Map<string, Tournament>; entries: Map<string, TournamentEntry>; prefs: Map<string, Pref>; contests: Map<string, Contest>; contestEntries: Map<string, ContestEntry>; secrets: Map<string, Secret>; exposures: Map<string, ChallengeExposure>; medals: Map<string, MedalState>; passClaims: Map<string, PassClaims> };
+  type Q = { challenges: Map<string, Challenge>; enrollments: Map<string, Enrollment>; players: Map<string, PlayerAchState>; links: Map<string, ShareLink>; metrics: Map<string, Metrics>; gifts: Map<string, Gift>; giftAssignments: Map<string, GiftAssignment>; tournaments: Map<string, Tournament>; entries: Map<string, TournamentEntry>; prefs: Map<string, Pref>; contests: Map<string, Contest>; contestEntries: Map<string, ContestEntry>; secrets: Map<string, Secret>; exposures: Map<string, ChallengeExposure>; medals: Map<string, MedalState>; passClaims: Map<string, PassClaims>; spins: Map<string, Spin>; unlocks: Map<string, Unlock> };
   const by = new Map<string, Q>();
-  const q = (t: string) => { let x = by.get(t); if (!x) by.set(t, (x = { challenges: new Map(), enrollments: new Map(), players: new Map(), links: new Map(), metrics: new Map(), gifts: new Map(), giftAssignments: new Map(), tournaments: new Map(), entries: new Map(), prefs: new Map(), contests: new Map(), contestEntries: new Map(), secrets: new Map(), exposures: new Map(), medals: new Map(), passClaims: new Map() })); return x; };
+  const q = (t: string) => { let x = by.get(t); if (!x) by.set(t, (x = { challenges: new Map(), enrollments: new Map(), players: new Map(), links: new Map(), metrics: new Map(), gifts: new Map(), giftAssignments: new Map(), tournaments: new Map(), entries: new Map(), prefs: new Map(), contests: new Map(), contestEntries: new Map(), secrets: new Map(), exposures: new Map(), medals: new Map(), passClaims: new Map(), spins: new Map(), unlocks: new Map() })); return x; };
   let chain: Promise<unknown> = Promise.resolve(); let timer: ReturnType<typeof setTimeout> | null = null;
-  const drain = async () => { const b = [...by]; by.clear(); for (const [t, x] of b) await store.write(t, { challenges: [...x.challenges.values()], enrollments: [...x.enrollments.values()], players: [...x.players.values()], links: [...x.links.values()], metrics: [...x.metrics.values()], gifts: [...x.gifts.values()], giftAssignments: [...x.giftAssignments.values()], tournaments: [...x.tournaments.values()], entries: [...x.entries.values()], prefs: [...x.prefs.values()], contests: [...x.contests.values()], contestEntries: [...x.contestEntries.values()], secrets: [...x.secrets.values()], exposures: [...x.exposures.values()], medals: [...x.medals.values()], passClaims: [...x.passClaims.values()] }); };
+  const drain = async () => { const b = [...by]; by.clear(); for (const [t, x] of b) await store.write(t, { challenges: [...x.challenges.values()], enrollments: [...x.enrollments.values()], players: [...x.players.values()], links: [...x.links.values()], metrics: [...x.metrics.values()], gifts: [...x.gifts.values()], giftAssignments: [...x.giftAssignments.values()], tournaments: [...x.tournaments.values()], entries: [...x.entries.values()], prefs: [...x.prefs.values()], contests: [...x.contests.values()], contestEntries: [...x.contestEntries.values()], secrets: [...x.secrets.values()], exposures: [...x.exposures.values()], medals: [...x.medals.values()], passClaims: [...x.passClaims.values()], spins: [...x.spins.values()], unlocks: [...x.unlocks.values()] }); };
   const schedule = () => { if (!timer) timer = setTimeout(() => { timer = null; chain = chain.then(drain).catch(onError); }, 20); };
   app.challenges.onChange = (x) => {
     for (const c of x.challenges ?? []) q(c.tenant_id).challenges.set(`${c.id}@${c.version}`, structuredClone(c));
@@ -109,6 +113,8 @@ export function attachGam(app: App, store: PgGamStore, onError: (e: unknown) => 
   app.challenges.onExposure = (e) => { q(e.tenant_id).exposures.set(`${e.challenge_id}:${e.player_id}`, { ...e }); schedule(); };
   app.medals.onChange = (m) => { q(m.tenant_id).medals.set(m.player_id, structuredClone(m)); schedule(); };
   app.seasonPass.onChange = (c) => { q(c.tenant_id).passClaims.set(`${c.season}:${c.player_id}`, { ...c, tiers: [...c.tiers] }); schedule(); };
+  app.games.onSpin = (t, sp) => { q(t).spins.set(sp.request_id, { ...sp }); schedule(); };
+  app.challenges.onUnlock = (u) => { q(u.tenant_id).unlocks.set(`${u.challenge_id}:${u.player_id}`, { ...u }); schedule(); };
   app.leaderboards.onChange = (p) => { q(p.tenant_id).prefs.set(p.player_id, { ...p }); schedule(); };
   return {
     flush: async () => { while (timer || by.size) { if (timer) { clearTimeout(timer); timer = null; } chain = chain.then(drain).catch(onError); await chain; } await chain; },
@@ -126,6 +132,8 @@ export async function loadGam(app: App, store: PgGamStore, tenants: string[]) {
     app.leaderboards.restore(d.prefs);
     app.challenges.restoreExposures(d.exposures);
     app.medals.restore(d.medals);
+    app.games.restoreSpins(t, d.spins);
+    app.challenges.restoreUnlocks(d.unlocks);
     app.seasonPass.restore(d.passClaims);
     app.contests.restore({ contests: d.contests, entries: d.contestEntries, secrets: d.secrets });
     n += d.contests.length + d.contestEntries.length + d.tournaments.length + d.entries.length + d.gifts.length + d.giftAssignments.length + d.challenges.length + d.enrollments.length + d.players.length + d.links.length;

@@ -800,6 +800,17 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       const season = app.loyalty.program(T, c.prof.brand_id)?.season ?? 'sin-temporada';
       return ok(app.seasonPass.claim(T, r[1], season, Number(r[2])));
     }
+    if ((r = m(/^GET \/players\/([\w-]+)\/wheels$/))) {
+      const c = playerCtx(r[1]); if (isResp(c)) return c;
+      return ok(app.games.games(T).filter((g) => g.kind === 'wheel' && g.status === 'active' && g.brand_id === c.prof.brand_id).map((g) => app.games.playerWheel(T, g.id, r![1])));
+    }
+    if ((r = m(/^POST \/players\/([\w-]+)\/wheels\/([\w-]+)\/spin$/))) {
+      const c = playerCtx(r[1]); if (isResp(c)) return c;
+      if (!app.games.game(T, r[2])) return { status: 404, body: { error: 'not_found', message: 'Ruleta inexistente' } };
+      if (!/^[\w-]{6,64}$/.test(String(req.body.request_id ?? ''))) return { status: 422, body: { error: 'invalid_request', message: 'request_id obligatorio (6 a 64 caracteres): evita girar dos veces por un reintento.' } };
+      const s = app.games.spin(T, r[2], r[1], String(req.body.request_id), { useTickets: req.body.use_tickets === true });
+      return ok({ spin: s, wheel: app.games.playerWheel(T, r[2], r[1]), tickets: app.tickets.balance(T, r[1]) });
+    }
     if ((r = m(/^GET \/players\/([\w-]+)\/leaderboards$/))) {
       const c = playerCtx(r[1]); if (isResp(c)) return c;
       const open = app.games.tournaments(T).filter((t) => t.status === 'active' && t.enrollment === 'opt_in' && t.brand_id === c.prof.brand_id && !app.games.isEnrolled(T, r![1], t.id)).map((t) => ({ id: t.id, name: t.name, ends_at: t.ends_at }));

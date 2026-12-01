@@ -14,7 +14,7 @@ import { LeaderboardService } from './gamification/leaderboards.ts';
 import { ContestService } from './gamification/contests.ts';
 import { TicketService, TICKETS_PER_REWARD } from './gamification/tickets.ts';
 import { MedalService } from './gamification/medals.ts';
-import { SeasonPassService } from './gamification/seasonPass.ts';
+import { SeasonPassService, XP_PER_TIER } from './gamification/seasonPass.ts';
 import { ChannelHub, isSent, MemoryAdapter } from './channels/channels.ts';
 import { FailureQueue } from './channels/failures.ts';
 import { RealtimeHub } from './gamification/realtime.ts';
@@ -109,6 +109,20 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   };
   challenges.onRewarded = rewarded; gifts.onRewarded = rewarded; games.onRewarded = rewarded; contests.onRewarded = rewarded;
   games.onEnrolled = (t, p) => { medals.award(t, p, 'torneo_debut'); };
+  // ruleta de premios: premios instantáneos que viven en otros servicios
+  games.onSpun = (t, s) => { medals.award(t, s.player_id, 'primer_giro'); };
+  games.onPrize = ({ tenant: t, player: p, brand, game, prize, ref }) => {
+    const done: string[] = [];
+    if (prize.coins) { store.adjust({ id: `minigame:${game}`, tenant_id: t }, p, prize.coins, `ruleta de premios`, ref); done.push('coins'); }
+    if (prize.tickets) { if (tickets.earn(t, p, prize.tickets, 'ruleta de premios', ref)) done.push('tickets'); }
+    if (prize.pass_tiers) { loyalty.award(t, brand, p, prize.pass_tiers * XP_PER_TIER, `minigame:${game}`, `${ref}:pass`); done.push('pass'); }
+    if (prize.medal) { medals.award(t, p, prize.medal); done.push('medal'); }
+    if (prize.challenge_id) {
+      if (challenges.unlock(t, p, prize.challenge_id)) { medals.award(t, p, 'descubridor'); realtime.publish(t, p, 'challenge.progress', { challenge_id: prize.challenge_id, unlocked: true }); done.push('challenge'); }
+      else done.push('challenge_already_unlocked');
+    }
+    return done.length ? `confirmed:${done.join('+')}` : 'sin_premio';
+  };
   contests.onEntered = (t, p) => { medals.award(t, p, 'concursante'); };
   const leaderboards = new LeaderboardService({ games, challenges, loyalty, achievements, profile: (t, p) => ingestor.get(t, p), now: () => clock.now().toISOString(), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
   ingestor.subscribe((e, prof, meta) => { performance.onEvent(e); splits.onEvent(e); if (meta.replay) return; loyalty.onEvent(e); gamification.onEvent(e, prof); games.onEvent(e, prof); store.onEvent(e, prof); risk.onEvent(e, prof); runtime.onEvent(e); challenges.onEvent(e, prof); if (e.event_type === 'loyalty.level_up') { achievements.evaluate(e.tenant_id, e.brand_id, e.player_id); challenges.refresh(e.tenant_id, e.player_id); } });

@@ -66,6 +66,27 @@ Estados:
 | **Álbum de medallas** | 15 medallas en 5 sets (Bienvenida, Constancia, Competición, Temporada, Comunidad) con 4 rarezas: común, rara, épica y legendaria. Las bloqueadas se ven como silueta con la pista para ganarlas | Ninguna se gana por depositar ni por el monto apostado | Mismas pruebas |
 | **Centro de juego del jugador** | Rediseño del teléfono con los tokens de SS1: portada con nivel del pase, boletos y medallas; atajos por sección; pista horizontal del pase que se abre en el primer nivel por reclamar; álbum; torneos con boletos | Accesible (axe sin violaciones), teclado, movimiento reducido respetado, sin desborde a 390 px | `test/e2e/demo/hub.spec.ts` |
 
+### Ruleta de premios instantáneos (1 de diciembre)
+
+| Premio | Cómo se entrega | Salvaguarda |
+|---|---|---|
+| Monedas, boletos, XP | Libros del CRM, idempotentes por giro | — |
+| Giros gratis y apuesta gratis | Servicio de bonos (catálogo con presupuesto) | Política e incentivo revalidados en cada giro |
+| Medalla (p. ej. «Trébol») | Álbum de medallas | — |
+| Reto secreto | Desbloquea un reto oculto solo para ese jugador (`secret: true`) | El reto sigue sus propias reglas (aprobación, juego responsable) |
+| «Descubre un nivel» | XP de actividad equivalente a 1 nivel del pase | Es XP del CRM, no de apuestas |
+| Compra de bonificación | Entrada **gratis** a la ronda de bonificación de una tragamonedas (`reward_type: bonus_buy`); nunca una compra con dinero | **Solo si el mercado la permite** (`bonus_buy_allowed`, apagado por defecto; activo solo en la demo). Donde no se permite, ese espacio muestra y entrega su alternativa (`alt`), así la ruleta nunca promete lo que no puede dar. Requiere revisión legal por mercado antes de activarla en producción |
+
+**Reglas de la ruleta:**
+- **Giros:** uno gratis por día, y hasta 3 extra pagados con boletos de participación, nunca con dinero.
+- **Resultado verificable:** se publica el compromiso de la semilla, que se revela al rotarla.
+- **Probabilidades a la vista**, en una lista junto a la ruleta.
+- **Porciones proporcionales:** cada porción mide lo que vale su probabilidad y el giro se detiene en el centro de la porción ganada. No hay efecto de «casi ganas».
+- **Juego responsable:** en pausa no se gira.
+- **Persistencia:** los giros del día y los retos desbloqueados sobreviven al reinicio (migración 009).
+
+**Evidencia:** `test/gamification_wheel.test.ts` (4 pruebas), `test/db_runtime.test.ts` (ruleta tras reinicio) y `test/e2e/demo/hub.spec.ts`.
+
 Además, **corrección**: el tope de 3 retos a la vez contaba también los retos ya completados en su período, y un jugador que los terminaba no podía inscribirse en otro. Ahora solo cuentan los que están en curso.
 
 ## 3. Juego responsable (no configurable)

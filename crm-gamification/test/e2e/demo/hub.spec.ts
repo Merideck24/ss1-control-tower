@@ -32,6 +32,16 @@ test('Centro de juego: pase, boletos, medallas y torneo con boletos', async ({ b
   const hash0 = await p.evaluate(() => location.hash);
   await p.click('#gamx [data-hubnav="hub-medallas"]');
   ok('H.7', (await p.evaluate(() => location.hash)) === hash0, 'los atajos no rompen la navegación');
+  // ruleta de premios: probabilidades visibles, giro gratis y resultado anunciado
+  await p.click('#gamx [data-hubnav="hub-ruleta"]');
+  await p.click('#hub-ruleta details summary');
+  const odds = await p.$$eval('#hub-ruleta .wodds li b', (xs) => xs.map((x) => Number(x.textContent!.replace(/[^\d,]/g, '').replace(',', '.'))));
+  ok('W.1', odds.length >= 8 && Math.abs(odds.reduce((a, b) => a + b, 0) - 100) < 2, `probabilidades visibles (suman ${odds.reduce((a, b) => a + b, 0)} %)`);
+  ok('W.2', /Compra de bonificación/.test(await p.innerText('#hub-ruleta')), 'premio de compra de bonificación (permitido en el mercado de la demo)');
+  const free = await p.$('#hub-ruleta [data-wspin]:not([data-wtix])');
+  if (free) { await free.click(); await p.waitForFunction(() => /Te salió|no hubo premio/.test(document.querySelector('#hub-ruleta .wres')?.textContent ?? ''), null, { timeout: 15000 }); }
+  ok('W.3', /Te salió|no hubo premio/.test(await p.innerText('#hub-ruleta')) || !free, free ? (await p.innerText('#hub-ruleta .wres')) : 'sin giro gratis hoy');
+  ok('W.4', !(await p.$('#hub-ruleta [data-wspin]:not([data-wtix])')), 'el giro gratis del día ya se usó');
   const vs = await axeRun(p); ok('H.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones');
   const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await m.goto(PAGE + `#/fidelidad?rol=support&jugador=${pid}`); await m.waitForSelector('#gamx .track', { timeout: 90000 });

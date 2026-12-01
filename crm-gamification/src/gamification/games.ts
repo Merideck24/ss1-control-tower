@@ -19,7 +19,9 @@ import { rgIneligibility } from './safeguards.ts';
 
 type Deps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; policy: PolicyEngine; profile: (t: string, p: string) => PlayerProfile | undefined; realtime?: RealtimeHub; riskHold?: (t: string, p: string) => boolean; tickets?: import('./tickets.ts').TicketService };
 export type TournamentEntry = { tenant_id: string; tournament_id: string; player_id: string; enrolled_at?: string; events: ScoreEvent[] };
-type Prize = { xp?: number; reward_id?: string };
+/** Premio instantáneo: XP, bono del catálogo (giros gratis, apuesta gratis, compra de bonificación), monedas, boletos,
+ * un reto secreto, una medalla o niveles del pase (XP de actividad, que sí avanza el pase). */
+export type Prize = { xp?: number; reward_id?: string; coins?: number; tickets?: number; challenge_id?: string; medal?: string; pass_tiers?: number };
 const excluded = (d: Deps, p: PlayerProfile | undefined) => !p || d.loyalty.isOptedOut(p.tenant_id, p.player_id) || (!!p.rg && p.rg.value !== 'none');
 
 // ---------------- Torneos ----------------
@@ -67,11 +69,13 @@ export const standingsHash = (s: readonly Standing[]) => sha256(JSON.stringify(s
 // ---------------- Mini-juegos ----------------
 export type MiniGame = {
   id: string; tenant_id: string; brand_id: string; name: string; kind: 'wheel' | 'box';
-  spins_per_day: number; prizes: { id: string; label: string; weight: number; prize: Prize }[];
+  spins_per_day: number; prizes: { id: string; label: string; weight: number; prize: Prize; /** premio y etiqueta donde la compra de bonificación no está permitida */ alt?: { label: string; prize: Prize } }[];
+  /** giros extra con boletos de participación (nunca con dinero): costo por giro y máximo por día */
+  ticket_spin_cost?: number; extra_spins_per_day?: number;
   status: 'active' | 'paused'; created_by: string;
 };
 type Seed = { seed: string; commit: string; from: string; revealed_at?: string };
-export type Spin = { request_id: string; player_id: string; game_id: string; nonce: number; commit: string; outcome: string; label: string; at: string; reward_status: string };
+export type Spin = { request_id: string; player_id: string; game_id: string; nonce: number; commit: string; outcome: string; label: string; at: string; reward_status: string; paid_tickets?: number };
 
 /** Resultado verificable: u = primeros 52 bits de sha256(seed:player:nonce) / 2^52 → premio por pesos acumulados. */
 export function outcomeFor(seed: string, player: string, nonce: number, prizes: MiniGame['prizes']): MiniGame['prizes'][number] {
@@ -268,7 +272,11 @@ export class GamesService {
   // ---- mini-juegos ----
   saveGame(actor: { id: string; tenant_id: string }, g: Omit<MiniGame, 'tenant_id' | 'created_by' | 'status'>): MiniGame {
     if (!g.prizes.length || g.prizes.some((p) => !(p.weight > 0))) throw new DomainError('invalid_game', 'pesos inválidos');
-    if (!g.prizes.some((p) => !p.prize.xp && !p.prize.reward_id)) throw new DomainError('invalid_game', 'incluye una opción sin premio para controlar el costo');
+    const empty = (p: Prize) => !p.xp && !p.reward_id && !p.coins && !p.tickets && !p.challenge_id && !p.medal && !p.pass_tiers;
+    if (!g.prizes.some((p) => empty(p.prize))) throw new DomainError('invalid_game', 'incluye una opción sin premio para controlar el costo');
+    if (g.ticket_spin_cost !== undefined && !(Number.isInteger(g.ticket_spin_cost) && g.ticket_spin_cost >= 1 && g.ticket_spin_cost <= 10)) throw new DomainError('invalid_game', 'costo en boletos: 1 a 10');
+    if (g.extra_spins_per_day !== undefined && !(Number.isInteger(g.extra_spins_per_day) && g.extra_spins_per_day >= 0 && g.extra_spins_per_day <= 5)) throw new DomainError('invalid_game', 'giros extra por día: 0 a 5');
+    for (const p of g.prizes) if (p.prize.pass_tiers !== undefined && !(Number.isInteger(p.prize.pass_tiers) && p.prize.pass_tiers >= 1 && p.prize.pass_tiers <= 2)) throw new DomainError('invalid_game', 'niveles del pase: 1 o 2');
     for (const p of g.prizes) if (p.prize.reward_id && !this.#d.rewards.item(actor.tenant_id, p.prize.reward_id)) throw new DomainError('invalid_game', `bono ${p.prize.reward_id} no existe`);
     const out: MiniGame = { ...structuredClone(g), tenant_id: actor.tenant_id, status: 'active', created_by: actor.id };
     this.#games.set(`${actor.tenant_id}::${g.id}`, out);
@@ -299,34 +307,79 @@ export class GamesService {
   spinsLeft(tenant: string, id: string, player: string): number {
     const g = this.game(tenant, id); if (!g) return 0;
     const today = DAYF.format(this.#d.clock.now());
-    const used = [...this.#spins.values()].filter((s) => s.game_id === id && s.player_id === player && DAYF.format(new Date(s.at)) === today && this.#spinTenant(s) === tenant).length;
+    const used = [...this.#spins.values()].filter((s) => s.game_id === id && s.player_id === player && DAYF.format(new Date(s.at)) === today && this.#spinTenant(s) === tenant && !s.paid_tickets).length;
     return Math.max(0, g.spins_per_day - used);
   }
+  /** Giros extra con boletos que quedan hoy. */
+  extraLeft(tenant: string, id: string, player: string): number {
+    const g = this.game(tenant, id); if (!g?.ticket_spin_cost) return 0;
+    const today = DAYF.format(this.#d.clock.now());
+    const used = [...this.#spins.values()].filter((s) => s.game_id === id && s.player_id === player && DAYF.format(new Date(s.at)) === today && this.#spinTenant(s) === tenant && s.paid_tickets).length;
+    return Math.max(0, (g.extra_spins_per_day ?? 0) - used);
+  }
+  /** ¿Este premio es una compra de bonificación en un mercado que no la permite? */
+  bonusBuyBlocked(tenant: string, p: PlayerProfile, prize: Prize) {
+    return !!prize.reward_id && this.#d.rewards.item(tenant, prize.reward_id)?.reward_type === 'bonus_buy' && !this.#d.policy.policyFor(p)?.bonus_buy_allowed;
+  }
+  /** Ruleta vista por el jugador: espacios (con la alternativa donde aplique), probabilidades, giros y compromiso de la semilla. */
+  playerWheel(tenant: string, id: string, player: string) {
+    const g = this.game(tenant, id); const p = this.#d.profile(tenant, player);
+    if (!g || !p) throw new DomainError('not_found', id);
+    const total = g.prizes.reduce((s, x) => s + x.weight, 0);
+    const segs = g.prizes.map((x) => { const alt = this.bonusBuyBlocked(tenant, p, x.prize) && x.alt; const pr = alt ? x.alt!.prize : x.prize; const item = pr.reward_id ? this.#d.rewards.item(tenant, pr.reward_id) : undefined;
+      const kind = pr.reward_id ? (item?.reward_type ?? 'bonus') : pr.challenge_id ? 'challenge' : pr.medal ? 'medal' : pr.pass_tiers ? 'pass' : pr.tickets ? 'tickets' : pr.coins ? 'coins' : pr.xp ? 'xp' : 'none';
+      return { id: x.id, label: alt ? x.alt!.label : x.label, kind, p: x.weight / total }; });
+    const mine = this.spinsOf(tenant, id).filter((s) => s.player_id === player).slice(-5).reverse();
+    return { id: g.id, name: g.name, status: g.status, segments: segs, spins_left: this.spinsLeft(tenant, id, player), extra_left: this.extraLeft(tenant, id, player), ticket_spin_cost: g.ticket_spin_cost ?? null,
+      commit: this.seeds(tenant, id).at(-1)?.commit ?? null, recent: mine.map((s) => ({ outcome: s.outcome, label: s.label, at: s.at, reward_status: s.reward_status, paid_tickets: s.paid_tickets ?? 0 })) };
+  }
+  /** Premios instantáneos que no maneja este servicio (monedas, boletos, reto secreto, medalla, niveles del pase). Devuelve el estado. */
+  onPrize?: (x: { tenant: string; player: string; brand: string; game: string; prize: Prize; ref: string }) => string;
   #spinTenant(s: Spin) { return s.request_id.split('|')[0]; }
 
-  spin(tenant: string, id: string, player: string, requestId: string): Spin {
+  spin(tenant: string, id: string, player: string, requestId: string, o: { useTickets?: boolean } = {}): Spin {
     const key = `${tenant}|${requestId}`;
     const prev = this.#spins.get(key); if (prev) return prev; // idempotente por solicitud
     const g = this.game(tenant, id); const p = this.#d.profile(tenant, player);
     if (!g || g.status !== 'active') throw new DomainError('not_found', id);
     if (!p || p.brand_id !== g.brand_id) throw new DomainError('not_found', player);
     if (excluded(this.#d, p)) throw new DomainError('not_eligible', 'jugador con gamificación desactivada o restricción de juego responsable');
-    if (this.spinsLeft(tenant, id, player) <= 0) throw new DomainError('no_spins', 'sin tiradas disponibles hoy');
+    let paid = 0;
+    if (o.useTickets) {
+      if (!g.ticket_spin_cost || !this.#d.tickets) throw new DomainError('no_ticket_spins', 'Esta ruleta no tiene giros con boletos.');
+      if (this.extraLeft(tenant, id, player) <= 0) throw new DomainError('no_spins', 'Ya usaste los giros extra de hoy.');
+      this.#d.tickets.spend(tenant, player, g.ticket_spin_cost, `giro extra: ${g.name}`, `spin:${key}`);
+      paid = g.ticket_spin_cost;
+    } else if (this.spinsLeft(tenant, id, player) <= 0) throw new DomainError('no_spins', 'sin tiradas disponibles hoy');
     const seed = this.#seeds.get(`${tenant}::${id}`)!.at(-1)!;
     const nk = `${tenant}::${id}::${player}`; const nonce = (this.#nonces.get(nk) ?? 0) + 1; this.#nonces.set(nk, nonce);
-    const prize = outcomeFor(seed.seed, player, nonce, g.prizes);
+    const drawn = outcomeFor(seed.seed, player, nonce, g.prizes);
+    // donde la compra de bonificación no está permitida, ese espacio entrega su alternativa (y así se muestra)
+    const prize = this.bonusBuyBlocked(tenant, p, drawn.prize) && drawn.alt ? { ...drawn, label: drawn.alt.label, prize: drawn.alt.prize } : drawn;
     const ref = `minigame:${id}:${player}:${nonce}:${seed.commit.slice(0, 12)}`;
     let reward_status = 'sin_premio';
     if (prize.prize.xp) { this.#d.loyalty.award(tenant, p.brand_id, player, prize.prize.xp, `minigame:${id}`, ref); reward_status = 'xp_awarded'; }
     if (prize.prize.reward_id) {
+      const item = this.#d.rewards.item(tenant, prize.prize.reward_id);
       const dec = this.#d.policy.decide({ profile: p, purpose: 'marketing', incentive: true });
-      reward_status = dec.kind === 'allow' ? this.#d.rewards.grant({ tenant_id: tenant, player_id: player, reward_id: prize.prize.reward_id, idempotency_key: ref, actor: `minigame:${id}` }).status : `suppressed:${dec.reasons.join(',')}`;
+      // compra de bonificación: solo si el mercado la permite (apagada por defecto)
+      if (item?.reward_type === 'bonus_buy' && !this.#d.policy.policyFor(p)?.bonus_buy_allowed) reward_status = 'suppressed:bonus_buy_not_allowed_in_market';
+      else reward_status = dec.kind === 'allow' ? this.#d.rewards.grant({ tenant_id: tenant, player_id: player, reward_id: prize.prize.reward_id, idempotency_key: ref, actor: `minigame:${id}` }).status : `suppressed:${dec.reasons.join(',')}`;
     }
-    const s: Spin = { request_id: key, player_id: player, game_id: id, nonce, commit: seed.commit, outcome: prize.id, label: prize.label, at: this.#d.clock.now().toISOString(), reward_status };
+    const extra = prize.prize.coins || prize.prize.tickets || prize.prize.challenge_id || prize.prize.medal || prize.prize.pass_tiers;
+    if (extra && this.onPrize) { const st = this.onPrize({ tenant, player, brand: p.brand_id, game: id, prize: prize.prize, ref }); if (reward_status === 'sin_premio' || reward_status === 'xp_awarded') reward_status = st; }
+    const s: Spin = { request_id: key, player_id: player, game_id: id, nonce, commit: seed.commit, outcome: prize.id, label: prize.label, at: this.#d.clock.now().toISOString(), reward_status, ...(paid ? { paid_tickets: paid } : {}) };
     this.#spins.set(key, s);
+    this.onSpin?.(tenant, s);
+    this.onSpun?.(tenant, s);
     this.#d.audit.record(tenant, `player:${player}`, 'minigame.spin', id, { nonce, outcome: prize.id, commit: seed.commit, reward_status });
     return s;
   }
+  /** Persistencia de giros: los topes diarios sobreviven al reinicio. */
+  onSpin?: (tenant: string, s: Spin) => void;
+  /** cada giro (medalla «Primer giro») */
+  onSpun?: (tenant: string, s: Spin) => void;
+  restoreSpins(tenant: string, xs: Spin[]) { for (const s of xs) { this.#spins.set(s.request_id, s); const nk = `${tenant}::${s.game_id}::${s.player_id}`; this.#nonces.set(nk, Math.max(this.#nonces.get(nk) ?? 0, s.nonce)); } }
   spinsOf(tenant: string, id: string) { return [...this.#spins.values()].filter((s) => s.game_id === id && this.#spinTenant(s) === tenant); }
   /** Costo esperado por tirada (unidades mínimas) y XP esperado. */
   expected(tenant: string, g: MiniGame) {

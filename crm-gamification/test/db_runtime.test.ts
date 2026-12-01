@@ -75,7 +75,7 @@ test('DB fase 2: actualizar desde la fase 1 conserva los datos y habilita los es
   await admin.query(`INSERT INTO journey_versions (tenant_id, journey_id, version, status, definition, created_by) VALUES ($1, 'j_old', 1, 'published', '{"id":"j_old"}', 'ana@ss1')`, [T]);
   await assert.rejects(admin.query(`UPDATE delivery_receipts SET status = 'uncertain' WHERE idempotency_key = 'k-fase1'`), /check/i, 'la fase 1 no admite «uncertain»');
   const r = await migrate(admin);
-  assert.deepEqual(r.applied, ['002_runtime_persistence.sql', '003_gamification.sql', '004_ledgers.sql', '005_gifts_contests.sql', '006_leaderboard_prefs.sql', '007_challenge_exposures.sql', '008_tickets_medals_pass.sql']);
+  assert.deepEqual(r.applied, ['002_runtime_persistence.sql', '003_gamification.sql', '004_ledgers.sql', '005_gifts_contests.sql', '006_leaderboard_prefs.sql', '007_challenge_exposures.sql', '008_tickets_medals_pass.sql', '009_wheel_unlocks.sql']);
   const row = (await admin.query(`SELECT status, attempts, vars, journey_id FROM delivery_receipts WHERE idempotency_key = 'k-fase1'`)).rows[0];
   assert.deepEqual([row.status, row.attempts, row.vars, row.journey_id], ['accepted', 1, null, null], 'el recibo de la fase 1 sigue igual');
   await admin.query(`UPDATE delivery_receipts SET status = 'uncertain' WHERE idempotency_key = 'k-fase1'`);
@@ -416,5 +416,31 @@ test('DB temporada: boletos, medallas y niveles reclamados del pase sobreviven a
   assert.equal(w.app.seasonPass.claim(T, 's1', '2026-Q4', 5).already, true, 'el nivel sigue reclamado');
   assert.equal(w.app.tickets.spend(T, 's1', 2, 'torneo de prueba', 'tournament:x:s1'), undefined, 'no cobra dos veces');
   assert.equal(w.app.tickets.balance(T, 's1'), 5);
+  await w.boot.stop();
+});
+
+test('DB ruleta: los giros del día y los retos secretos desbloqueados sobreviven al reinicio', { skip }, async () => {
+  await freshSchema();
+  const clock = new ManualClock('2026-12-01T15:00:00Z');
+  const A = { id: 'ana@ss1', tenant_id: T }, B = { id: 'beto@ss1', tenant_id: T };
+  const setupWheel = (app: App) => {
+    if (!app.challenges.get(T, 'reto_sec_db')) {
+      app.challenges.saveDraft(A, { id: 'reto_sec_db', brand_id: 'rumbawin', name: 'Secreto', description: 'x', period: 'season', season: 'S', mode: 'single', secret: true, reward: { xp: 10 },
+        steps: [{ id: 'v', label: 'Visita', kind: 'activity', action: 'feature_visited', target: 1 }], starts_at: '2026-11-30T00:00:00Z', ends_at: '2026-12-31T00:00:00Z', timezone: 'America/Bogota' } as never);
+      app.challenges.submit(A, 'reto_sec_db'); app.challenges.approve(B, 'reto_sec_db');
+    }
+    // las ruletas se configuran al arrancar (como la demo); los giros y desbloqueos vienen de la base
+    app.games.saveGame(A, { id: 'r_db', brand_id: 'rumbawin', name: 'Ruleta DB', kind: 'wheel', spins_per_day: 1, prizes: [{ id: 'nada', label: 'Nada', weight: 1e-9, prize: {} }, { id: 's', label: 'Secreto', weight: 1e9, prize: { challenge_id: 'reto_sec_db' } }] } as never);
+  };
+  let w = await proc('all', clock);
+  setupWheel(w.app); onboard(w.app, clock, 'r1');
+  w.app.games.spin(T, 'r_db', 'r1', 'req-db-1');
+  assert.ok(w.app.challenges.isUnlocked(T, 'r1', 'reto_sec_db'));
+  await w.boot.stop();
+  w = await proc('all', clock);
+  setupWheel(w.app);
+  assert.equal(w.app.games.spinsLeft(T, 'r_db', 'r1'), 0, 'el giro de hoy ya se usó');
+  assert.ok(w.app.challenges.isUnlocked(T, 'r1', 'reto_sec_db'), 'el reto sigue desbloqueado');
+  assert.throws(() => w.app.games.spin(T, 'r_db', 'r1', 'req-db-2'), /sin tiradas/);
   await w.boot.stop();
 });

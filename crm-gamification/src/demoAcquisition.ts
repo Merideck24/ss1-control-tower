@@ -218,6 +218,35 @@ export function seedDemoMissions(app: App, tenant: string, now: number) {
     const finalLabel = `domingo ${kickoff.toLocaleDateString('es-CO', { day: 'numeric', month: 'numeric', timeZone: 'America/Bogota' })}`;
     app.store.savePrediction(analyst, { id: 'p_final', brand_id: 'rumbawin', name: 'Final de la liga', question: `¿Quién gana la final del ${finalLabel}?`, options: ['Local', 'Empate', 'Visitante'], closes_at: finalAt, reward: { coins: 100 } });
   }
+  // ruleta de premios instantáneos (giro gratis diario + hasta 3 extra con boletos); la compra de bonificación
+  // queda activada solo en la demo: en producción depende de que el mercado la permita (bonus_buy_allowed)
+  const pol = app.policy.listPolicies(tenant).find((x) => x.brand_id === 'rumbawin');
+  if (pol && !pol.bonus_buy_allowed) app.policy.setPolicy(tenant, { ...pol, bonus_buy_allowed: true });
+  if (!app.rewards.item(tenant, 'fb_ruleta')) app.rewards.addItem({ id: 'fb_ruleta', name: 'Apuesta gratis de la ruleta', tenant_id: tenant, brand_id: 'rumbawin', reward_type: 'free_bet', value: { amount_minor: 5000_00, currency: 'COP' }, validity_days: 7, budget_minor: 200 * 5000_00, approved_by: 'compliance@ss1' });
+  if (!app.rewards.item(tenant, 'fs_ruleta')) app.rewards.addItem({ id: 'fs_ruleta', name: '10 giros gratis', tenant_id: tenant, brand_id: 'rumbawin', reward_type: 'free_spins', value: { amount_minor: 2000_00, currency: 'COP' }, validity_days: 7, budget_minor: 300 * 2000_00, approved_by: 'compliance@ss1' });
+  if (!app.rewards.item(tenant, 'bb_ruleta')) app.rewards.addItem({ id: 'bb_ruleta', name: 'Compra de bonificación gratis', tenant_id: tenant, brand_id: 'rumbawin', reward_type: 'bonus_buy', value: { amount_minor: 20000_00, currency: 'COP' }, validity_days: 3, budget_minor: 20 * 20000_00, approved_by: 'compliance@ss1' });
+  if (!app.challenges.get(tenant, 'reto_secreto_ruleta')) {
+    const a = { id: 'analyst@ss1', tenant_id: tenant }, b = { id: 'approver@ss1', tenant_id: tenant };
+    app.challenges.saveDraft(a, { id: 'reto_secreto_ruleta', brand_id: 'rumbawin', name: 'Reto secreto: explorador', description: 'Visita tres secciones que aún no conoces', period: 'season', season: '2026-T4', mode: 'single', secret: true,
+      reward: { xp: 250, coins: 40 }, steps: [{ id: 'visita', label: 'Visita 3 secciones del sitio', kind: 'activity', action: 'feature_visited', target: 3 }],
+      starts_at: new Date(now - 7 * DAY).toISOString(), ends_at: new Date(now + 45 * DAY).toISOString(), timezone: 'America/Bogota' } as never);
+    app.challenges.submit(a, 'reto_secreto_ruleta'); app.challenges.approve(b, 'reto_secreto_ruleta');
+  }
+  if (!app.games.game(tenant, 'g_ruleta_premios')) {
+    app.games.saveGame(analyst, { id: 'g_ruleta_premios', brand_id: 'rumbawin', name: 'Ruleta de premios', kind: 'wheel', spins_per_day: 1, ticket_spin_cost: 1, extra_spins_per_day: 3,
+      prizes: [
+        { id: 'nada', label: 'Sigue intentando', weight: 28, prize: {} },
+        { id: 'monedas', label: '50 monedas', weight: 18, prize: { coins: 50 } },
+        { id: 'boleto', label: '1 boleto', weight: 15, prize: { tickets: 1 } },
+        { id: 'xp', label: '100 XP', weight: 12, prize: { xp: 100 } },
+        { id: 'giros', label: '10 giros gratis', weight: 9, prize: { reward_id: 'fs_ruleta' } },
+        { id: 'apuesta', label: 'Apuesta gratis', weight: 6, prize: { reward_id: 'fb_ruleta' } },
+        { id: 'trebol', label: 'Medalla Trébol', weight: 5, prize: { medal: 'trebol' } },
+        { id: 'secreto', label: 'Reto secreto', weight: 3.5, prize: { challenge_id: 'reto_secreto_ruleta' } },
+        { id: 'nivel', label: 'Descubre un nivel', weight: 3, prize: { pass_tiers: 1 } },
+        { id: 'bonusbuy', label: 'Compra de bonificación', weight: 0.5, prize: { reward_id: 'bb_ruleta', medal: 'gran_premio' }, alt: { label: 'Gran premio: 500 monedas', prize: { coins: 500, medal: 'gran_premio' } } },
+      ] } as never);
+  }
   if (!app.games.game(tenant, 'g_daily_wheel')) {
     app.games.saveGame(analyst, { id: 'g_daily_wheel', brand_id: 'rumbawin', name: 'Ruleta diaria', kind: 'wheel', spins_per_day: 1,
       prizes: [{ id: 'none', label: 'Sigue intentando', weight: 55, prize: {} }, { id: 'xp25', label: '25 XP', weight: 30, prize: { xp: 25 } }, { id: 'xp100', label: '100 XP', weight: 12, prize: { xp: 100 } }, { id: 'fs', label: 'Giros gratis', weight: 3, prize: { reward_id: 'welcome_fs_10' } }] });

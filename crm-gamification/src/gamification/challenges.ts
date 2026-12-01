@@ -46,6 +46,8 @@ export type Challenge = {
   control_group_pct?: number;
   /** depósitos confirmados que el jugador debe tener para participar (requisito de entrada, no un paso premiado) */
   min_deposits?: number;
+  /** reto secreto: solo lo ve y puede inscribirse quien lo desbloqueó (p. ej. en la ruleta) */
+  secret?: boolean;
   status: ChallengeStatus; version: number; created_by: string; approved_by?: string; approval_signature?: string; updated_at: string; close_reason?: string;
 };
 export type RewardState = { status: 'pending' | 'confirmed' | 'suppressed' | 'failed' | 'reversed'; detail?: string; idempotency_key: string; grant_id?: string };
@@ -69,7 +71,7 @@ function periodKey(c: Challenge, iso: string): string {
   const week = 1 + Math.round(((d.getTime() - firstThu.getTime()) / DAY - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
-const signed = (c: Challenge) => ({ id: c.id, version: c.version, steps: c.steps, reward: c.reward, period: c.period, mode: c.mode, starts_at: c.starts_at, ends_at: c.ends_at, segment: c.segment ?? null, market: c.market ?? null, ...(c.control_group_pct ? { control_group_pct: c.control_group_pct } : {}), ...(c.min_deposits ? { min_deposits: c.min_deposits } : {}) });
+const signed = (c: Challenge) => ({ id: c.id, version: c.version, steps: c.steps, reward: c.reward, period: c.period, mode: c.mode, starts_at: c.starts_at, ends_at: c.ends_at, segment: c.segment ?? null, market: c.market ?? null, ...(c.control_group_pct ? { control_group_pct: c.control_group_pct } : {}), ...(c.min_deposits ? { min_deposits: c.min_deposits } : {}), ...(c.secret ? { secret: true } : {}) });
 
 export type ChallengeDeps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; store: StoreService; policy: PolicyEngine; achievements: AchievementService; realtime: RealtimeHub; profile: (t: string, p: string) => PlayerProfile | undefined; riskHold?: (t: string, p: string) => boolean };
 
@@ -77,6 +79,18 @@ export class ChallengeService {
   #defs = new Map<string, Challenge[]>(); // tenant::id → versiones
   #enroll = new Map<string, Enrollment>(); // tenant::challenge::player
   #exposed = new Map<string, ChallengeExposure>(); // tenant::challenge::player
+  #unlocked = new Set<string>(); // tenant::challenge::player
+  onUnlock?: (x: { tenant_id: string; challenge_id: string; player_id: string; at: string }) => void;
+  /** Desbloquea un reto secreto para un jugador. Devuelve true si es nuevo. */
+  unlock(tenant: string, player: string, id: string): boolean {
+    const k = `${tenant}::${id}::${player}`;
+    if (this.#unlocked.has(k) || !this.get(tenant, id)) return false;
+    this.#unlocked.add(k); this.#d.audit.record(tenant, 'system', 'challenge.unlocked', player, { challenge: id });
+    this.onUnlock?.({ tenant_id: tenant, challenge_id: id, player_id: player, at: this.#now() });
+    return true;
+  }
+  isUnlocked(tenant: string, player: string, id: string) { return this.#unlocked.has(`${tenant}::${id}::${player}`); }
+  restoreUnlocks(xs: { tenant_id: string; challenge_id: string; player_id: string }[]) { for (const x of xs) this.#unlocked.add(`${x.tenant_id}::${x.challenge_id}::${x.player_id}`); }
   onExposure?: (x: ChallengeExposure) => void;
   /** recompensa confirmada (boletos de participación y medallas) */
   onRewarded?: (x: Rewarded) => void;
@@ -199,6 +213,7 @@ export class ChallengeService {
     r.push(...rgIneligibility({ loyalty: this.#d.loyalty, riskHold: this.#d.riskHold }, p, at));
     if (c.segment && !evaluate(c.segment, p, new Date(at))) r.push('not_in_segment');
     if (c.min_deposits && (p.stats.deposit_count ?? 0) < c.min_deposits) r.push('no_deposit');
+    if (c.secret && !this.isUnlocked(p.tenant_id, p.player_id, c.id)) r.push('secret_locked');
     if (this.arm(c, p.player_id) === 'control') r.push('control_group');
     return r;
   }
@@ -407,13 +422,13 @@ export class ChallengeService {
     const now = this.#now();
     if (p && o.expose !== false) for (const c of this.list(tenant)) this.#expose(c, p, now);
     // el grupo de control no ve el reto (salvo que ya estuviera inscrito antes de que existiera el grupo)
-    return this.list(tenant).filter((c) => (c.status === 'active' || c.status === 'scheduled' || this.#enroll.has(`${tenant}::${c.id}::${player}`)) && (this.arm(c, player) === 'treatment' || this.#enroll.has(`${tenant}::${c.id}::${player}`))).map((latest) => {
+    return this.list(tenant).filter((c) => (c.status === 'active' || c.status === 'scheduled' || this.#enroll.has(`${tenant}::${c.id}::${player}`)) && (this.arm(c, player) === 'treatment' || this.#enroll.has(`${tenant}::${c.id}::${player}`)) && (!c.secret || this.isUnlocked(tenant, player, c.id) || this.#enroll.has(`${tenant}::${c.id}::${player}`))).map((latest) => {
       const en = this.#enroll.get(`${tenant}::${latest.id}::${player}`);
       const c = (en ? this.get(tenant, latest.id, en.version) : latest) ?? latest;
       const pk = periodKey(c, now);
       const per = en?.periods[pk];
       return {
-        id: c.id, version: c.version, name: c.name, description: c.description, period: c.period, mode: c.mode, period_key: pk,
+        id: c.id, version: c.version, name: c.name, description: c.description, period: c.period, mode: c.mode, period_key: pk, secret: !!c.secret,
         starts_at: c.starts_at, ends_at: c.ends_at, status: c.status, reward: c.reward,
         steps: c.steps.map((s) => ({ id: s.id, label: s.label, target: s.target, value: Math.min(per?.steps[s.id] ?? 0, s.target), done: (per?.steps[s.id] ?? 0) >= s.target })),
         enrolled: en?.status === 'active', enrollment_status: en?.status ?? null, suspended_reason: en?.suspended_reason ?? null, notify: en?.notify ?? false,

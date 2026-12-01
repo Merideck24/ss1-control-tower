@@ -6,7 +6,8 @@ export type RewardItem = {
   id: string;
   tenant_id: string;
   brand_id: string;
-  reward_type: 'free_bet' | 'free_spins' | 'bonus';
+  /** bonus_buy: entrada gratis a la ronda de bonificación de una tragamonedas (nunca una compra con dinero) */
+  reward_type: 'free_bet' | 'free_spins' | 'bonus' | 'bonus_buy';
   /** nombre para personas (catálogo, alertas, constructor) */
   name?: string;
   value: Money;
