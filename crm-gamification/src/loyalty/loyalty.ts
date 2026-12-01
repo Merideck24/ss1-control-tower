@@ -24,6 +24,8 @@ export class LoyaltyService {
   onLevelUp?: (e: EventEnvelope<'loyalty.level_up'>) => void;
   /** cada asiento nuevo (persistencia: libro durable en PostgreSQL) */
   onAppend?: (e: LedgerEntry & { brand_id: string }) => void;
+  /** oyentes adicionales de asientos nuevos (flujo de eventos canónicos); no reemplazan a onAppend */
+  listeners: ((e: LedgerEntry & { brand_id: string }) => void)[] = [];
   constructor(clock: Clock) { this.#clock = clock; }
 
   setProgram(p: LoyaltyProgram): void {
@@ -61,6 +63,7 @@ export class LoyaltyService {
     const bk = `${e.tenant_id}::${e.player_id}::${e.season}`;
     this.#balances.set(bk, (this.#balances.get(bk) ?? 0) + e.points);
     this.onAppend?.({ ...entry, brand_id: brand });
+    for (const l of this.listeners) l({ ...entry, brand_id: brand });
     const after = this.progress(e.tenant_id, brand, e.player_id);
     const prog = this.program(e.tenant_id, brand)!;
     const rank = (lv: string) => prog.levels.findIndex((l) => l.name === lv);

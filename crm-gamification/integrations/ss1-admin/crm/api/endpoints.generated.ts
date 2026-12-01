@@ -99,6 +99,12 @@ export const CRM_ENDPOINTS = {
   postPlayersPlayerIdContestsContestIdEnter: { method: 'POST', path: '/players/{player_id}/contests/{contest_id}/enter', params: ['player_id', 'contest_id'] as const, query: [] as const } as Op<{ player_id: string; contest_id: string }>,
   /** Etapa de la ruta, motivo, mecánicas usadas y acciones proactivas verificadas contra la política · alcance players:read */
   getPlayersPlayerIdRoute: { method: 'GET', path: '/players/{player_id}/route', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
+  /** Player DNA: vista unificada y explicable (identidad, consentimiento, ruta, gamificación, saldos separados, recompensas, campañas, soporte, decisiones automáticas); protección, finanzas y auditoría según el rol · alcance players:read */
+  getPlayersPlayerIdDna: { method: 'GET', path: '/players/{player_id}/dna', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
+  /** Catálogo de eventos canónicos y de dónde sale cada uno hoy · alcance players:read */
+  getEventsCatalog: { method: 'GET', path: '/events/catalog', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Flujo de eventos canónicos (últimos 2.000 por tenant) con conteo por tipo en 24 h · alcance analytics:read */
+  getEventsCanonical: { method: 'GET', path: '/events/canonical', params: [] as const, query: ['type', 'customer', 'limit'] as const } as Op<{  }>,
   /** Definición de las etapas: entrada, objetivo, mecánicas, acciones proactivas, salida y KPI · alcance players:read */
   getRouteStages: { method: 'GET', path: '/route/stages', params: [] as const, query: [] as const } as Op<{  }>,
   /** Jugadores por etapa y acciones proactivas listas o bloqueadas · alcance analytics:read */

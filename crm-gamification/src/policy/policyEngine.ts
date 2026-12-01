@@ -78,6 +78,8 @@ export class PolicyEngine {
   #clock: Clock;
   /** I2: caso de riesgo alto abierto ⇒ sin marketing ni incentivos hasta que JR lo cierre. */
   riskHold?: (tenant: string, player: string) => boolean;
+  /** alerta operativa de fallo cerrado (evento canónico system.alert.created) */
+  onAlert?: (a: { at: string; tenant_id: string; player_id: string; alert: string }) => void;
   constructor(clock: Clock) { this.#clock = clock; }
 
   setPolicy(tenant_id: string, p: MarketPolicy): void { this.#policies.set(`${tenant_id}::${p.brand_id}::${p.market}`, p); }
@@ -114,7 +116,7 @@ export class PolicyEngine {
     const now = this.#clock.now();
     const policy = this.policyFor(profile);
     const reasons: string[] = [];
-    const alert = (msg: string) => { this.#alerts.push({ at: now.toISOString(), tenant_id: profile.tenant_id, player_id: profile.player_id, alert: msg }); return msg; };
+    const alert = (msg: string) => { const a = { at: now.toISOString(), tenant_id: profile.tenant_id, player_id: profile.player_id, alert: msg }; this.#alerts.push(a); this.onAlert?.(a); return msg; };
 
     if (!policy) {
       return { kind: 'suppress', reasons: ['no_policy_for_market'], policy_version: 'none', alert: alert('missing market policy') };

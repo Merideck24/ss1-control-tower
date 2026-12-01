@@ -25,6 +25,8 @@ export class TicketService {
   #entries = new Map<string, TicketEntry[]>(); // tenant::player
   #refs = new Set<string>();
   onAppend?: (e: TicketEntry) => void;
+  /** oyentes adicionales (flujo canónico); no reemplazan a onAppend */
+  listeners: ((e: TicketEntry) => void)[] = [];
   constructor(d: Deps) { this.#d = d; }
 
   balance(tenant: string, player: string) { return (this.#entries.get(`${tenant}::${player}`) ?? []).reduce((s, e) => s + e.amount, 0); }
@@ -42,6 +44,7 @@ export class TicketService {
     const k = `${tenant}::${player}`;
     this.#entries.set(k, [...(this.#entries.get(k) ?? []), e]);
     this.onAppend?.(e);
+    for (const l of this.listeners) l(e);
     return e;
   }
   /** Gana boletos por una recompensa (idempotente por ref). Devuelve undefined si ya se otorgó o si está en pausa. */

@@ -39,6 +39,7 @@ import { ContentStudio } from './content/studio.ts';
 import { PolicyGovernance } from './policy/governance.ts';
 import { OutboundWebhooks, type WebhookEvent } from './integration/outbound.ts';
 import { InMemoryBus } from './integration/bus.ts';
+import { CanonicalStream } from './events/canonical.ts';
 import { ServiceKeys } from './integration/serviceKeys.ts';
 import { DAY, systemClock, type Clock } from './shared/util.ts';
 
@@ -199,10 +200,49 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   const AUDIT_TO_EVENT: Record<string, WebhookEvent> = { 'reward.confirmed': 'reward.confirmed', 'reward.failed': 'reward.failed', 'delivery.suppressed': 'delivery.suppressed', 'rg.case_opened': 'rg.case_opened', 'rg.case_closed': 'rg.case_closed',
     'abuse.review_cleared': 'abuse.reviewed', 'abuse.review_confirmed': 'abuse.reviewed', 'policy.approved': 'policy.approved', 'content.approved': 'content.approved', 'onsite.approved': 'onsite.approved' };
   audit.listeners.push((e) => { const ev = AUDIT_TO_EVENT[e.action]; if (ev) webhooks.emit(e.tenant_id, ev, { subject: e.subject, actor: e.actor, at: e.at, audit_seq: e.seq, details: e.details }); });
-  channels.onReceipt = (r) => { if (r.status === 'accepted' || r.status === 'failed') webhooks.emit(r.tenant_id, r.status === 'accepted' ? 'delivery.accepted' : 'delivery.failed', { player_id: r.player_id, channel: r.channel, template: r.template, status: r.status, reason: r.reason ?? null, at: r.at }); };
+  channels.onReceipt = (r) => { if (r.status === 'accepted') events.emit(r.tenant_id, 'campaign.delivered', { origin: `rcpt:${r.idempotency_key}`, customer_id: r.player_id, brand_id: brandOf(r.tenant_id, r.player_id), at: r.at, payload: { channel: r.channel, template: r.template } }); if (r.status === 'accepted' || r.status === 'failed') webhooks.emit(r.tenant_id, r.status === 'accepted' ? 'delivery.accepted' : 'delivery.failed', { player_id: r.player_id, channel: r.channel, template: r.template, status: r.status, reason: r.reason ?? null, at: r.at }); };
+  // ── Control Tower 360°: flujo de eventos canónicos (solo escucha; no cambia ningún comportamiento) ──
+  const events = new CanonicalStream({ clock, bus });
+  const who = (t: string, actor: string, subject: string, d: Record<string, unknown>) => actor.startsWith('player:') ? actor.slice(7) : ingestor.get(t, subject) ? subject : typeof d?.player === 'string' ? d.player as string : null;
+  const brandOf = (t: string, p: string | null) => (p ? ingestor.get(t, p)?.brand_id ?? null : null);
+  const AUDIT_CANON: Record<string, string> = { 'mission.completed': 'mission.completed', 'challenge.completed': 'challenge.completed', 'achievement.unlocked': 'achievement.unlocked', 'medal.unlocked': 'achievement.unlocked',
+    'gift.claimed': 'reward.issued', 'pass.tier_claimed': 'reward.issued', 'store.redeemed': 'reward.redeemed', 'tournament.enrolled': 'tournament.registered' };
+  audit.listeners.push((e) => {
+    const d = (e.details ?? {}) as Record<string, unknown>;
+    const ev = AUDIT_CANON[e.action];
+    if (ev) { const c = who(e.tenant_id, e.actor, e.subject, d); events.emit(e.tenant_id, ev, { origin: `audit:${e.seq}:${e.at}:${e.action}:${e.subject}`, customer_id: c, brand_id: brandOf(e.tenant_id, c), at: e.at, source: `ss1.crm.${e.action.split('.')[0]}`, payload: { action: e.action, subject: e.subject, ...d } }); }
+    if (e.action === 'store.redeemed' && d.status === 'fulfilled') { const c = who(e.tenant_id, e.actor, e.subject, d); const r = store.redemptions(e.tenant_id, c ?? undefined).find((x) => x.request_id === d.request_id); events.emit(e.tenant_id, 'loyalty.points.redeemed', { origin: `redeem:${d.request_id}`, customer_id: c, brand_id: brandOf(e.tenant_id, c), at: e.at, payload: { currency: 'coins', amount: r?.price ?? null, item_id: e.subject } }); }
+    // premios de torneos y concursos: un reward.issued por ganador pagado
+    type Pay = { player_id: string; status: string; rank?: number; place?: number };
+    const pays: Pay[] = e.action === 'tournament.results_approved' ? (games.tournament(e.tenant_id, e.subject)?.final?.payouts ?? []) : e.action === 'contest.winners_approved' ? (Array.isArray(d.payouts) ? d.payouts as Pay[] : []) : [];
+    if (e.action === 'tournament.results_approved' || e.action === 'contest.winners_approved') for (const p of pays) if (!String(p.status).startsWith('suppressed')) events.emit(e.tenant_id, 'reward.issued', { origin: `${e.action}:${e.subject}:${p.player_id}`, customer_id: p.player_id, brand_id: brandOf(e.tenant_id, p.player_id), at: e.at, payload: { source: e.action.split('.')[0], id: e.subject, position: p.rank ?? p.place ?? null, status: p.status } });
+  });
+  ingestor.subscribe((e, _p, meta) => {
+    if (meta.replay) return;
+    const map: Record<string, string> = { 'player.registered': 'player.registered', 'player.verified': 'player.verified', 'player.login': 'player.login', 'player.preference.updated': 'player.preference.updated', 'consent.changed': 'player.consent.updated',
+      'player.limit.updated': 'player.limit.updated', 'rg.status_changed': 'player.protection.updated', 'rg.risk_signal': 'player.protection.updated', 'reward.granted': 'reward.issued', 'loyalty.level_up': 'vip.status.updated',
+      'support.ticket.created': 'support.ticket.created', 'support.ticket.resolved': 'support.ticket.resolved', 'deposit.settled': 'transaction.completed', 'withdrawal.settled': 'transaction.completed', 'deposit.reversed': 'transaction.reversed' };
+    const ev = map[e.event_type]; if (!ev) return;
+    const pl = e.payload as Record<string, unknown>;
+    // montos solo donde el evento de origen ya los trae; protección: solo el tipo de cambio, sin detalle de señales
+    const payload = e.event_type === 'rg.risk_signal' ? { kind: 'risk_signal', level: pl.level } : e.event_type === 'deposit.settled' || e.event_type === 'withdrawal.settled' || e.event_type === 'deposit.reversed' ? { kind: e.event_type.split('.')[0], amount_minor: pl.amount_minor, currency: pl.currency } : { ...pl };
+    events.emit(e.tenant_id, ev, { origin: `in:${e.event_id}`, customer_id: e.player_id, brand_id: e.brand_id, at: e.occurred_at, source: e.source, correlation_id: e.correlation_id, payload: { from: e.event_type, ...payload } });
+    if (e.event_type === 'rg.status_changed' && pl.status === 'limited') events.emit(e.tenant_id, 'player.limit.updated', { origin: `in-limit:${e.event_id}`, customer_id: e.player_id, brand_id: e.brand_id, at: e.occurred_at, source: e.source, payload: { from: 'rg.status_changed', status: 'limited' } });
+  });
+  loyalty.listeners.push((x) => { if (x.points > 0) events.emit(x.tenant_id, 'loyalty.points.earned', { origin: `xp:${x.ref}`, customer_id: x.player_id, brand_id: x.brand_id, at: x.at, payload: { currency: 'xp', points: x.points, reason: x.reason, season: x.season } }); });
+  gamification.onStarted = (x) => events.emit(x.tenant, 'mission.started', { origin: `mission:${x.mission}:${x.player}`, customer_id: x.player, brand_id: brandOf(x.tenant, x.player), at: x.at, payload: { mission_id: x.mission } });
+  gifts.onExpired = (a) => events.emit(a.tenant_id, 'reward.expired', { origin: `gift-exp:${a.gift_id}:${a.player_id}`, customer_id: a.player_id, brand_id: brandOf(a.tenant_id, a.player_id), payload: { gift_id: a.gift_id } });
+  policy.onAlert = (a) => events.emit(a.tenant_id, 'system.alert.created', { origin: `policy-alert:${a.at}:${a.player_id}:${a.alert}`, customer_id: null, at: a.at, source: 'ss1.crm.policy', payload: { alert: a.alert, severity: 'serious' } });
+  tickets.listeners.push((x) => {
+    if (x.amount <= 0) return;
+    const bal = tickets.balance(x.tenant_id, x.player_id);
+    for (const t of games.tournaments(x.tenant_id)) if (t.status === 'active' && t.entry_tickets && bal >= t.entry_tickets && !games.isEnrolled(x.tenant_id, x.player_id, t.id))
+      events.emit(x.tenant_id, 'tournament.qualified', { origin: `qual:${t.id}:${x.player_id}`, customer_id: x.player_id, brand_id: brandOf(x.tenant_id, x.player_id), at: x.at, payload: { tournament_id: t.id, entry_tickets: t.entry_tickets, tickets: bal } });
+  });
+  adapters.inapp.onRead = (i) => events.emit(i.tenant_id, 'campaign.interacted', { origin: `read:${i.id}`, customer_id: i.player_id, brand_id: brandOf(i.tenant_id, i.player_id), at: i.read_at, payload: { channel: 'inapp', template: i.template, category: i.category, interaction: 'read' } });
   const serviceKeys = new ServiceKeys({ audit, clock });
   const failures = new FailureQueue({ hub: channels, policy, registry, audit, clock, profile: (t, p) => ingestor.get(t, p) });
-  return { tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
+  return { events, tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
 }
 
 /** Plantillas, política, catálogo, programa y los 5 primeros recorridos del piloto. */

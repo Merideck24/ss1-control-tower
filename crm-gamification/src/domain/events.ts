@@ -19,6 +19,12 @@ export const EVENT_TYPES = [
   'withdrawal.settled',
   'rg.risk_signal',
   'player.activity',
+  // Control Tower 360°: eventos de entrada agregados (no reemplazan a los anteriores)
+  'player.login',
+  'player.preference.updated',
+  'player.limit.updated',
+  'support.ticket.created',
+  'support.ticket.resolved',
 ] as const;
 
 /** Eventos que no pertenecen a un jugador (no actualizan la proyección). */
@@ -50,6 +56,14 @@ export type PayloadByType = {
   'rg.risk_signal': { level: 'medium' | 'high'; score: number; signals: string[] };
   /** Actividad del jugador en el sitio o la app (fuente ss1.site): completar el perfil, visitar una función, guardar preferencias. Sin datos personales. */
   'player.activity': { action: 'profile_completed' | 'feature_visited' | 'preferences_saved'; feature?: string };
+  /** Inicio de sesión (fuente ss1.site / app / retail). Sin IP ni dispositivo en claro. */
+  'player.login': { channel: 'web' | 'mobile' | 'desktop' | 'telegram' | 'retail' };
+  /** Preferencias del jugador (idioma, temas, notificaciones, animaciones, social). */
+  'player.preference.updated': { preferences: Record<string, string | boolean> };
+  /** Límites de juego responsable definidos por el jugador o el operador (desde el PAM). Solo informativo para el CRM: nunca se usan para promociones. */
+  'player.limit.updated': { limit_type: 'deposit' | 'loss' | 'wager' | 'session' | 'time'; period: 'day' | 'week' | 'month'; amount_minor?: number; currency?: string; minutes?: number; status: 'active' | 'removed' };
+  'support.ticket.created': { ticket_id: string; category: 'account' | 'payments' | 'bonus' | 'game' | 'responsible_gaming' | 'other'; channel: string };
+  'support.ticket.resolved': { ticket_id: string; resolution: 'solved' | 'not_reproducible' | 'duplicate' | 'escalated'; satisfaction?: 1 | 2 | 3 | 4 | 5 };
   /** Inversión diaria agregada por campaña (fuente: plataformas de medios / afiliados). */
   'marketing.spend_reported': { campaign_id: string; campaign_name: string; channel: string; date: string; impressions: number; clicks: number; spend: Money };
 };

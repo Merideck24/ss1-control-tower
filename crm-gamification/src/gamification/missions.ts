@@ -61,6 +61,8 @@ function longestStreak(days: Iterable<string>): number {
 export class GamificationService {
   #missions = new Map<string, Mission>();
   #progress = new Map<string, Progress>(); // tenant::mission::player
+  /** primer avance de un jugador en una misión (evento canónico mission.started) */
+  onStarted?: (x: { tenant: string; player: string; mission: string; at: string }) => void;
   #badges = new Map<string, { id: string; at: string }[]>(); // tenant::player
   #activityDays = new Map<string, Set<string>>(); // tenant::player → días con actividad (para logros)
   #deps: GamificationDeps;
@@ -142,7 +144,9 @@ export class GamificationService {
       if (m.kind === 'count') pr.value += 1;
       else if (m.kind === 'sum') pr.value = Math.max(0, pr.value + (e.event_type === 'deposit.settled' ? (e as EventEnvelope<'deposit.settled'>).payload.amount_minor : stake)); // la reversión descuenta lo apostado
       else { const d = localDay(e.occurred_at); if (!pr.days.includes(d)) pr.days.push(d); pr.value = streakEnding(pr.days, d); }
+      const isNew = !this.#progress.has(key);
       this.#progress.set(key, pr);
+      if (isNew && pr.value > 0) this.onStarted?.({ tenant: e.tenant_id, player: e.player_id, mission: m.id, at: e.occurred_at });
       if (pr.value >= m.target) this.#complete(m, pr, p);
     }
     this.#evaluateBadges(p);

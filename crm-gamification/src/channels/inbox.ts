@@ -47,7 +47,9 @@ export class InboxAdapter implements ChannelAdapter {
     if (!i || i.tenant_id !== tenant || i.player_id !== player) throw new DomainError('not_found', 'El mensaje no existe en esta bandeja.');
     return i;
   }
-  markRead(tenant: string, player: string, id: string) { const i = this.#own(tenant, player, id); i.read_at ??= this.#clock.now().toISOString(); return i; }
+  /** lectura de un mensaje (evento canónico campaign.interacted) */
+  onRead?: (i: InboxItem) => void;
+  markRead(tenant: string, player: string, id: string) { const i = this.#own(tenant, player, id); if (!i.read_at) { i.read_at = this.#clock.now().toISOString(); this.onRead?.(i); } return i; }
   /** Todos los mensajes del tenant (incluye vencidos y archivados); para cargas históricas. */
   all(tenant: string) { return [...this.#items.values()].filter((i) => i.tenant_id === tenant); }
   /** Lectura con su fecha real (historial importado de SS1 o demo). No adelanta la fecha de lectura. */

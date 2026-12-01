@@ -16,7 +16,7 @@
 .jpending{margin:4px 0 8px;padding-left:20px}h3.sub{font-size:14px;margin:8px 0 2px}
 .fqf label{display:flex;flex-direction:column;gap:2px;font-size:12px}.fqf label.chk{flex-direction:row;align-items:center;gap:6px}.frp{display:grid;gap:8px;margin-top:8px}.frp label{display:flex;flex-direction:column;gap:2px}.frp label.chk{flex-direction:row;align-items:center;gap:6px}.fqt tr[aria-current] td{background:var(--brand-soft)}
 .gch{border:1px solid var(--line,#333);border-radius:6px;padding:8px 10px;margin:6px 0;display:grid;gap:4px}.gch.done{border-color:var(--brand)}
-.lbav{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:700;font-size:12px}.glb{list-style:none;padding:0;margin:4px 0;display:grid;gap:2px}.glb li{display:grid;grid-template-columns:2em 24px 1fr auto;gap:6px;align-items:center;padding:3px 4px;border-radius:6px}.glb li.me{background:var(--brand-soft, rgba(8,122,120,.12));font-weight:600}.glb li.gap{display:block;text-align:center;color:var(--muted)}.ggifts{list-style:none;padding:0;margin:0}.gsteps{list-style:none;margin:2px 0;padding:0;display:grid;gap:4px}.gsteps li{display:grid;grid-template-columns:1fr;gap:2px}.gsteps li.ok>span:first-child{color:var(--ok)}
+.dnatraits{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}.dnatraits li{display:grid;gap:2px}.lbav{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:700;font-size:12px}.glb{list-style:none;padding:0;margin:4px 0;display:grid;gap:2px}.glb li{display:grid;grid-template-columns:2em 24px 1fr auto;gap:6px;align-items:center;padding:3px 4px;border-radius:6px}.glb li.me{background:var(--brand-soft, rgba(8,122,120,.12));font-weight:600}.glb li.gap{display:block;text-align:center;color:var(--muted)}.ggifts{list-style:none;padding:0;margin:0}.gsteps{list-style:none;margin:2px 0;padding:0;display:grid;gap:4px}.gsteps li{display:grid;grid-template-columns:1fr;gap:2px}.gsteps li.ok>span:first-child{color:var(--ok)}
 .gach{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.gbadge{border:1px dashed var(--line,#444);border-radius:6px;padding:8px;display:grid;gap:4px;justify-items:start}.gbadge .gico{filter:grayscale(1);opacity:.55}.gbadge.got{border-style:solid;border-color:var(--brand)}.gbadge.got .gico{filter:none;opacity:1}.gico{font-size:22px}
 .gcard svg{width:100%;height:auto;border-radius:6px;display:block}.gsharebox{display:grid;gap:8px;margin-top:10px}.defs dt{font-weight:600;margin-top:6px}.defs dd{margin:0 0 4px;color:var(--muted)}
 @media (prefers-reduced-motion: no-preference){.gbadge.got{animation:gpop .35s ease-out}@keyframes gpop{from{transform:scale(.92)}to{transform:none}}}
@@ -1946,7 +1946,7 @@ async function openFailure(key, focus = true) {
 /** Control Tower: tareas proactivas y ruta por etapa; se cargan después de pintar (la distribución recorre a todos los jugadores). */
 async function towerRoute() {
   const box = $('#ctroute'); if (!box) return;
-  const [ptasks, rdist] = await Promise.all([can('gamification.read') ? api('/proactive/tasks').catch(() => null) : null, can('analytics.read') ? api('/route/distribution').catch(() => null) : null]);
+  const [ptasks, rdist, cev] = await Promise.all([can('gamification.read') ? api('/proactive/tasks').catch(() => null) : null, can('analytics.read') ? api('/route/distribution').catch(() => null) : null, can('analytics.read') ? api('/events/canonical?limit=1').catch(() => null) : null]);
   const PR = { 1: ['bad', 'Alta'], 2: ['warn', 'Media'], 3: ['', 'Baja'] };
   const ROLE = { approver: 'Aprobador', crm_analyst: 'Analista CRM', rg_officer: 'Oficial de juego responsable', tenant_admin: 'Admin de tenant' };
   const tasksHtml = ptasks ? `<div class="card scroll"><h2>Tareas proactivas para el equipo</h2>
@@ -1955,7 +1955,10 @@ async function towerRoute() {
   const distHtml = rdist ? `<div class="card scroll"><h2>Ruta del jugador: jugadores por etapa</h2><table><caption class="sr-only">Jugadores por etapa</caption><tr><th>Etapa</th><th class="num">Jugadores</th></tr>${rdist.stages.map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${int(x.players)}</td></tr>`).join('')}</table>
       <h3 class="sub">Acciones proactivas</h3><div class="row">${Object.entries(rdist.actions).sort((a, b) => (b[1].ready + b[1].blocked) - (a[1].ready + a[1].blocked)).map(([k, v]) => `<span class="chip">${esc(({ ftd_invite: 'Invitar al primer depósito', kyc_reminder: 'Recordar KYC', contest_invite: 'Invitar a concurso', comeback_challenge: 'Reto de regreso', comeback_gift: 'Regalo de regreso', level_close: 'Cerca del siguiente nivel', share_suggest: 'Sugerir compartir', challenge_invite: 'Invitar al reto de bienvenida', challenge_close: 'Le falta poco en un reto', tournament_invite: 'Invitar a torneo', gift_expiring: 'Regalo por vencer', rg_service_only: 'Solo servicio (JR)' })[k] ?? k)}: ${int(v.ready)} listas${v.blocked ? ` · ${int(v.blocked)} bloqueadas` : ''}</span>`).join('')}</div>
       <p class="muted">Cada acción se verifica contra la política: «bloqueada» es por consentimiento, topes de frecuencia o juego responsable. La definición de cada etapa está en Perfil 360 y en docs/RUTA_DEL_JUGADOR.md.</p></div><br>` : '';
-  if ($('#ctroute')) { $('#ctroute').innerHTML = tasksHtml + distHtml; $('#ctroute').querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click()); }
+  const ST360 = { soportado: ['ok', 'Soportado'], alias: ['', 'Alias'], derivado: ['', 'Derivado'], pendiente: ['warn', 'Pendiente'] };
+  const evHtml = cev ? `<div class="card scroll"><h2>Flujo de eventos 360° (24 h)</h2><div class="kpi">${int(cev.last_24h)}</div><div class="muted">eventos canónicos publicados en crm.events.canonical</div>
+    <details><summary>Catálogo: ${int(cev.catalog.length)} eventos</summary><table><caption class="sr-only">Catálogo de eventos canónicos</caption><tr><th>Evento</th><th>Estado</th><th>Origen</th><th class="num">24 h</th></tr>${cev.catalog.map((x) => `<tr><td>${esc(x.name)}</td><td><span class="chip ${ST360[x.status][0]}">${ST360[x.status][1]}</span></td><td class="muted">${esc(x.from)}</td><td class="num">${int(x.seen_24h)}</td></tr>`).join('')}</table></details></div><br>` : '';
+  if ($('#ctroute')) { $('#ctroute').innerHTML = tasksHtml + distHtml + evHtml; $('#ctroute').querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click()); }
 }
 const BIND = {
   contests() {
@@ -2167,7 +2170,7 @@ const BIND = {
         <ol class="jstages">${js.stages.map((x) => `<li${x.key === js.stage ? ' aria-current="step"' : ''}><span class="chip ${ST[x.status][0]}">${ST[x.status][1]}</span> <b>${esc(x.label)}</b> <span class="muted">${esc(x.detail)}</span></li>`).join('')}</ol>
         ${js.pending.length ? `<h3 class="sub">Pendientes</h3><ul class="jpending">${js.pending.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">Sin pendientes.</p>'}</section>` : '';
       $('#pdetail').innerHTML = `${backBtn}<h2 id="pdetail-h" tabindex="-1">${esc(p.player_id)} · ${esc(p.brand_id)}</h2>
-        ${stateHtml}<section id="proute" aria-labelledby="proute-h"></section>
+        ${stateHtml}<section id="proute" aria-labelledby="proute-h"></section><section id="pdna" aria-labelledby="pdna-h"></section>
         <div class="scroll"><table class="psheet" aria-label="Datos del jugador">${f('Email', p.contact.email)}${f('KYC', p.kyc, true)}${f('Juego responsable', p.rg, true)}${f('País', p.country)}${f('Zona horaria', p.timezone)}
         ${Object.entries(p.consents).map(([k, v]) => f('Consentimiento ' + label(k), { ...v, value: v.value === true || v.value === 'granted' ? 'Otorgado' : v.value === false || v.value === 'revoked' ? 'Retirado' : v.value })).join('')}</table></div>
         <h2 style="margin-top:12px">Por qué recibe o no marketing</h2>
@@ -2205,6 +2208,22 @@ const BIND = {
           <div class="row"><span class="chip brand">${esc(r.label)}</span>${r.substage ? `<span class="chip">${r.substage === 'kyc_pendiente' ? 'KYC pendiente' : 'KYC verificado: puede depositar'}</span>` : ''}<span class="muted">${esc(r.reasons.join(' · '))}</span>${r.mechanics_used.length ? `<span class="muted">· usa: ${esc(r.mechanics_used.join(', '))}</span>` : ''}</div>
           <p class="muted"><b>Objetivo:</b> ${esc(r.definition.goal)} · <b>Sale de la etapa cuando:</b> ${esc(r.definition.exit)} · <b>KPI:</b> ${esc(r.definition.kpi)}</p>
           ${r.actions.length ? `<h3 class="sub">Acciones proactivas</h3><ul class="jpending">${r.actions.map((a) => `<li><span class="chip ${a.status === 'lista' ? 'ok' : 'warn'}">${a.status === 'lista' ? 'Lista' : 'Bloqueada'}</span> <b>${esc(a.label)}</b> <span class="muted">${esc(a.kind === 'servicio' ? 'servicio' : 'marketing')} · ${esc(a.mechanic)} · ${esc(a.why)}${a.blocked_by ? ` · bloqueada por: ${esc(a.blocked_by.map(lbl).join(', '))}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Sin acciones proactivas en esta etapa.</p>'}`;
+      }).catch(() => undefined);
+      // Player DNA: vista unificada y explicable (protección, finanzas y auditoría según el rol)
+      api(`/players/${encodeURIComponent(p.player_id)}/dna`).then((d) => {
+        const box = $('#pdna'); if (!box) return;
+        const DK = { 'envío': 'Envío', recorrido: 'Recorrido', recompensa: 'Recompensa' };
+        box.innerHTML = `<h2 id="pdna-h" style="margin-top:12px">Player DNA</h2><p class="muted">${esc(d.data_use)}</p>
+          <ul class="dnatraits">${d.traits.map((t) => `<li><b>${esc(t.label)}</b><span class="muted">${esc(t.why)}</span></li>`).join('')}</ul>
+          <h3 class="sub">Saldos (separados: no se convierten entre sí)</h3>
+          <div class="row"><span class="chip">${int(d.wallets.xp)} XP</span><span class="chip">${int(d.wallets.coins)} monedas</span><span class="chip">${int(d.wallets.tournament_tickets)} boletos</span><span class="chip">${int(d.wallets.achievement_score)} medallas</span><span class="muted">Dinero real: ${esc(d.wallets.real_money)}</span></div>
+          <h3 class="sub">Protección</h3><p class="muted">${esc(d.protection.use)}</p>
+          ${d.protection.detail ? `<p>${d.protection.restricted ? '<span class="chip warn">Con restricción vigente</span>' : '<span class="chip ok">Sin restricciones</span>'} <span class="muted">${esc(d.protection.detail)}</span></p>`
+            : `<div class="row">${d.protection.rg_status ? `<span class="chip">${esc(lbl(d.protection.rg_status.status))}</span>` : ''}${d.protection.risk_level ? `<span class="chip warn">Riesgo ${esc(d.protection.risk_level.level)}</span>` : ''}${d.protection.open_case ? `<span class="chip bad">Caso ${esc(d.protection.open_case.status)}</span>` : ''}${Object.entries(d.protection.limits).map(([k, v]) => `<span class="chip">Límite ${esc(k)}: ${esc(v.status)}</span>`).join('')}</div>`}
+          <h3 class="sub">Soporte</h3><p class="muted">${d.support.note ? esc(d.support.note) : `${int(d.support.open)} abiertos · ${int(d.support.resolved)} resueltos${d.support.avg_satisfaction ? ` · satisfacción ${num(d.support.avg_satisfaction)} de 5` : ''}`}</p>
+          <h3 class="sub">Decisiones automáticas recientes</h3>
+          ${d.decisions.length ? `<div class="scroll" tabindex="0" role="region" aria-label="Decisiones automáticas recientes"><table><caption class="sr-only">Decisiones automáticas</caption><tr><th>Fecha</th><th>Tipo</th><th>Qué</th><th>Regla y versión</th><th>Resultado</th></tr>${d.decisions.slice(0, 12).map((x) => `<tr><td class="muted">${esc(dateL(x.at))}</td><td>${esc(DK[x.kind] ?? x.kind)}</td><td>${esc(x.what)}</td><td class="muted">${esc(x.rule)}</td><td>${esc(lbl(x.result))}${x.reason ? `<div class="muted">${esc(lbl(x.reason))}</div>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sin decisiones automáticas todavía.</p>'}
+          <h3 class="sub">Eventos del jugador</h3><p class="muted">${d.events.slice(0, 12).map((x) => esc(x.type)).join(' · ') || 'Sin eventos canónicos todavía.'}</p>`;
       }).catch(() => undefined);
     };
     PROFILE.page = 0;

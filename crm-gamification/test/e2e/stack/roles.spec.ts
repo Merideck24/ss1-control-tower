@@ -26,7 +26,7 @@ for (const [role, t] of Object.entries(TABS)) {
       await page.waitForFunction(() => !/Cargando…/.test(document.querySelector('#view')?.textContent ?? ''), null, { timeout: 60_000 });
       await expect(page.locator('#view .card.bad'), `${role}/${k} sin error`).toHaveCount(0);
     }
-    expect(errs).toEqual([]);
+    expect(errs, `errores de JavaScript: ${errs.join(' | ')}`).toEqual([]);
   });
 }
 

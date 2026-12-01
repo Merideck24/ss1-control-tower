@@ -42,6 +42,12 @@
       "name": "Ruta del jugador"
     },
     {
+      "name": "Customer Intelligence 360°"
+    },
+    {
+      "name": "Eventos 360°"
+    },
+    {
       "name": "Concursos"
     },
     {
@@ -3151,6 +3157,191 @@
         "x-ss1-scope": "players:read",
         "x-ss1-permission": [
           "players.read"
+        ]
+      }
+    },
+    "/v1/players/{player_id}/dna": {
+      "get": {
+        "tags": [
+          "Customer Intelligence 360°"
+        ],
+        "summary": "Player DNA: vista unificada y explicable (identidad, consentimiento, ruta, gamificación, saldos separados, recompensas, campañas, soporte, decisiones automáticas); protección, finanzas y auditoría según el rol",
+        "operationId": "getPlayersPlayerIdDna",
+        "description": "Permiso de rol: `players.read` (crm_analyst, approver, support, rg_officer, tenant_admin, auditor). Llaves de servicio: alcance `players:read`.",
+        "parameters": [
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "players:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "players:read",
+        "x-ss1-permission": [
+          "players.read"
+        ]
+      }
+    },
+    "/v1/events/catalog": {
+      "get": {
+        "tags": [
+          "Eventos 360°"
+        ],
+        "summary": "Catálogo de eventos canónicos y de dónde sale cada uno hoy",
+        "operationId": "getEventsCatalog",
+        "description": "Permiso de rol: `players.read` (crm_analyst, approver, support, rg_officer, tenant_admin, auditor). Llaves de servicio: alcance `players:read`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "players:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "players:read",
+        "x-ss1-permission": [
+          "players.read"
+        ]
+      }
+    },
+    "/v1/events/canonical": {
+      "get": {
+        "tags": [
+          "Eventos 360°"
+        ],
+        "summary": "Flujo de eventos canónicos (últimos 2.000 por tenant) con conteo por tipo en 24 h",
+        "operationId": "getEventsCanonical",
+        "description": "Permiso de rol: `analytics.read` (crm_analyst, approver, tenant_admin, auditor). Llaves de servicio: alcance `analytics:read`.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "analytics:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "analytics:read",
+        "x-ss1-permission": [
+          "analytics.read"
         ]
       }
     },

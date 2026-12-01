@@ -23,6 +23,11 @@ export type PlayerProfile = {
   rewards: { grant_id: string; reward_type: string; amount_minor: number; currency: string; expires_at: string; granted_at: string }[];
   timeline: { event_id: string; event_type: string; occurred_at: string; source: string }[];
   registered_at?: string;
+  /** Control Tower 360° (agregado): último acceso, preferencias, límites (solo informativos) y soporte */
+  last_login?: { at: string; channel: string };
+  preferences?: Tracked<Record<string, string | boolean>>;
+  limits?: Record<string, { period: string; amount_minor?: number; currency?: string; minutes?: number; status: string; at: string; source: string }>;
+  support?: { open: string[]; created: number; resolved: number; last_at?: string; satisfaction: number[] };
 };
 
 export function emptyProfile(tenant_id: string, brand_id: string, player_id: string): PlayerProfile {
@@ -108,6 +113,31 @@ export function applyEvent(p: PlayerProfile, e: EventEnvelope): PlayerProfile {
     case 'rg.risk_signal':
       next.risk = track(next.risk, (e as EventEnvelope<'rg.risk_signal'>).payload.level, e);
       break;
+    case 'player.login': {
+      const pl = (e as EventEnvelope<'player.login'>).payload;
+      if (!next.last_login || next.last_login.at < e.occurred_at) next.last_login = { at: e.occurred_at, channel: pl.channel };
+      break;
+    }
+    case 'player.preference.updated':
+      next.preferences = track(next.preferences, { ...(next.preferences?.value ?? {}), ...(e as EventEnvelope<'player.preference.updated'>).payload.preferences }, e);
+      break;
+    case 'player.limit.updated': {
+      const pl = (e as EventEnvelope<'player.limit.updated'>).payload;
+      next.limits = { ...(next.limits ?? {}), [`${pl.limit_type}:${pl.period}`]: { period: pl.period, amount_minor: pl.amount_minor, currency: pl.currency, minutes: pl.minutes, status: pl.status, at: e.occurred_at, source: e.source } };
+      break;
+    }
+    case 'support.ticket.created': {
+      const s = next.support ?? { open: [], created: 0, resolved: 0, satisfaction: [] };
+      const id = (e as EventEnvelope<'support.ticket.created'>).payload.ticket_id;
+      next.support = { ...s, open: s.open.includes(id) ? s.open : [...s.open, id], created: s.created + 1, last_at: e.occurred_at };
+      break;
+    }
+    case 'support.ticket.resolved': {
+      const s = next.support ?? { open: [], created: 0, resolved: 0, satisfaction: [] };
+      const pl = (e as EventEnvelope<'support.ticket.resolved'>).payload;
+      next.support = { ...s, open: s.open.filter((x) => x !== pl.ticket_id), resolved: s.resolved + 1, last_at: e.occurred_at, satisfaction: pl.satisfaction ? [...s.satisfaction, pl.satisfaction] : s.satisfaction };
+      break;
+    }
   }
   return next;
 }

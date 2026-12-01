@@ -25,10 +25,29 @@ channels:
       marketingSpendReported: { $ref: '#/components/messages/marketingSpendReported' }
       withdrawalSettled: { $ref: '#/components/messages/withdrawalSettled' }
       rgRiskSignal: { $ref: '#/components/messages/rgRiskSignal' }
+      loyaltyLevelUp: { $ref: '#/components/messages/loyaltyLevelUp' }
+      playerActivity: { $ref: '#/components/messages/playerActivity' }
+      playerLogin: { $ref: '#/components/messages/playerLogin' }
+      playerPreferenceUpdated: { $ref: '#/components/messages/playerPreferenceUpdated' }
+      playerLimitUpdated: { $ref: '#/components/messages/playerLimitUpdated' }
+      supportTicketCreated: { $ref: '#/components/messages/supportTicketCreated' }
+      supportTicketResolved: { $ref: '#/components/messages/supportTicketResolved' }
+  crm.events.canonical:
+    address: crm.events.canonical.{tenant_id}
+    description: |
+      Control Tower 360°: flujo de eventos canónicos que publica el CRM a partir de los eventos de entrada,
+      la auditoría y los libros (no reemplaza a crm.events). Catálogo completo y estado en GET /api/events/catalog.
+    parameters:
+      tenant_id: { description: Tenant SS1 }
+    messages:
+      canonicalEvent: { $ref: '#/components/messages/canonicalEvent' }
 operations:
   consumeEvents:
     action: receive
     channel: { $ref: '#/channels/crm.events' }
+  publishCanonical:
+    action: send
+    channel: { $ref: '#/channels/crm.events.canonical' }
 components:
   schemas:
     Envelope:
@@ -80,3 +99,37 @@ components:
       payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [campaign_id, campaign_name, channel, date, impressions, clicks, spend], properties: { campaign_id: { type: string }, campaign_name: { type: string }, channel: { type: string, examples: [google, meta, affiliate, tiktok] }, date: { type: string, format: date }, impressions: { type: integer }, clicks: { type: integer }, spend: { $ref: '#/components/schemas/Money' } } } } }] }
     withdrawalSettled:
       payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { allOf: [{ $ref: '#/components/schemas/Money' }, { required: [withdrawal_id], properties: { withdrawal_id: { type: string } } }] } } }] }
+    loyaltyLevelUp:
+      summary: Subida de nivel de fidelidad (solo subidas; una vez por nivel y temporada)
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [level, previous_level, season], properties: { level: { type: string }, previous_level: { type: string }, season: { type: string } } } } }] }
+    playerActivity:
+      summary: Actividad en el sitio o la app (source ss1.site), sin datos personales
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [action], properties: { action: { type: string, enum: [profile_completed, feature_visited, preferences_saved] }, feature: { type: string } } } } }] }
+    playerLogin:
+      summary: Inicio de sesión (Control Tower 360°). Sin IP ni dispositivo en claro
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [channel], properties: { channel: { type: string, enum: [web, mobile, desktop, telegram, retail] } } } } }] }
+    playerPreferenceUpdated:
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [preferences], properties: { preferences: { type: object, additionalProperties: { type: [string, boolean] } } } } } }] }
+    playerLimitUpdated:
+      summary: Límite de juego responsable (desde el PAM). Informativo; nunca alimenta promociones
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [limit_type, period, status], properties: { limit_type: { type: string, enum: [deposit, loss, wager, session, time] }, period: { type: string, enum: [day, week, month] }, amount_minor: { type: integer }, currency: { type: string }, minutes: { type: integer }, status: { type: string, enum: [active, removed] } } } } }] }
+    supportTicketCreated:
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [ticket_id, category, channel], properties: { ticket_id: { type: string }, category: { type: string, enum: [account, payments, bonus, game, responsible_gaming, other] }, channel: { type: string } } } } }] }
+    supportTicketResolved:
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [ticket_id, resolution], properties: { ticket_id: { type: string }, resolution: { type: string, enum: [solved, not_reproducible, duplicate, escalated] }, satisfaction: { type: integer, minimum: 1, maximum: 5 } } } } }] }
+    canonicalEvent:
+      summary: Evento canónico del ecosistema (mismo sobre para todos los módulos)
+      payload:
+        type: object
+        required: [event_id, tenant_id, event_type, timestamp, source, correlation_id, schema_version, payload]
+        properties:
+          event_id: { type: string, description: 'Estable por origen: el mismo hecho no se publica dos veces' }
+          tenant_id: { type: string }
+          brand_id: { type: [string, 'null'] }
+          customer_id: { type: [string, 'null'], description: Seudonimizado }
+          event_type: { type: string, enum: [player.registered, player.verified, player.login, player.preference.updated, player.consent.updated, player.limit.updated, player.protection.updated, mission.started, mission.completed, challenge.completed, achievement.unlocked, reward.issued, reward.redeemed, reward.expired, tournament.qualified, tournament.registered, loyalty.points.earned, loyalty.points.redeemed, vip.status.updated, support.ticket.created, support.ticket.resolved, campaign.delivered, campaign.interacted, transaction.completed, transaction.reversed, system.alert.created] }
+          timestamp: { type: string, format: date-time }
+          source: { type: string }
+          correlation_id: { type: string }
+          schema_version: { type: integer, const: 1 }
+          payload: { type: object, description: 'Sin datos personales; montos solo si el evento de origen ya los trae' }

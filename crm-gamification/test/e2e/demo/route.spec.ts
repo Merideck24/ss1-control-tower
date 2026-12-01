@@ -17,6 +17,8 @@ test('Ruta del jugador: tareas proactivas, etapas y acciones en Perfil 360', asy
   ok('T.1', /Tareas proactivas para el equipo/.test(tower) && /sorteo de demostración/i.test(tower), 'cola de tareas con el aviso del sorteo');
   ok('T.2', /jugadores por etapa/i.test(tower) && /Activación \(sin depósito\)/.test(tower) && /Nuevo/.test(tower) && /En riesgo/.test(tower), 'distribución por etapa');
   ok('T.3', /listas/.test(tower), 'acciones proactivas listas y bloqueadas');
+  await p.waitForFunction(() => /Flujo de eventos 360/.test(document.querySelector('#view')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => undefined);
+  ok('T.4', /Flujo de eventos 360/.test(await p.innerText('#view')), 'tarjeta del flujo de eventos canónicos');
   let vs = await axeRun(p); ok('T.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones');
   // Perfil 360 de un jugador en riesgo
   const pid = await p.evaluate(async () => { const h = { 'x-tenant-id': 'tenant-rumbawin', 'x-roles': 'crm_analyst', 'x-actor': 'qa@ss1' }; const ps = await (await fetch('/api/players?limit=400', { headers: h })).json(); for (const x of ps) { const r = await (await fetch(`/api/players/${x.player_id}/route`, { headers: h })).json(); if (r.stage === 'en_riesgo' && r.actions.length) return x.player_id; } return null; });
@@ -30,6 +32,10 @@ test('Ruta del jugador: tareas proactivas, etapas y acciones en Perfil 360', asy
   await p.goto(PAGE + `#/perfil-360?rol=crm_analyst&jugador=${pa}`); await p.reload(); await p.waitForSelector('#proute h2', { timeout: 60000 });
   const pat = await p.innerText('#proute');
   ok('P.4', /Activación \(sin depósito\)/.test(pat) && /KYC (pendiente|verificado)/.test(pat), `sin depósito → Activación: ${pa}`);
+  await p.waitForSelector('#pdna h2', { timeout: 30000 });
+  const dna = await p.innerText('#pdna');
+  ok('P.5', /Player DNA/.test(dna) && /Saldos/.test(dna) && /Protección/.test(dna) && /Decisiones automáticas/.test(dna), 'Player DNA con saldos, protección y decisiones');
+  ok('P.6', /Sin acceso al detalle de protección|Sin restricciones|Con restricción/.test(dna), 'protección resumida para el analista');
   vs = await axeRun(p); ok('P.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones');
   const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await m.goto(PAGE + '#/control-tower?rol=tenant_admin'); await m.waitForSelector('#tabs [data-k]', { timeout: 90000 }); await settle(m);

@@ -13,6 +13,7 @@ Estado para retomar el trabajo sin contexto previo. Última actualización: 2026
 | Pedir accesos a SS1 | [docs/SS1_SOLICITUD_INTEGRACION.html](docs/SS1_SOLICITUD_INTEGRACION.html) (solicitud formal SS1-CRM-INT-01, pendiente de envío) y el detalle en [docs/SS1_SOLICITUD_FASE2.md](docs/SS1_SOLICITUD_FASE2.md) |
 | Gamificación ampliada (retos, logros, tarjetas, tiempo real, regalos, torneos, clasificaciones, concursos, impacto con grupo de control) y lo que falta | [docs/GAMIFICACION.md](docs/GAMIFICACION.md) |
 | Ruta del jugador, ciclo de vida y tareas proactivas | [docs/RUTA_DEL_JUGADOR.md](docs/RUTA_DEL_JUGADOR.md); en la API `GET /players/:id/route`, `GET /route/distribution`, `GET /proactive/tasks` |
+| Control Tower 360°: auditoría AS-IS, arquitectura TO-BE, conflictos por decidir, plan y notas de versión | [docs/360/](docs/360/AUDITORIA_AS_IS.md) (rama `feature/control-tower-360`) |
 | Evaluación integral (pruebas, flujo, resultados, defectos) | [docs/EVALUACION_INTEGRAL.md](docs/EVALUACION_INTEGRAL.md) |
 | Sesiones con operadores | [docs/usabilidad/GUION.md](docs/usabilidad/GUION.md) (0 de 5 realizadas) |
 | Saber qué se probó y qué falló | [docs/QA_REPORT.md](docs/QA_REPORT.md): matriz por módulo, defectos y evidencia |

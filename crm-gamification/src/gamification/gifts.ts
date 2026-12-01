@@ -52,6 +52,8 @@ export class GiftService {
   #asg = new Map<string, GiftAssignment>(); // tenant::gift::player
   onChange?: (x: { gifts?: Gift[]; assignments?: GiftAssignment[] }) => void;
   onRewarded?: (x: import('./challenges.ts').Rewarded) => void;
+  /** regalo vencido sin reclamar (evento canónico reward.expired) */
+  onExpired?: (a: GiftAssignment) => void;
   constructor(d: GiftDeps) { this.#d = d; }
   #now() { return this.#d.clock.now().toISOString(); }
   #emit(x: { gifts?: Gift[]; assignments?: GiftAssignment[] }) { this.onChange?.(x); }
@@ -190,7 +192,7 @@ export class GiftService {
       if (g.status !== 'active' || Date.parse(g.expires_at) >= now) continue;
       g.status = 'closed'; g.close_reason = 'fin de vigencia'; g.updated_at = this.#now(); n++;
       const changed = this.assignments(g.tenant_id, g.id).filter((a) => a.status === 'available' || a.status === 'held');
-      for (const a of changed) a.status = 'expired';
+      for (const a of changed) { a.status = 'expired'; this.onExpired?.(a); }
       this.#emit({ gifts: [g], assignments: changed });
     }
     return n;

@@ -18,6 +18,8 @@ import { DomainError, HOUR, toCsv } from '../shared/util.ts';
 import { DISQUALIFY_CODES } from '../gamification/contests.ts';
 import { ACTIVITY_EVENTS, challengeImpact } from '../analytics/gamImpact.ts';
 import { operatorTasks, playerRoute, ROUTE_STAGES } from '../gamification/route.ts';
+import { playerDna } from '../profile/playerDna.ts';
+import { CANONICAL_EVENTS } from '../events/canonical.ts';
 import { journeyImpact } from '../analytics/journeyImpact.ts';
 import { sourceQuality } from '../analytics/affiliates.ts';
 import { CSV_TYPES, csvToEvents } from '../ingestion/csvImport.ts';
@@ -269,6 +271,20 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       if (recent) all.sort((a, b) => (b.timeline.at(-1)?.occurred_at ?? '').localeCompare(a.timeline.at(-1)?.occurred_at ?? ''));
       const limit = Math.min(5000, Math.max(1, Number(req.query.get('limit')) || 100));
       return ok(all.slice(0, limit).map((p) => ({ player_id: p.player_id, kyc: p.kyc?.value, rg: p.rg?.value, deposits_minor: p.stats.deposits_minor, currency: p.stats.currency, level: app.loyalty.program(T, p.brand_id) ? app.loyalty.progress(T, p.brand_id, p.player_id).level : null })));
+    }
+    if ((r = m(/^GET \/players\/([\w-]+)\/dna$/))) {
+      if (!can(actor, 'players.read')) return forbid('players.read');
+      const p = app.ingestor.get(T, r[1]);
+      if (!p) return { status: 404, body: { error: 'not_found', message: `No existe el jugador ${r[1]} en ${T}` } };
+      return ok(playerDna(app, T, p, { protection: can(actor, 'rg.monitor'), financial: can(actor, 'analytics.read'), audit: can(actor, 'audit.read') }));
+    }
+    if (r0 === 'GET /events/catalog') {
+      if (!can(actor, 'players.read')) return forbid('players.read');
+      return ok(CANONICAL_EVENTS);
+    }
+    if (r0 === 'GET /events/canonical') {
+      if (!can(actor, 'analytics.read')) return forbid('analytics.read');
+      return ok({ ...app.events.stats(T), items: app.events.list(T, { type: req.query.get('type') || undefined, customer: req.query.get('customer') || undefined, limit: Math.min(500, Number(req.query.get('limit')) || 100) }) });
     }
     if ((r = m(/^GET \/players\/([\w-]+)\/route$/))) {
       if (!can(actor, 'players.read')) return forbid('players.read');
