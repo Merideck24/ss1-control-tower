@@ -271,6 +271,11 @@ export class GamesService {
 
   // ---- mini-juegos ----
   saveGame(actor: { id: string; tenant_id: string }, g: Omit<MiniGame, 'tenant_id' | 'created_by' | 'status'>): MiniGame {
+    if (!g || typeof g !== 'object' || !/^[\w-]{3,48}$/.test(String(g.id ?? ''))) throw new DomainError('invalid_game', 'id: 3 a 48 letras, números o guiones');
+    if (typeof g.name !== 'string' || !g.name.trim() || !['wheel', 'box'].includes(g.kind) || typeof g.brand_id !== 'string') throw new DomainError('invalid_game', 'nombre, tipo (ruleta o caja) y marca obligatorios');
+    if (!(Number.isInteger(g.spins_per_day) && g.spins_per_day >= 0 && g.spins_per_day <= 5)) throw new DomainError('invalid_game', 'giros gratis por día: 0 a 5');
+    if (!Array.isArray(g.prizes) || g.prizes.length < 1 || g.prizes.length > 16 || g.prizes.some((p) => !p || typeof p !== 'object' || typeof p.id !== 'string' || typeof p.label !== 'string' || !p.label || typeof p.prize !== 'object' || p.prize === null)) throw new DomainError('invalid_game', 'premios: hasta 16, cada uno con id, etiqueta y premio');
+    if (new Set(g.prizes.map((p) => p.id)).size !== g.prizes.length) throw new DomainError('invalid_game', 'ids de premio repetidos');
     if (!g.prizes.length || g.prizes.some((p) => !(p.weight > 0))) throw new DomainError('invalid_game', 'pesos inválidos');
     const empty = (p: Prize) => !p.xp && !p.reward_id && !p.coins && !p.tickets && !p.challenge_id && !p.medal && !p.pass_tiers;
     if (!g.prizes.some((p) => empty(p.prize))) throw new DomainError('invalid_game', 'incluye una opción sin premio para controlar el costo');

@@ -21,7 +21,7 @@ flowchart LR
 | Capa del prompt | Componente actual | Qué se agrega |
 |---|---|---|
 | Omnichannel Experience | `public/index.html` (backoffice y teléfono), `integrations/ss1-admin` (Vue) | Experience Center con secciones del prompt; Telegram y retail como canales |
-| API Gateway | `src/api/router.ts` + `catalog.ts` (141 operaciones), llaves de servicio con límite de tasa | Versionado `/api/v1` para todo; MFA vía proveedor de identidad de SS1 |
+| API Gateway | `src/api/router.ts` + `catalog.ts` (145 operaciones), llaves de servicio con límite de tasa | Versionado `/api/v1` para todo; MFA vía proveedor de identidad de SS1 |
 | Event Bus | `InMemoryBus` (`EventBus`), webhooks salientes | **Hecho:** flujo canónico `crm.events.canonical.<tenant>`. Pendiente: adaptador Kafka o NATS con *outbox* |
 | Customer Intelligence | `profile/`, `analytics/` | **Hecho:** Player DNA. Pendiente: VIP separado (C-1), soporte real |
 | Decision Engine | `gamification/route.ts`, `analytics/nba.ts`, `journeys/` | Decisiones registradas como entidad propia |

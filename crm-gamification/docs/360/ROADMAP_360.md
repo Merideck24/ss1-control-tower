@@ -41,7 +41,7 @@
 | 6 | Event Catalog | `contracts/events.asyncapi.yaml` y `GET /api/events/catalog` |
 | 7 | API | `contracts/openapi.json`, `docs/API.md` |
 | 8 | Sistema de diseño | Tokens SS1 en el centro de juego; backoffice pendiente (C-8) |
-| 9–11 | Aplicación, migraciones, pruebas | `crm-gamification/` (239 unitarias, 19 de navegador) |
+| 9–11 | Aplicación, migraciones, pruebas | `crm-gamification/` (241 unitarias, 18 de navegador en la demo y las de servidor) |
 | 12–13 | Despliegue y monitoreo | `README.md`, Control Tower (latencia, colas, flujo canónico) |
 | 14 | Matriz de seguridad y cumplimiento | `docs/GAMIFICACION.md` §3, `docs/QA_REPORT.md`; matriz completa: Fase 8 |
 | 15–16 | Roadmap y backlog | Este documento |

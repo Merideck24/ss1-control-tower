@@ -1,5 +1,40 @@
 # Notas de versión · Control Tower 360°
 
+## 360-F1a.1 · 1 de diciembre de 2026 (rama `feature/control-tower-360`)
+
+Completa flujos que existían en la API pero no en la interfaz, y mejora la experiencia del jugador. Solo agrega: nada se quitó.
+
+**Backoffice:**
+- **Nueva pestaña Temporada:** niveles del pase, reglas, quién tiene cada medalla y ruletas con probabilidad esperada frente a la observada, más rotación de la semilla.
+- **Gamificación:** nuevos formularios para crear torneos, artículos de la tienda, predicciones y ruletas de premios (hasta 8 porciones). También permite verificar un giro con la semilla revelada y conciliar bonos con respuesta incierta. Los torneos se pueden activar, aprobar y reconstruir desde la tabla.
+- **Integraciones:** llaves de servicio con alcances. Una llave nueva se muestra una sola vez y trae botón de copiar; las llaves se pueden revocar. Hay catálogo de disparadores y sincronización con SS1.
+- **Perfil 360:** ajuste de monedas con motivo, que queda en la auditoría.
+- **Regalos:** botón «Ver destinatarios».
+- **Control Tower:** definición de cada etapa de la ruta.
+
+**Centro de juego del jugador** (es, en, pt):
+- **«Mi recorrido»:** explica la etapa del jugador y su siguiente paso.
+- **«Preferencias y protección»:**
+  - reducir animaciones (aplica a la ruleta y a los efectos);
+  - desactivar lo social (oculta al jugador de las clasificaciones y quita los botones de compartir);
+  - avisos de gamificación;
+  - texto de juego responsable.
+- **«Ayuda»:** preguntas frecuentes sobre el XP, el pase, los boletos (no se compran) y las probabilidades de la ruleta.
+
+**API:**
+- `POST /api/gamification/minigames`, con validación: devuelve 422 si falta la forma, sobran porciones, hay ids duplicados o no hay una porción sin premio.
+- `POST /api/players/:id/experience-preferences`.
+- `GET /api/players/:id/hub` ahora trae `preferences`, `gamification_opt_out` y `stage`.
+- `GET /api/integration/service-keys` ahora trae los alcances válidos.
+- En total, 145 operaciones.
+
+**Pruebas:**
+- 241 unitarias y de integración, más 2 nuevas.
+- 18 de navegador en la demo. Es nueva `backoffice_forms.spec.ts` y `hub.spec.ts` amplía sus comprobaciones con preferencias y ayuda.
+- Todas las pruebas de servidor en verde, con axe y 390 px.
+
+**Pendiente:** la moderación de contenido sigue solo por API.
+
 ## 360-F1a · 1 de diciembre de 2026 (rama `feature/control-tower-360`)
 
 Primera entrega del Control Tower 360°. Solo agrega: ninguna funcionalidad anterior cambia ni se quita.

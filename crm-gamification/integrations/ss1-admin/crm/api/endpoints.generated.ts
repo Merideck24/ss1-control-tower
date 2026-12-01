@@ -79,6 +79,8 @@ export const CRM_ENDPOINTS = {
   postGiftsGiftIdAction: { method: 'POST', path: '/gifts/{gift_id}/{action}', params: ['gift_id', 'action'] as const, query: [] as const } as Op<{ gift_id: string; action: 'submit' | 'approve' | 'close' }>,
   /** Centro de juego: pase de temporada, boletos, álbum de medallas, nivel y torneos con boletos · alcance players:write */
   getPlayersPlayerIdHub: { method: 'GET', path: '/players/{player_id}/hub', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
+  /** Preferencias de experiencia: animaciones, funciones sociales y avisos · alcance players:write */
+  postPlayersPlayerIdExperiencePreferences: { method: 'POST', path: '/players/{player_id}/experience-preferences', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
   /** Reclamar un nivel alcanzado del pase de temporada (una vez) · alcance players:write */
   postPlayersPlayerIdPassTierClaim: { method: 'POST', path: '/players/{player_id}/pass/{tier}/claim', params: ['player_id', 'tier'] as const, query: [] as const } as Op<{ player_id: string; tier: string }>,
   /** Ruletas de premios: espacios, probabilidades, giros gratis y con boletos, compromiso de la semilla · alcance players:write */
@@ -207,6 +209,8 @@ export const CRM_ENDPOINTS = {
   getLeaderboardsTypeBoardId: { method: 'GET', path: '/leaderboards/{type}/{board_id}', params: ['type', 'board_id'] as const, query: ['page', 'size'] as const } as Op<{ type: 'tournament' | 'challenge' | 'season'; board_id: string }>,
   /** Mini-juegos · alcance journeys:read */
   getGamificationMinigames: { method: 'GET', path: '/gamification/minigames', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Guardar ruleta o caja de premios (probabilidades, giros gratis y con boletos, alternativa a la compra de bonificación) */
+  postGamificationMinigames: { method: 'POST', path: '/gamification/minigames', params: [] as const, query: [] as const } as Op<{  }>,
   /** Verificar resultados con la semilla revelada · alcance journeys:read */
   getGamificationMinigamesGameIdVerify: { method: 'GET', path: '/gamification/minigames/{game_id}/verify', params: ['game_id'] as const, query: ['seed', 'player_id', 'nonce'] as const } as Op<{ game_id: string }>,
   /** Girar (jugador) o rotar semilla (admin) · alcance players:write */

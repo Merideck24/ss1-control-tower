@@ -2428,6 +2428,80 @@
         ]
       }
     },
+    "/v1/players/{player_id}/experience-preferences": {
+      "post": {
+        "tags": [
+          "Jugador"
+        ],
+        "summary": "Preferencias de experiencia: animaciones, funciones sociales y avisos",
+        "operationId": "postPlayersPlayerIdExperiencePreferences",
+        "description": "Permiso de rol: `gamification.player` (support, tenant_admin, crm_analyst). Llaves de servicio: alcance `players:write`. Cuerpo: `{ reduce_motion?, social?, notifications? }`.",
+        "parameters": [
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ reduce_motion?, social?, notifications? }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "players:write"
+            ]
+          }
+        ],
+        "x-ss1-scope": "players:write",
+        "x-ss1-permission": [
+          "gamification.player"
+        ]
+      }
+    },
     "/v1/players/{player_id}/pass/{tier}/claim": {
       "post": {
         "tags": [
@@ -6641,6 +6715,65 @@
         "x-ss1-scope": "journeys:read",
         "x-ss1-permission": [
           "gamification.read"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Gamificación"
+        ],
+        "summary": "Guardar ruleta o caja de premios (probabilidades, giros gratis y con boletos, alternativa a la compra de bonificación)",
+        "operationId": "postGamificationMinigames",
+        "description": "Permiso de rol: `alerts.configure` (tenant_admin). No disponible para llaves de servicio. Cuerpo: `MiniGame`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "MiniGame"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "alerts.configure"
         ]
       }
     },

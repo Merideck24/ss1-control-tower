@@ -25,7 +25,7 @@ import { sourceQuality } from '../analytics/affiliates.ts';
 import { CSV_TYPES, csvToEvents } from '../ingestion/csvImport.ts';
 import { WEBHOOK_EVENTS } from '../integration/outbound.ts';
 import { PERM_SCOPES } from '../integration/serviceKeys.ts';
-import { findEndpoint } from './catalog.ts';
+import { findEndpoint, SCOPES } from './catalog.ts';
 import { buildOpenApi, API_VERSION } from './openapi.ts';
 import { computeRfm, distribution, lifecycleOf, LIFECYCLE_LABELS, RFM_LABELS } from '../analytics/rfm.ts';
 import { ABUSE_RULES } from '../analytics/bonusAbuse.ts';
@@ -205,7 +205,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
     if (r0 === 'GET /control-tower') return ok(controlTower(app, T, brand));
     if (r0 === 'GET /integration/service-keys') {
       if (!can(actor, 'integration.read')) return forbid('integration.read');
-      return ok({ keys: app.serviceKeys.list(T), note: 'Envía la llave como «Authorization: Bearer ss1crm_…». Solo llega a rutas cuyo alcance tenga; nunca a aprobaciones. Límite de 600 peticiones por minuto.' });
+      return ok({ scopes: SCOPES, keys: app.serviceKeys.list(T), note: 'Envía la llave como «Authorization: Bearer ss1crm_…». Solo llega a rutas cuyo alcance tenga; nunca a aprobaciones. Límite de 600 peticiones por minuto.' });
     }
     if (r0 === 'POST /integration/service-keys') {
       if (!can(actor, 'integration.sync')) return forbid('integration.sync');
@@ -443,6 +443,11 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         const observed = Object.fromEntries(g.prizes.map((p) => [p.id, spins.filter((s) => s.outcome === p.id).length]));
         return { ...g, expected: app.games.expected(T, g), seeds: app.games.seeds(T, g.id), spins: spins.length, observed };
       }));
+    }
+    if (r0 === 'POST /gamification/minigames') {
+      // ruleta o caja de premios: probabilidades explícitas, opción sin premio y compra de bonificación solo donde el mercado la permita
+      if (!can(actor, 'alerts.configure')) return forbid('alerts.configure');
+      return ok(app.games.saveGame(actor, req.body as never), 201);
     }
     if ((r = m(/^POST \/gamification\/minigames\/([\w-]+)\/(spin|rotate-seed)$/))) {
       if (r[2] === 'rotate-seed') { if (!can(actor, 'alerts.configure')) return forbid('alerts.configure'); return ok(app.games.rotateSeed(actor, r[1])); }
@@ -809,7 +814,20 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       const season = app.loyalty.program(T, c.prof.brand_id)?.season ?? 'sin-temporada';
       return ok({ season, pass: app.seasonPass.view(T, r[1], season), tickets: { balance: app.tickets.balance(T, r[1]), recent: app.tickets.ledger(T, r[1]).slice(-8).reverse(), blocked: app.tickets.blocked(T, r[1]) }, medals: app.medals.album(T, r[1]),
         level: app.loyalty.program(T, c.prof.brand_id) ? app.loyalty.progress(T, c.prof.brand_id, r[1]) : null,
+        preferences: c.prof.preferences?.value ?? {}, gamification_opt_out: app.loyalty.isOptedOut(T, r[1]), stage: (() => { const rt = playerRoute(app, T, c.prof); return { key: rt.stage, lifecycle: rt.lifecycle }; })(),
         ticket_tournaments: app.games.tournaments(T).filter((t) => t.status === 'active' && t.entry_tickets && t.brand_id === c.prof.brand_id).map((t) => ({ id: t.id, name: t.name, entry_tickets: t.entry_tickets, ends_at: t.ends_at, enrolled: app.games.isEnrolled(T, r![1], t.id) })) });
+    }
+    if ((r = m(/^POST \/players\/([\w-]+)\/experience-preferences$/))) {
+      // el jugador decide: animaciones, funciones sociales (clasificaciones y compartir) y avisos de la gamificación
+      const c = playerCtx(r[1]); if (isResp(c)) return c;
+      const prefs: Record<string, boolean> = {};
+      for (const k of ['reduce_motion', 'social', 'notifications']) if (typeof req.body[k] === 'boolean') prefs[k] = req.body[k] as boolean;
+      if (!Object.keys(prefs).length) return { status: 422, body: { error: 'invalid_preferences', message: 'Indica reduce_motion, social o notifications (true o false).' } };
+      const at = app.clock.now().toISOString();
+      app.ingestor.ingest(ev(T, r[1], 'player.preference.updated', { preferences: prefs }, at, { event_id: `pref-${r[1]}-${Date.parse(at)}-${Object.keys(prefs).join('-')}`, source: 'ss1.crm.experience' }));
+      if (prefs.social === false) app.leaderboards.setHidden(T, r[1], true);
+      if (prefs.notifications !== undefined) app.loyalty.setOptOut(T, r[1], !prefs.notifications);
+      return ok({ preferences: app.ingestor.get(T, r[1])?.preferences?.value ?? {}, leaderboard_hidden: app.leaderboards.isHidden(T, r[1]), gamification_opt_out: app.loyalty.isOptedOut(T, r[1]) });
     }
     if ((r = m(/^POST \/players\/([\w-]+)\/pass\/([\w-]+)\/claim$/))) {
       const c = playerCtx(r[1]); if (isResp(c)) return c;

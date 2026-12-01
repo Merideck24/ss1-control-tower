@@ -42,6 +42,18 @@ test('Centro de juego: pase, boletos, medallas y torneo con boletos', async ({ b
   if (free) { await free.click(); await p.waitForFunction(() => /Te salió|no hubo premio/.test(document.querySelector('#hub-ruleta .wres')?.textContent ?? ''), null, { timeout: 15000 }); }
   ok('W.3', /Te salió|no hubo premio/.test(await p.innerText('#hub-ruleta')) || !free, free ? (await p.innerText('#hub-ruleta .wres')) : 'sin giro gratis hoy');
   ok('W.4', !(await p.$('#hub-ruleta [data-wspin]:not([data-wtix])')), 'el giro gratis del día ya se usó');
+  // Mi recorrido, ayuda y preferencias (reducir animaciones, desactivar lo social)
+  ok('X.1', /Mi recorrido/.test(await p.innerText('#gamx #hub-recorrido')), 'etapa explicada al jugador');
+  ok('X.2', (await p.$$('#gamx #hub-ayuda details.faq')).length >= 4, 'preguntas frecuentes');
+  await p.click('#gamx [data-hubnav="hub-prefs"]');
+  await p.uncheck('#gamx [data-hpref="social"]');
+  await p.waitForFunction(() => /no apareces en clasificaciones/.test(document.querySelector('#gamx')?.textContent ?? ''), null, { timeout: 15000 });
+  ok('X.3', !(await p.$('#gamx [data-gshare]')), 'sin botones de compartir con lo social desactivado');
+  await p.check('#gamx [data-hpref="reduce_motion"]');
+  await p.waitForSelector('.hub-calm', { timeout: 15000 }).catch(() => undefined);
+  ok('X.4', !!(await p.$('.hub-calm')), 'animaciones reducidas');
+  await p.check('#gamx [data-hpref="social"]');
+  ok('X.5', await p.waitForFunction(() => !/no apareces en clasificaciones/.test(document.querySelector('#gamx')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false), 'volver a activar lo social');
   const vs = await axeRun(p); ok('H.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones');
   const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await m.goto(PAGE + `#/fidelidad?rol=support&jugador=${pid}`); await m.waitForSelector('#gamx .track', { timeout: 90000 });

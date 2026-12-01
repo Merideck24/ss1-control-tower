@@ -17,7 +17,7 @@ La auditoría se hizo sobre el código. **Regla de esta evolución: sumar, no re
 | Pieza | Hoy |
 |---|---|
 | Lenguaje y ejecución | TypeScript sobre Node 22, que lo ejecuta de forma nativa. Unas 12.300 líneas en `src/`, sin framework de servidor |
-| API | 141 operaciones en un catálogo único (`src/api/catalog.ts`). OpenAPI generada (`contracts/openapi.json`), cliente tipado para el admin y prueba de deriva entre catálogo y enrutador |
+| API | 145 operaciones en un catálogo único (`src/api/catalog.ts`). OpenAPI generada (`contracts/openapi.json`), cliente tipado para el admin y prueba de deriva entre catálogo y enrutador |
 | Eventos | Ingesta normalizada con validación, deduplicación por `event_id`, cola de errores, reproducción (*replay*) y versionado por tipo. **Ahora 19 tipos de entrada** (14 + 5 nuevos). Contrato en `contracts/events.asyncapi.yaml` |
 | Base de datos | PostgreSQL 16 con 9 migraciones, aislamiento por tenant (RLS), almacén de eventos, auditoría con cadena de hashes por escritor y libros durables (XP, monedas, boletos). Sin base, la demo corre en memoria |
 | Procesos | Web, worker (con bloqueo consultivo) o ambos (`CRM_ROLE`). Sincronización entre réplicas por `updated_at` para operación y libros |
@@ -95,6 +95,8 @@ La auditoría se hizo sobre el código. **Regla de esta evolución: sumar, no re
 | A-6 | La interfaz es un archivo único de unas 2.700 líneas | Abierto: separar en componentes con los tokens SS1 es parte de la Fase 2 |
 | A-7 | Gamificación y operación se cargan al arrancar, sin sincronizar entre réplicas de la web | Abierto (ya estaba en CONTINUIDAD) |
 | A-8 | Varios servicios exponen un solo gancho `onX` (los usa la persistencia) | Mitigado: se agregaron listas de oyentes (`listeners`) para no pisar ganchos |
+| A-9 | 14 operaciones de la API no tenían pantalla (ajuste de monedas, conciliación, alta y reconstrucción de torneos, verificación de giros, tienda, predicciones, catálogo de disparadores y sincronización SS1, llaves de servicio, etapas de la ruta, temporada, destinatarios de regalos) y la ruleta no se podía crear por API | **Corregido**: todas tienen pantalla salvo la moderación de contenido (`content/moderate`), que sigue solo por API; nueva operación `POST /gamification/minigames` con validación |
+| A-10 | El jugador no podía elegir menos animación ni desactivar lo social, ni veía su etapa explicada | **Corregido**: secciones «Mi recorrido», «Preferencias y protección» y «Ayuda» en el centro de juego; `POST /players/:id/experience-preferences` |
 
 ## 6. Qué se reutiliza
 
