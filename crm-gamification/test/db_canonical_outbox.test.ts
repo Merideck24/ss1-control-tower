@@ -94,3 +94,15 @@ test('C-2: el libro de puntos se persiste y sobrevive al reinicio (migración in
   assert.equal(w2.app.points.balance(T, 'pp1'), bal);
   assert.equal(w2.app.points.plan(T).rows.some((r) => r.player_id === 'pp1'), false, 'la migración no se repite tras reiniciar');
 });
+
+test('Fase 1b: un ciclo del relé vacía un atraso grande por lotes (1.200 eventos)', { skip }, async () => {
+  const store = new PgCanonicalStore(db);
+  const { app } = world();
+  const bus = new InMemoryBus(); bus.retain = 5000;
+  const c = attachCanonical(app, store, new InMemoryPublisher(bus));
+  for (let i = 0; i < 1200; i++) app.events.emit(T, 'player.login', { origin: `drain-${i}`, customer_id: `d${i % 7}` });
+  await c.flush();
+  const r = await c.relay([T]);
+  assert.equal(r.published, 1200, 'tres lotes de 500 en un solo ciclo');
+  assert.equal((await store.status(T)).pending, 0);
+});

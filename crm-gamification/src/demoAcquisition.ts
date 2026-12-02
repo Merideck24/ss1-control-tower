@@ -132,8 +132,7 @@ export function seedAcquisitionHistory(app: App, tenant: string, days = 60, scal
   // demo B3: segunda marca del mismo operador. La campaña de TikTok y sus jugadores pertenecen a «rumbabet»,
   // con su propia política y programa de fidelidad (los recorridos de rumbawin no la alcanzan)
   const SECOND = 'rumbabet';
-  app.policy.setPolicy(tenant, { ...DEFAULT_POLICY, brand_id: SECOND, version: 'co-rumbabet-2026.11.1' });
-  app.loyalty.setProgram({ tenant_id: tenant, brand_id: SECOND, season: '2026-Q4', points_per_major_unit: 0.001, halfway_notice: true, notice_source: 'recognition', levels: [{ name: 'Bronce', threshold: 0 }, { name: 'Plata', threshold: 1000 }, { name: 'Oro', threshold: 5000 }] });
+  seedSecondBrand(app, tenant);
   const secondPlayers = new Set(events.filter((e) => e.event_type === 'player.registered' && (e.payload as { acquisition?: { campaign_id: string } }).acquisition?.campaign_id === 'tiktok_awareness').map((e) => e.player_id));
   for (const e of events) if (secondPlayers.has(e.player_id) || (e.event_type === 'marketing.spend_reported' && (e.payload as { campaign_id: string }).campaign_id === 'tiktok_awareness')) e.brand_id = SECOND;
   events.sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
@@ -184,6 +183,14 @@ export function seedAcquisitionHistory(app: App, tenant: string, days = 60, scal
 }
 
 /** Misiones de demostración activas en los últimos 30 días (una con bono, aprobada por otra persona). */
+/** Configuración de la segunda marca de demostración (política y programa de fidelidad). No crea eventos:
+ * se aplica también al reiniciar con PostgreSQL, porque la configuración no vive en la base. */
+export function seedSecondBrand(app: App, tenant: string) {
+  const SECOND = 'rumbabet';
+  app.policy.setPolicy(tenant, { ...DEFAULT_POLICY, brand_id: SECOND, version: 'co-rumbabet-2026.11.1' });
+  app.loyalty.setProgram({ tenant_id: tenant, brand_id: SECOND, season: '2026-Q4', points_per_major_unit: 0.001, halfway_notice: true, notice_source: 'recognition', levels: [{ name: 'Bronce', threshold: 0 }, { name: 'Plata', threshold: 1000 }, { name: 'Oro', threshold: 5000 }] });
+}
+
 export function seedDemoMissions(app: App, tenant: string, now: number) {
   const analyst = { id: 'analyst@ss1', tenant_id: tenant };
   const approver = { id: 'approver@ss1', tenant_id: tenant, canApprove: true };
@@ -208,14 +215,6 @@ export function seedDemoMissions(app: App, tenant: string, now: number) {
     app.store.saveItem(analyst, { id: 's_free_spins', name: 'Giros gratis de bienvenida', price_coins: 400, stock: 50, per_player_limit: 1, reward: { reward_id: 'welcome_fs_10' }, active: true });
     app.store.saveItem(analyst, { id: 's_xp_boost', name: 'Impulso de 200 XP', price_coins: 150, stock: 1000, per_player_limit: 5, reward: { xp: 200 }, active: true });
     app.store.saveItem(analyst, { id: 's_jersey', name: 'Camiseta oficial RumbaWin', price_coins: 2000, stock: 5, per_player_limit: 1, reward: { physical: 'camiseta' }, active: true });
-  }
-  // C-7: visitantes sin registro (Descubrimiento) y dos tickets de soporte abiertos (Soporte). Ids seudonimizados.
-  const vpre = `vis_${tenant.replace(/^tenant-/, '').slice(0, 8)}`; // ids distintos por tenant
-  if (!app.ingestor.get(tenant, `${vpre}_001`)) {
-    const at0 = new Date(now - 2 * HOUR).toISOString();
-    for (const v of [`${vpre}_001`, `${vpre}_002`, `${vpre}_003`]) app.ingestor.ingest(ev(tenant, v, 'player.activity' as never, { action: 'feature_visited', feature: 'torneos' } as never, at0, { event_id: `demo-disc-${v}`, source: 'ss1.site' }));
-    const reg = app.ingestor.all(tenant).filter((p) => p.brand_id === 'rumbawin' && p.registered_at && p.stats.deposit_count > 0 && !p.rg).sort((a, b) => b.player_id.localeCompare(a.player_id)).slice(0, 2);
-    reg.forEach((p, i) => app.ingestor.ingest(ev(tenant, p.player_id, 'support.ticket.created' as never, { ticket_id: `demo-tk-${i + 1}`, category: i ? 'bonus' : 'payments', channel: 'chat' } as never, at0, { event_id: `demo-tk-${p.player_id}`, source: 'ss1.support' })));
   }
   // C-2: artículo que también se canjea con puntos de fidelidad
   if (!app.store.items(tenant).some((i) => i.id === 's_gorra')) app.store.saveItem(analyst, { id: 's_gorra', name: 'Gorra RumbaWin', price_coins: 900, price_points: 600, stock: 40, per_player_limit: 1, reward: { physical: 'gorra' }, active: true });
@@ -351,6 +350,14 @@ export function seedDemoOnsite(app: App, tenant: string) {
  * de fidelidad. Inscribe jugadores sintéticos elegibles con avances distintos (deterministas).
  */
 export function seedDemoChallenges(app: App, tenant: string, now: number) {
+  // C-7 (después de cargar los jugadores): visitantes sin registro (Descubrimiento) y dos tickets de soporte abiertos (Soporte). Ids seudonimizados.
+  const vpre = `vis_${tenant.replace(/^tenant-/, '').slice(0, 8)}`; // ids distintos por tenant
+  if (!app.ingestor.get(tenant, `${vpre}_001`)) {
+    const at0 = new Date(now - 2 * HOUR).toISOString();
+    for (const v of [`${vpre}_001`, `${vpre}_002`, `${vpre}_003`]) app.ingestor.ingest(ev(tenant, v, 'player.activity' as never, { action: 'feature_visited', feature: 'torneos' } as never, at0, { event_id: `demo-disc-${v}`, source: 'ss1.site' }));
+    const reg = app.ingestor.all(tenant).filter((p) => p.brand_id === 'rumbawin' && p.registered_at && p.stats.deposit_count > 0 && (p.rg?.value ?? 'none') === 'none').sort((a, b) => b.player_id.localeCompare(a.player_id)).slice(0, 2);
+    reg.forEach((p, i) => app.ingestor.ingest(ev(tenant, p.player_id, 'support.ticket.created' as never, { ticket_id: `demo-tk-${i + 1}`, category: i ? 'bonus' : 'payments', channel: 'chat' } as never, at0, { event_id: `demo-tk-${p.player_id}`, source: 'ss1.support' })));
+  }
   const analyst = { id: 'analyst@ss1', tenant_id: tenant }, approver = { id: 'approver@ss1', tenant_id: tenant };
   const window = { starts_at: new Date(now - 7 * DAY).toISOString(), ends_at: new Date(now + 45 * DAY).toISOString(), timezone: 'America/Bogota' };
   const defs = [

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp, seedTenant, type App } from '../app.ts';
-import { seedAcquisitionHistory } from '../demoAcquisition.ts';
+import { seedAcquisitionHistory, seedSecondBrand } from '../demoAcquisition.ts';
 import { route, type AskFn } from './router.ts';
 import { RateLimiter } from '../integration/serviceKeys.ts';
 import type { WriterFn } from '../content/studio.ts';
@@ -142,6 +142,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const { bootWithDb } = await import('../persistence/boot.ts');
     const boot = await bootWithDb(app, { role, tenants: demoTenants, maintenanceUrl: process.env.DATABASE_MAINTENANCE_URL, writer: process.env.CRM_AUDIT_WRITER });
     if (process.env.CRM_DEMO_SEED === '1' && boot.events === 0) { for (const t of demoTenants) seedAcquisitionHistory(app, t, 90, t === 'tenant-rumbawin' ? 1 : 0.3, t === 'tenant-rumbawin' ? 7 : 11); await boot.flush(); }
+    // al reiniciar una demo ya sembrada, la segunda marca recupera su política y su programa (la configuración no está en la base)
+    else if (process.env.CRM_DEMO_SEED === '1') for (const t of demoTenants) seedSecondBrand(app, t);
     setInterval(() => { boot.tick().catch((e) => console.error('[persistencia]', (e as Error).message)); }, Number(process.env.CRM_SYNC_INTERVAL_MS ?? 1000)).unref();
     const stop = async () => { await boot.stop().catch(() => undefined); process.exit(0); };
     process.on('SIGTERM', () => void stop()); process.on('SIGINT', () => void stop());

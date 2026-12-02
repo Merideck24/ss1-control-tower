@@ -77,7 +77,12 @@ export function attachCanonical(app: App, store: PgCanonicalStore, pub: BusPubli
   const schedule = () => { if (!timer) timer = setTimeout(() => { timer = null; chain = chain.then(drain).catch(onError); }, 20); };
   app.events.listeners.push((e) => { const xs = by.get(e.tenant_id) ?? []; xs.push(e); by.set(e.tenant_id, xs); schedule(); });
   const flush = async () => { while (timer || by.size) { if (timer) { clearTimeout(timer); timer = null; } chain = chain.then(drain).catch(onError); await chain; } await chain; };
-  const relay = async (tenants: string[]) => { let published = 0, failed = 0; for (const t of tenants) { const r = await store.relay(t, pub); published += r.published; failed += r.failed; } return { published, failed }; };
+  // vacía los pendientes por lotes de 500 hasta 40 lotes por ciclo (20.000 eventos); se detiene en el primer fallo del bus
+  const relay = async (tenants: string[], o: { batch?: number; maxBatches?: number } = {}) => {
+    let published = 0, failed = 0;
+    for (const t of tenants) for (let i = 0; i < (o.maxBatches ?? 40); i++) { const r = await store.relay(t, pub, o.batch ?? 500); published += r.published; failed += r.failed; if (r.failed || r.published < (o.batch ?? 500)) break; }
+    return { published, failed };
+  };
   return { flush, relay, publisher: pub.kind };
 }
 
