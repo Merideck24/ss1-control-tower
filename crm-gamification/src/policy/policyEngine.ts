@@ -19,6 +19,8 @@ export type MarketPolicy = {
   require_kyc_for_incentives: boolean;
   /** Premio «compra de bonificación» (entrada gratis a la ronda de bonificación). Apagado salvo que el mercado lo permita. */
   bonus_buy_allowed?: boolean;
+  /** C-4: máximo de incentivos de apuesta (giros gratis, apuestas gratis, bonos, compra de bonificación) por jugador y mes. Sin valor: sin tope. */
+  betting_incentives_per_month?: number;
 };
 
 export type DecisionKind = 'allow' | 'suppress' | 'defer';

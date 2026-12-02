@@ -32,6 +32,7 @@ channels:
       playerLimitUpdated: { $ref: '#/components/messages/playerLimitUpdated' }
       supportTicketCreated: { $ref: '#/components/messages/supportTicketCreated' }
       supportTicketResolved: { $ref: '#/components/messages/supportTicketResolved' }
+      recognitionLevelUp: { $ref: '#/components/messages/recognitionLevelUp' }
   crm.events.canonical:
     address: crm.events.canonical.{tenant_id}
     description: |
@@ -93,7 +94,7 @@ components:
     rewardGranted:
       payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [grant_id, reward_type, value, expires_at], properties: { grant_id: { type: string }, reward_type: { type: string, enum: [free_bet, free_spins, bonus] }, value: { $ref: '#/components/schemas/Money' }, expires_at: { type: string, format: date-time } } } } }] }
     loyaltyThresholdCrossed:
-      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [level, season, percent], properties: { level: { type: string }, season: { type: string }, percent: { type: integer } } } } }] }
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [level, season, percent], properties: { level: { type: string }, season: { type: string }, percent: { type: integer }, ladder: { type: string, enum: [recognition, wager_level], description: 'C-5: escalera de la que sale el aviso' } } } } }] }
     marketingSpendReported:
       description: Inversión diaria agregada por campaña. No pertenece a un jugador (player_id se omite). Un nuevo reporte del mismo día reemplaza al anterior.
       payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [campaign_id, campaign_name, channel, date, impressions, clicks, spend], properties: { campaign_id: { type: string }, campaign_name: { type: string }, channel: { type: string, examples: [google, meta, affiliate, tiktok] }, date: { type: string, format: date }, impressions: { type: integer }, clicks: { type: integer }, spend: { $ref: '#/components/schemas/Money' } } } } }] }
@@ -117,6 +118,9 @@ components:
       payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [ticket_id, category, channel], properties: { ticket_id: { type: string }, category: { type: string, enum: [account, payments, bonus, game, responsible_gaming, other] }, channel: { type: string } } } } }] }
     supportTicketResolved:
       payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [ticket_id, resolution], properties: { ticket_id: { type: string }, resolution: { type: string, enum: [solved, not_reproducible, duplicate, escalated] }, satisfaction: { type: integer, minimum: 1, maximum: 5 } } } } }] }
+    recognitionLevelUp:
+      summary: 'C-1: subida en la escalera de reconocimiento (Explorer → Elite), solo por actividad del CRM; una vez por escalón y temporada'
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [level, season], properties: { level: { type: string, enum: [Adventurer, Champion, Legend, Elite] }, season: { type: string } } } } }] }
     canonicalEvent:
       summary: Evento canónico del ecosistema (mismo sobre para todos los módulos)
       payload:

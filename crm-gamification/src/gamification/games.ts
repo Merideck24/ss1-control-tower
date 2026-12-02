@@ -27,7 +27,8 @@ const excluded = (d: Deps, p: PlayerProfile | undefined) => !p || d.loyalty.isOp
 // ---------------- Torneos ----------------
 export type Tournament = {
   id: string; tenant_id: string; brand_id: string; name: string;
-  metric: 'bet_count' | 'stake_capped'; stake_cap_minor?: number; product?: 'casino' | 'sports';
+  /** C-6: además de las métricas por apuestas, métricas sin apuestas: XP de actividad del CRM, retos completados y aciertos en predicciones */
+  metric: 'bet_count' | 'stake_capped' | ActivityMetric; stake_cap_minor?: number; product?: 'casino' | 'sports';
   starts_at: string; ends_at: string; min_score: number;
   prizes: { from: number; to: number; prize: Prize }[];
   /** 'auto': cuenta cualquier jugador elegible; 'opt_in': solo quien se inscribe */
@@ -45,6 +46,9 @@ export type Tournament = {
   results?: { closed_by: string; at: string; hash: string; standings: Standing[]; excluded: number; planned: { player_id: string; rank: number; prize: Prize }[] };
   final?: { at: string; hash: string; standings: Standing[]; excluded: number; payouts: { player_id: string; rank: number; status: string }[]; approved_by?: string };
 };
+export const ACTIVITY_METRICS = ['activity_xp', 'challenges_completed', 'prediction_hits'] as const;
+export type ActivityMetric = typeof ACTIVITY_METRICS[number];
+export const isActivityMetric = (m: string): m is ActivityMetric => (ACTIVITY_METRICS as readonly string[]).includes(m);
 export type ScoreEvent = { player_id: string; event_id: string; at: string; points: number };
 export type Standing = { rank: number; player_id: string; score: number; reached_at: string };
 /** Reglas que se fijan al iniciar (su hash se verifica al aprobar resultados). */
@@ -110,6 +114,8 @@ export class GamesService {
   saveTournament(actor: { id: string; tenant_id: string }, t: Omit<Tournament, 'tenant_id' | 'status' | 'created_by' | 'approved_by' | 'final'>): Tournament {
     if (!/^[\w-]{3,48}$/.test(t.id)) throw new DomainError('invalid_tournament', 'id inválido');
     if (!Array.isArray(t.prizes) || !t.prizes.length || t.prizes.some((p) => !p || typeof p !== 'object' || !p.prize) || t.prizes.some((p) => p.from < 1 || p.to < p.from || (!p.prize.xp && !p.prize.reward_id))) throw new DomainError('invalid_tournament', 'premios inválidos');
+    if (!['bet_count', 'stake_capped', ...ACTIVITY_METRICS].includes(t.metric)) throw new DomainError('invalid_tournament', 'métrica inválida');
+    if (isActivityMetric(t.metric) && t.product) throw new DomainError('invalid_tournament', 'las métricas sin apuestas no se filtran por producto');
     if (t.metric === 'stake_capped' && !(t.stake_cap_minor! > 0)) throw new DomainError('invalid_tournament', 'stake_capped requiere stake_cap_minor');
     if (Date.parse(t.ends_at) <= Date.parse(t.starts_at)) throw new DomainError('invalid_tournament', 'ventana inválida');
     if (t.late_grace_minutes !== undefined && !(Number.isInteger(t.late_grace_minutes) && t.late_grace_minutes >= 0 && t.late_grace_minutes <= 1440)) throw new DomainError('invalid_tournament', 'margen de eventos tardíos: 0 a 1.440 minutos');
@@ -180,16 +186,34 @@ export class GamesService {
 
   onEvent(e: EventEnvelope, p: PlayerProfile | undefined) {
     if (e.event_type !== 'bet.settled' || excluded(this.#d, p)) return;
-    const pl = (e as EventEnvelope<'bet.settled'>).payload;
+    this.#score('bet', e.tenant_id, e.brand_id, e.player_id, e.event_id, e.occurred_at, (t) => {
+      const pl = (e as EventEnvelope<'bet.settled'>).payload;
+      if (t.product && pl.product !== t.product) return 0;
+      const stake = pl.stake.amount_minor;
+      if (stake === 0) return 0; // un premio no es una apuesta
+      // una reversión (stake negativo) descuenta lo que había sumado la apuesta
+      return (stake > 0 ? 1 : -1) * (t.metric === 'bet_count' ? 1 : Math.min(Math.abs(stake), t.stake_cap_minor!));
+    });
+  }
+
+  /** C-6: puntaje sin apuestas (XP de actividad, reto completado, acierto en predicción). Idempotente por ref. */
+  onActivity(tenant: string, player: string, metric: ActivityMetric, points: number, ref: string) {
+    const p = this.#d.profile(tenant, player);
+    if (!p || excluded(this.#d, p) || points <= 0) return;
+    const at = this.#d.clock.now().toISOString();
+    this.#score('activity', tenant, p.brand_id, player, `${metric}:${ref}`, at, (t) => (t.metric === metric ? points : 0));
+  }
+
+  #score(kind: 'bet' | 'activity', tenant: string, brand: string, player: string, eventId: string, occurredAt: string, pointsFor: (t: Tournament) => number) {
     const now = this.#d.clock.now().getTime();
-    for (const t of this.tournaments(e.tenant_id)) {
-      if (t.brand_id !== e.brand_id || e.occurred_at < t.starts_at || e.occurred_at > t.ends_at) continue;
+    for (const t of this.tournaments(tenant)) {
+      if ((kind === 'activity') !== isActivityMetric(t.metric)) continue;
+      if (t.brand_id !== brand || occurredAt < t.starts_at || occurredAt > t.ends_at) continue;
       if (t.status === 'results_pending' || t.status === 'finished') { if (t.late) { t.late.ignored_after_close++; this.onChange?.({ tournaments: [t] }); } continue; }
       if (t.status !== 'active') continue;
-      if (t.product && pl.product !== t.product) continue;
-      if (t.enrollment === 'opt_in' && !this.isEnrolled(e.tenant_id, e.player_id, t.id)) continue;
-      const stake = pl.stake.amount_minor;
-      if (stake === 0) continue; // un premio no es una apuesta
+      const points = pointsFor(t);
+      if (points === 0) continue;
+      if (t.enrollment === 'opt_in' && !this.isEnrolled(tenant, player, t.id)) continue;
       // evento que llega después del fin: cuenta dentro del margen; fuera del margen se registra y no cuenta
       const lateBy = now - Date.parse(t.ends_at);
       if (lateBy > 0) {
@@ -197,14 +221,12 @@ export class GamesService {
         if (lateBy > (t.late_grace_minutes ?? 60) * 60_000) { t.late.rejected_after_grace++; this.onChange?.({ tournaments: [t] }); continue; }
         t.late.accepted++;
       }
-      // una reversión (stake negativo) descuenta lo que había sumado la apuesta
-      const points = (stake > 0 ? 1 : -1) * (t.metric === 'bet_count' ? 1 : Math.min(Math.abs(stake), t.stake_cap_minor!));
-      const en = this.#entry(e.tenant_id, t.id, e.player_id);
-      if (en.events.some((x) => x.event_id === e.event_id)) continue;
-      en.events.push({ player_id: e.player_id, event_id: e.event_id, at: e.occurred_at, points });
+      const en = this.#entry(tenant, t.id, player);
+      if (en.events.some((x) => x.event_id === eventId)) continue;
+      en.events.push({ player_id: player, event_id: eventId, at: occurredAt, points });
       this.onChange?.({ tournaments: lateBy > 0 ? [t] : [], entries: [en] });
-      const me = this.standings(e.tenant_id, t.id).find((s) => s.player_id === e.player_id);
-      this.#d.realtime?.publish(e.tenant_id, e.player_id, 'leaderboard.updated', { board: 'tournament', id: t.id, rank: me?.rank ?? null, score: me?.score ?? 0 });
+      const me = this.standings(tenant, t.id).find((s) => s.player_id === player);
+      this.#d.realtime?.publish(tenant, player, 'leaderboard.updated', { board: 'tournament', id: t.id, rank: me?.rank ?? null, score: me?.score ?? 0 });
     }
   }
 

@@ -21,8 +21,8 @@ flowchart LR
 | Capa del prompt | Componente actual | Qué se agrega |
 |---|---|---|
 | Omnichannel Experience | `public/index.html` (backoffice y teléfono), `integrations/ss1-admin` (Vue) | Experience Center con secciones del prompt; Telegram y retail como canales |
-| API Gateway | `src/api/router.ts` + `catalog.ts` (145 operaciones), llaves de servicio con límite de tasa | Versionado `/api/v1` para todo; MFA vía proveedor de identidad de SS1 |
-| Event Bus | `InMemoryBus` (`EventBus`), webhooks salientes | **Hecho:** flujo canónico `crm.events.canonical.<tenant>`. Pendiente: adaptador Kafka o NATS con *outbox* |
+| API Gateway | `src/api/router.ts` + `catalog.ts` (147 operaciones), llaves de servicio con límite de tasa | Versionado `/api/v1` para todo; MFA vía proveedor de identidad de SS1 |
+| Event Bus | `InMemoryBus` (`EventBus`), webhooks salientes | **Hecho:** flujo canónico `crm.events.canonical.<tenant>`, persistido con *outbox* (migración 010) y adaptador NATS (`CRM_BUS_URL`). Pendiente: Kafka si SS1 lo elige |
 | Customer Intelligence | `profile/`, `analytics/` | **Hecho:** Player DNA. Pendiente: VIP separado (C-1), soporte real |
 | Decision Engine | `gamification/route.ts`, `analytics/nba.ts`, `journeys/` | Decisiones registradas como entidad propia |
 | Policy & Eligibility | `policy/policyEngine.ts`, `gamification/safeguards.ts`, `risk/` | Reglas por jurisdicción configurables por operador |
@@ -49,12 +49,12 @@ flowchart LR
 |---|---|---|
 | Tenant, Brand, Customer, CustomerProfile, Consent, ProtectionStatus | `events`, `player_profiles`, políticas, `rg_cases` | — |
 | Journey, JourneyStep, Automation, Rule | `journey_versions`, `journey_instances` | — |
-| Event | `events` (entrada) + flujo canónico en memoria | Tabla `canonical_events` con *outbox* (Fase 1b) |
+| Event | `events` (entrada) + `canonical_events` y `canonical_outbox` (migración 010) | — |
 | Decision, Action | En recibos, instancias y auditoría | Tabla `decisions` (qué, regla, versión, quién autorizó, resultado) (Fase 3) |
 | Mission, Challenge, Tournament, TournamentEntry, Leaderboard, Achievement, Badge, Trophy | `gamification_definitions` / `gamification_progress` por tipo | — |
-| XPTransaction, LoyaltyWallet, LoyaltyTransaction | `loyalty_ledger`, `coin_ledger`, `coin_balances`, `ticket_ledger` | Libro de puntos de fidelidad separado del XP (C-2) |
+| XPTransaction, LoyaltyWallet, LoyaltyTransaction | `loyalty_ledger` (XP), `points_ledger` (puntos canjeables, C-2), `coin_ledger`, `coin_balances`, `ticket_ledger` | Vencimiento de puntos |
 | Reward, RewardRedemption | `reward_items`, `reward_grants`, `redemptions` | — |
-| VIPTier | — | Fase 5 (C-1) |
+| VIPTier | Nivel por apuestas (programa de fidelidad) y escalera de reconocimiento (C-1, calculada) | — |
 | SocialProfile, Collection | Alias y álbum de medallas | Fase 6 |
 | Campaign, Metric, Alert, Incident | Receipts, KPI, alertas | `incidents` (Fase 2) |
 | AuditLog, Integration | `audit_log`, `service_keys`, `webhook_*` | — |

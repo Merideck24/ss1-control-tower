@@ -53,7 +53,8 @@ npm install
 npm test          # 196 pruebas con PostgreSQL (DATABASE_URL); sin base se omiten las 11 de persistencia
 npm run typecheck
 npm start         # http://localhost:3000 — demo con datos sintéticos (auth de desarrollo)
-npm run worker    # con DATABASE_URL: despierta esperas y diferidos (la web con CRM_ROLE=web)
+npm run worker    # con DATABASE_URL: despierta esperas y diferidos (la web con CRM_ROLE=web) y publica el outbox canónico
+                  # CRM_BUS_URL=nats://host:4222 publica en NATS; sin valor, en el bus en memoria
 npm run e2e       # pruebas de navegador (test/e2e); ver test/e2e/README.md
 npm run pam:contract  # contrato con el PAM de SS1 (fixtures, o --live con el entorno autorizado)
 npm run start:prod  # exige token del admin de SS1 (ver docs/INTEGRATION.md)

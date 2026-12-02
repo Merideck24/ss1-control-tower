@@ -219,8 +219,16 @@ export const CRM_ENDPOINTS = {
   getGamificationStore: { method: 'GET', path: '/gamification/store', params: [] as const, query: [] as const } as Op<{  }>,
   /** Guardar artículo de la tienda */
   postGamificationStoreItems: { method: 'POST', path: '/gamification/store/items', params: [] as const, query: [] as const } as Op<{  }>,
-  /** Canjear (idempotente por request_id) · alcance players:write */
+  /** Canjear con monedas o con puntos de fidelidad (idempotente por request_id) · alcance players:write */
   postGamificationStoreRedeem: { method: 'POST', path: '/gamification/store/redeem', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Puntos de fidelidad canjeables del jugador (C-2) · alcance players:read */
+  getPlayersPlayerIdPoints: { method: 'GET', path: '/players/{player_id}/points', params: ['player_id'] as const, query: [] as const } as Op<{ player_id: string }>,
+  /** Puntos de fidelidad: totales y vista previa de la migración de saldos (C-2) */
+  getLoyaltyPoints: { method: 'GET', path: '/loyalty/points', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Proponer la migración de saldos a puntos (vista previa con hash) */
+  postLoyaltyPointsMigrationPropose: { method: 'POST', path: '/loyalty/points/migration/propose', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Aprobar y ejecutar la migración (otra persona; verifica el hash) */
+  postLoyaltyPointsMigrationApprove: { method: 'POST', path: '/loyalty/points/migration/approve', params: [] as const, query: [] as const } as Op<{  }>,
   /** Guardar predicción */
   postGamificationPredictions: { method: 'POST', path: '/gamification/predictions', params: [] as const, query: [] as const } as Op<{  }>,
   /** Elegir (jugador) o resolver (aprobador) · alcance players:write */

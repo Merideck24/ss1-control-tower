@@ -66,6 +66,9 @@
       "name": "Clasificaciones"
     },
     {
+      "name": "Fidelidad"
+    },
+    {
       "name": "Riesgo"
     },
     {
@@ -7060,9 +7063,9 @@
         "tags": [
           "Gamificación"
         ],
-        "summary": "Canjear (idempotente por request_id)",
+        "summary": "Canjear con monedas o con puntos de fidelidad (idempotente por request_id)",
         "operationId": "postGamificationStoreRedeem",
-        "description": "Permiso de rol: `player.preferences` (support, tenant_admin). Llaves de servicio: alcance `players:write`. Cuerpo: `{ player_id, item_id, request_id }`.",
+        "description": "Permiso de rol: `player.preferences` (support, tenant_admin). Llaves de servicio: alcance `players:write`. Cuerpo: `{ player_id, item_id, request_id, currency?: coins|points }`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TenantId"
@@ -7075,7 +7078,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "{ player_id, item_id, request_id }"
+                "description": "{ player_id, item_id, request_id, currency?: coins|points }"
               }
             }
           }
@@ -7118,6 +7121,232 @@
         "x-ss1-scope": "players:write",
         "x-ss1-permission": [
           "player.preferences"
+        ]
+      }
+    },
+    "/v1/players/{player_id}/points": {
+      "get": {
+        "tags": [
+          "Fidelidad"
+        ],
+        "summary": "Puntos de fidelidad canjeables del jugador (C-2)",
+        "operationId": "getPlayersPlayerIdPoints",
+        "description": "Permiso de rol: `players.read` (crm_analyst, approver, support, rg_officer, tenant_admin, auditor). Llaves de servicio: alcance `players:read`.",
+        "parameters": [
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "players:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "players:read",
+        "x-ss1-permission": [
+          "players.read"
+        ]
+      }
+    },
+    "/v1/loyalty/points": {
+      "get": {
+        "tags": [
+          "Fidelidad"
+        ],
+        "summary": "Puntos de fidelidad: totales y vista previa de la migración de saldos (C-2)",
+        "operationId": "getLoyaltyPoints",
+        "description": "Permiso de rol: `analytics.read` (crm_analyst, approver, tenant_admin, auditor). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "analytics.read"
+        ]
+      }
+    },
+    "/v1/loyalty/points/migration/propose": {
+      "post": {
+        "tags": [
+          "Fidelidad"
+        ],
+        "summary": "Proponer la migración de saldos a puntos (vista previa con hash)",
+        "operationId": "postLoyaltyPointsMigrationPropose",
+        "description": "Permiso de rol: `rewards.reconcile` (tenant_admin, approver). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "rewards.reconcile"
+        ]
+      }
+    },
+    "/v1/loyalty/points/migration/approve": {
+      "post": {
+        "tags": [
+          "Fidelidad"
+        ],
+        "summary": "Aprobar y ejecutar la migración (otra persona; verifica el hash)",
+        "operationId": "postLoyaltyPointsMigrationApprove",
+        "description": "Permiso de rol: `journeys.approve` (approver). No disponible para llaves de servicio. Cuerpo: `{ hash }`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ hash }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "journeys.approve"
         ]
       }
     },

@@ -34,6 +34,8 @@ export function validatePolicy(p: Partial<MarketPolicy>): string[] {
   if (!p.quiet_hours || !int(p.quiet_hours.start, 0, 23) || !int(p.quiet_hours.end, 0, 23)) e.push('Horario silencioso: horas enteras de 0 a 23.');
   else if (quietLen(p.quiet_hours) > 14) e.push('El horario silencioso no puede superar 14 horas.');
   if (!(Number(p.rg_feed_max_staleness_ms) >= 0.25 * HOUR && Number(p.rg_feed_max_staleness_ms) <= 24 * HOUR)) e.push('Antigüedad máxima del feed de juego responsable: entre 15 minutos y 24 horas.');
+  if (p.betting_incentives_per_month !== undefined && !int(p.betting_incentives_per_month, 0, 60)) e.push('Tope mensual de incentivos de apuesta: entero entre 0 y 60 (vacío = sin tope).');
+  if (p.bonus_buy_allowed !== undefined && typeof p.bonus_buy_allowed !== 'boolean') e.push('Compra de bonificación: sí o no.');
   if (typeof p.incentives_allowed !== 'boolean' || typeof p.require_kyc_for_incentives !== 'boolean') e.push('Incentivos y KYC deben ser sí o no.');
   return e;
 }
@@ -53,6 +55,8 @@ export function diffPolicy(a: MarketPolicy | undefined, b: MarketPolicy): Policy
   push('quiet_hours', prev?.quiet_hours ?? null, b.quiet_hours, !!prev && quietLen(b.quiet_hours) < quietLen(prev.quiet_hours));
   push('incentives_allowed', prev?.incentives_allowed ?? null, b.incentives_allowed, !!prev && !prev.incentives_allowed && b.incentives_allowed);
   push('require_kyc_for_incentives', prev?.require_kyc_for_incentives ?? null, b.require_kyc_for_incentives, !!prev && prev.require_kyc_for_incentives && !b.require_kyc_for_incentives);
+  push('betting_incentives_per_month', prev?.betting_incentives_per_month ?? null, b.betting_incentives_per_month ?? null, !!prev && prev.betting_incentives_per_month !== undefined && (b.betting_incentives_per_month === undefined || b.betting_incentives_per_month > prev.betting_incentives_per_month));
+  push('bonus_buy_allowed', prev?.bonus_buy_allowed ?? false, b.bonus_buy_allowed ?? false, !!prev && !prev.bonus_buy_allowed && !!b.bonus_buy_allowed);
   push('rg_feed_max_staleness_ms', prev?.rg_feed_max_staleness_ms ?? null, b.rg_feed_max_staleness_ms, !!prev && b.rg_feed_max_staleness_ms > prev.rg_feed_max_staleness_ms);
   return out;
 }

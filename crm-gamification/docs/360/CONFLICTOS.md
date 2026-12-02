@@ -2,6 +2,21 @@
 
 **1 de diciembre de 2026.** El prompt maestro pide algunas cosas que hoy funcionan de otra manera. Siguiendo la regla «sumar, no remover», **no se cambió ni se quitó nada**. Cada conflicto trae una propuesta aditiva y espera decisión.
 
+## Decisiones del 2 de diciembre de 2026 (aplicadas en 360-F1b)
+
+| # | Decisión | Qué se hizo |
+|---|---|---|
+| **C-1** | Escalera nueva; las dos visibles | Escalera de reconocimiento Explorer → Adventurer → Champion → Legend → Elite (`src/gamification/recognition.ts`). Sube con el XP de actividad del CRM más 50 puntos por medalla; lo apostado no cuenta. El nivel Bronce → Platino sigue igual y se muestra al lado, marcado «por apuestas» |
+| **C-2** | Libro nuevo y migrar saldos | Libro `points_ledger` (migración 010) separado del XP: 1 punto por XP de actividad y canje en la tienda en artículos con precio en puntos. La migración acredita 1:1 el saldo de fidelidad de la temporada, una vez por jugador. Se propone con vista previa y hash (`rewards.reconcile`) y la aprueba otra persona (`journeys.approve`). El XP no se toca |
+| **C-3** | Quitar el depósito de «Primeros pasos» | El reto ya no exige depósito ni KYC. `min_deposits` sigue disponible para otros retos. La categoría Activación (registrado sin depósito) no cambia |
+| **C-4** | Tope mensual de incentivos | `betting_incentives_per_month` por mercado, con gobierno de políticas: subirlo o quitarlo cuenta como relajar una protección. Cubre giros gratis, apuestas gratis, bonos y compra de bonificación. Al llegar al tope el incentivo no se entrega (`monthly_incentive_cap`) y queda en la auditoría (`reward.capped`). En la demo: 6 al mes |
+| **C-5** | El aviso de nivel usa la escalera | Con `notice_source: 'recognition'` (el valor del programa sembrado), el aviso del 50 % y la acción proactiva «cerca del siguiente nivel» salen de la escalera de reconocimiento. El modo anterior sigue disponible con `wager_level` |
+| **C-6** | Torneos sin apuestas | Métricas `activity_xp`, `challenges_completed` y `prediction_hits`. No se filtran por producto, y los premios de torneo no cuentan como XP de actividad. En la demo: «Semana activa (sin apuestas)» |
+| **C-7** | Etapas Discovery y Support | Etapas «Descubrimiento» (actividad sin registro) y «Soporte» (ticket abierto: solo servicio, sin campañas). Las demás no cambian |
+| **C-8** | Tema SS1 360° opcional | Selector «Tema» en el panel de contexto. Negro y dorado sigue por defecto. La elección se recuerda en el navegador |
+
+## Conflictos originales
+
 | # | El prompt pide | Hoy | Propuesta aditiva | Decide |
 |---|---|---|---|---|
 | **C-1** | §11: no vincular la progresión VIP a pérdidas, depósitos, volumen de apuestas ni frecuencia de juego | Los niveles de fidelidad (Bronce, Plata, Oro, Platino) suben con lo apostado (`points_per_major_unit` sobre `bet.settled`) | Agregar una **escalera de reconocimiento** nueva (Explorer → Elite) que sube solo con actividad del CRM (pase, retos, medallas, concursos), como ya hace el pase. Mostrarla junto al nivel actual y decidir después si el nivel por apuestas se retira | Producto y cumplimiento |

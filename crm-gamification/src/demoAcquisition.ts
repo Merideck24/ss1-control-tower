@@ -133,7 +133,7 @@ export function seedAcquisitionHistory(app: App, tenant: string, days = 60, scal
   // con su propia política y programa de fidelidad (los recorridos de rumbawin no la alcanzan)
   const SECOND = 'rumbabet';
   app.policy.setPolicy(tenant, { ...DEFAULT_POLICY, brand_id: SECOND, version: 'co-rumbabet-2026.11.1' });
-  app.loyalty.setProgram({ tenant_id: tenant, brand_id: SECOND, season: '2026-Q4', points_per_major_unit: 0.001, halfway_notice: true, levels: [{ name: 'Bronce', threshold: 0 }, { name: 'Plata', threshold: 1000 }, { name: 'Oro', threshold: 5000 }] });
+  app.loyalty.setProgram({ tenant_id: tenant, brand_id: SECOND, season: '2026-Q4', points_per_major_unit: 0.001, halfway_notice: true, notice_source: 'recognition', levels: [{ name: 'Bronce', threshold: 0 }, { name: 'Plata', threshold: 1000 }, { name: 'Oro', threshold: 5000 }] });
   const secondPlayers = new Set(events.filter((e) => e.event_type === 'player.registered' && (e.payload as { acquisition?: { campaign_id: string } }).acquisition?.campaign_id === 'tiktok_awareness').map((e) => e.player_id));
   for (const e of events) if (secondPlayers.has(e.player_id) || (e.event_type === 'marketing.spend_reported' && (e.payload as { campaign_id: string }).campaign_id === 'tiktok_awareness')) e.brand_id = SECOND;
   events.sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
@@ -209,6 +209,16 @@ export function seedDemoMissions(app: App, tenant: string, now: number) {
     app.store.saveItem(analyst, { id: 's_xp_boost', name: 'Impulso de 200 XP', price_coins: 150, stock: 1000, per_player_limit: 5, reward: { xp: 200 }, active: true });
     app.store.saveItem(analyst, { id: 's_jersey', name: 'Camiseta oficial RumbaWin', price_coins: 2000, stock: 5, per_player_limit: 1, reward: { physical: 'camiseta' }, active: true });
   }
+  // C-7: visitantes sin registro (Descubrimiento) y dos tickets de soporte abiertos (Soporte). Ids seudonimizados.
+  const vpre = `vis_${tenant.replace(/^tenant-/, '').slice(0, 8)}`; // ids distintos por tenant
+  if (!app.ingestor.get(tenant, `${vpre}_001`)) {
+    const at0 = new Date(now - 2 * HOUR).toISOString();
+    for (const v of [`${vpre}_001`, `${vpre}_002`, `${vpre}_003`]) app.ingestor.ingest(ev(tenant, v, 'player.activity' as never, { action: 'feature_visited', feature: 'torneos' } as never, at0, { event_id: `demo-disc-${v}`, source: 'ss1.site' }));
+    const reg = app.ingestor.all(tenant).filter((p) => p.brand_id === 'rumbawin' && p.registered_at && p.stats.deposit_count > 0 && !p.rg).sort((a, b) => b.player_id.localeCompare(a.player_id)).slice(0, 2);
+    reg.forEach((p, i) => app.ingestor.ingest(ev(tenant, p.player_id, 'support.ticket.created' as never, { ticket_id: `demo-tk-${i + 1}`, category: i ? 'bonus' : 'payments', channel: 'chat' } as never, at0, { event_id: `demo-tk-${p.player_id}`, source: 'ss1.support' })));
+  }
+  // C-2: artículo que también se canjea con puntos de fidelidad
+  if (!app.store.items(tenant).some((i) => i.id === 's_gorra')) app.store.saveItem(analyst, { id: 's_gorra', name: 'Gorra RumbaWin', price_coins: 900, price_points: 600, stock: 40, per_player_limit: 1, reward: { physical: 'gorra' }, active: true });
   if (!app.store.predictions(tenant).length) {
     // #13: la predicción cierra al inicio de la final, el próximo domingo a las 3 p. m. de Colombia (20:00 UTC)
     const kickoff = new Date(now); kickoff.setUTCHours(20, 0, 0, 0);
@@ -221,7 +231,7 @@ export function seedDemoMissions(app: App, tenant: string, now: number) {
   // ruleta de premios instantáneos (giro gratis diario + hasta 3 extra con boletos); la compra de bonificación
   // queda activada solo en la demo: en producción depende de que el mercado la permita (bonus_buy_allowed)
   const pol = app.policy.listPolicies(tenant).find((x) => x.brand_id === 'rumbawin');
-  if (pol && !pol.bonus_buy_allowed) app.policy.setPolicy(tenant, { ...pol, bonus_buy_allowed: true });
+  if (pol && (!pol.bonus_buy_allowed || pol.betting_incentives_per_month === undefined)) app.policy.setPolicy(tenant, { ...pol, bonus_buy_allowed: true, betting_incentives_per_month: pol.betting_incentives_per_month ?? 6 });
   if (!app.rewards.item(tenant, 'fb_ruleta')) app.rewards.addItem({ id: 'fb_ruleta', name: 'Apuesta gratis de la ruleta', tenant_id: tenant, brand_id: 'rumbawin', reward_type: 'free_bet', value: { amount_minor: 5000_00, currency: 'COP' }, validity_days: 7, budget_minor: 200 * 5000_00, approved_by: 'compliance@ss1' });
   if (!app.rewards.item(tenant, 'fs_ruleta')) app.rewards.addItem({ id: 'fs_ruleta', name: '10 giros gratis', tenant_id: tenant, brand_id: 'rumbawin', reward_type: 'free_spins', value: { amount_minor: 2000_00, currency: 'COP' }, validity_days: 7, budget_minor: 300 * 2000_00, approved_by: 'compliance@ss1' });
   if (!app.rewards.item(tenant, 'bb_ruleta')) app.rewards.addItem({ id: 'bb_ruleta', name: 'Compra de bonificación gratis', tenant_id: tenant, brand_id: 'rumbawin', reward_type: 'bonus_buy', value: { amount_minor: 20000_00, currency: 'COP' }, validity_days: 3, budget_minor: 20 * 20000_00, approved_by: 'compliance@ss1' });
@@ -344,7 +354,7 @@ export function seedDemoChallenges(app: App, tenant: string, now: number) {
   const analyst = { id: 'analyst@ss1', tenant_id: tenant }, approver = { id: 'approver@ss1', tenant_id: tenant };
   const window = { starts_at: new Date(now - 7 * DAY).toISOString(), ends_at: new Date(now + 45 * DAY).toISOString(), timezone: 'America/Bogota' };
   const defs = [
-    { id: 'reto_primeros_pasos', brand_id: 'rumbawin', name: 'Primeros pasos', description: 'Completa tu perfil, explora dos secciones y juega tres rondas de casino', period: 'season' as const, season: '2026-T4', mode: 'sequential' as const, min_deposits: 1,
+    { id: 'reto_primeros_pasos', brand_id: 'rumbawin', name: 'Primeros pasos', description: 'Completa tu perfil, explora dos secciones y juega tres rondas de casino', period: 'season' as const, season: '2026-T4', mode: 'sequential' as const,
       reward: { xp: 300, coins: 50 }, steps: [
         { id: 'perfil', label: 'Completa tu perfil', kind: 'activity' as const, action: 'profile_completed' as const, target: 1 },
         { id: 'explora', label: 'Visita dos secciones del sitio', kind: 'activity' as const, action: 'feature_visited' as const, target: 2 },
@@ -361,7 +371,8 @@ export function seedDemoChallenges(app: App, tenant: string, now: number) {
     app.challenges.saveDraft(analyst, d as never); app.challenges.submit(analyst, d.id); app.challenges.approve(approver, d.id);
   }
   // jugadores elegibles (sin restricciones), en orden estable
-  const ok = app.ingestor.all(tenant).filter((p) => p.brand_id === 'rumbawin' && !app.challenges.ineligibility(app.challenges.get(tenant, 'reto_primeros_pasos')!, p).length)
+  // (con depósito: el grupo sembrado es el mismo de antes de quitar el requisito de depósito, C-3)
+  const ok = app.ingestor.all(tenant).filter((p) => p.brand_id === 'rumbawin' && p.stats.deposit_count > 0 && !app.challenges.ineligibility(app.challenges.get(tenant, 'reto_primeros_pasos')!, p).length)
     .sort((a, b) => a.player_id.localeCompare(b.player_id)).slice(0, 24);
   const at = new Date(now - HOUR).toISOString();
   ok.forEach((p, i) => {
@@ -387,6 +398,12 @@ export function seedDemoChallenges(app: App, tenant: string, now: number) {
     app.games.saveTournament(analyst, { id: 't_copa_boletos', brand_id: 'rumbawin', name: 'Copa de boletos', metric: 'bet_count', product: 'sports', enrollment: 'opt_in', entry_tickets: 2,
       starts_at: new Date(now - DAY).toISOString(), ends_at: new Date(now + 6 * DAY).toISOString(), min_score: 1, prizes: [{ from: 1, to: 1, prize: { xp: 600 } }, { from: 2, to: 5, prize: { xp: 150 } }] } as never);
     app.games.activateTournament({ ...analyst, canApprove: false }, 't_copa_boletos');
+  }
+  // C-6: torneo sin apuestas: puntúa el XP de actividad del CRM (retos, regalos, ruleta, pase)
+  if (!app.games.tournament(tenant, 't_activa_semana')) {
+    app.games.saveTournament(analyst, { id: 't_activa_semana', brand_id: 'rumbawin', name: 'Semana activa (sin apuestas)', metric: 'activity_xp', enrollment: 'auto',
+      starts_at: new Date(now - DAY).toISOString(), ends_at: new Date(now + 6 * DAY).toISOString(), min_score: 1, prizes: [{ from: 1, to: 3, prize: { xp: 300 } }] } as never);
+    app.games.activateTournament({ ...analyst, canApprove: false }, 't_activa_semana');
   }
   if (!app.gifts.get(tenant, 'regalo_temporada')) {
     app.gifts.saveDraft(analyst, { id: 'regalo_temporada', brand_id: 'rumbawin', name: 'Regalo de temporada', message: 'Gracias por jugar con nosotros esta temporada.', reward: { xp: 150, coins: 20 },

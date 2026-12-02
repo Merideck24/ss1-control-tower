@@ -156,7 +156,11 @@ export const CATALOG: Endpoint[] = [
   e('POST /gamification/minigames/([\\w-]+)/(spin|rotate-seed)', 'Gamificación', 'Girar (jugador) o rotar semilla (admin)', ['player.preferences', 'alerts.configure'], 'players:write', { params: ['game_id', 'action'] }),
   e('GET /gamification/store', 'Gamificación', 'Tienda y predicciones', 'gamification.read', 'journeys:read'),
   e('POST /gamification/store/items', 'Gamificación', 'Guardar artículo de la tienda', 'alerts.configure', null),
-  e('POST /gamification/store/redeem', 'Gamificación', 'Canjear (idempotente por request_id)', 'player.preferences', 'players:write', { body: '{ player_id, item_id, request_id }' }),
+  e('POST /gamification/store/redeem', 'Gamificación', 'Canjear con monedas o con puntos de fidelidad (idempotente por request_id)', 'player.preferences', 'players:write', { body: '{ player_id, item_id, request_id, currency?: coins|points }' }),
+  e('GET /players/([\\w-]+)/points', 'Fidelidad', 'Puntos de fidelidad canjeables del jugador (C-2)', 'players.read', 'players:read', { params: ['player_id'] }),
+  e('GET /loyalty/points', 'Fidelidad', 'Puntos de fidelidad: totales y vista previa de la migración de saldos (C-2)', 'analytics.read', null),
+  e('POST /loyalty/points/migration/propose', 'Fidelidad', 'Proponer la migración de saldos a puntos (vista previa con hash)', 'rewards.reconcile', null),
+  e('POST /loyalty/points/migration/approve', 'Fidelidad', 'Aprobar y ejecutar la migración (otra persona; verifica el hash)', 'journeys.approve', null, { body: '{ hash }' }),
   e('POST /gamification/predictions', 'Gamificación', 'Guardar predicción', 'journeys.draft', null),
   e('POST /gamification/predictions/([\\w-]+)/(pick|resolve)', 'Gamificación', 'Elegir (jugador) o resolver (aprobador)', ['player.preferences', 'journeys.approve'], 'players:write', { params: ['prediction_id', 'action'] }),
   // Riesgo

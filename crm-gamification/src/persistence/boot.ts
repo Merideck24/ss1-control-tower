@@ -15,6 +15,8 @@ import { PgOpsStore } from './opsStore.ts';
 import { attachGam, loadGam, PgGamStore } from './gamStore.ts';
 import { attachLedgers, PgLedgerStore, syncLedgers } from './ledgerStore.ts';
 import { PgAuditStore, PgEventStore, attachPersistence, rebuildFromStore } from './stores.ts';
+import { attachCanonical, loadCanonical, PgCanonicalStore } from './canonicalStore.ts';
+import { publisherFromEnv } from '../integration/busAdapters.ts';
 
 export type Booted = { db: Db; ops: PgOpsStore; flush: () => Promise<void>; tick: () => Promise<{ events: number; synced: number; woke: number }>; stop: () => Promise<void>; loaded: Awaited<ReturnType<typeof loadOps>>['counts']; events: number };
 
@@ -35,16 +37,21 @@ export async function bootWithDb(app: App, o: { role: OpsRole; tenants: string[]
   const gamLoaded = await loadGam(app, gam, o.tenants);
   const gamP = attachGam(app, gam);
   // libros de XP y monedas: se cargan antes de los eventos, así un evento repetido no vuelve a sumar
-  const ledgers = new PgLedgerStore(db), ledgerCursors = new Map<string, { xp: number; coins: number; tickets?: number }>();
+  const ledgers = new PgLedgerStore(db), ledgerCursors = new Map<string, import('./ledgerStore.ts').Cursor>();
   const ledgerLoaded = await syncLedgers(app, ledgers, o.tenants, ledgerCursors);
   const ledgerP = attachLedgers(app, ledgers);
+  // Fase 1b: flujo canónico durable + outbox; publica quien despierta esperas (worker o proceso único)
+  const canon = new PgCanonicalStore(db);
+  const canonLoaded = await loadCanonical(app, canon, o.tenants);
+  const canonP = attachCanonical(app, canon, publisherFromEnv(app.bus));
+  app.outbox = { publisher: canonP.publisher, relays: o.role !== 'web', status: (t: string) => canon.status(t) };
   // el worker no crea recorridos: los recibe de la base (los publica la web)
   for (const t of o.tenants) { seedTenant(app, t, 'rumbawin', { journeys: o.role !== 'worker' }); app.policy.markRgFeedSynced(t); }
   const seqs = new Map<string, number>();
   const r = await rebuildFromStore(app, events, o.tenants, seqs);
-  const flush = async () => { await persist.flush(); await opsP.flush(); await gamP.flush(); await ledgerP.flush(); };
+  const flush = async () => { await persist.flush(); await opsP.flush(); await gamP.flush(); await ledgerP.flush(); await canonP.flush(); };
   await flush();
-  log(`PostgreSQL (${o.role}): ${r.events} eventos reconstruidos · ${loaded.counts.versions} versiones, ${loaded.counts.instances} instancias (${loaded.counts.waiting} en espera), ${loaded.counts.receipts} recibos${loaded.counts.interrupted ? ` · ${loaded.counts.interrupted} envíos interrumpidos pasan a «incierto»` : ''} · ${gamLoaded} registros de gamificación · ${ledgerLoaded} asientos de XP y monedas · auditoría desde #${last?.seq ?? 0}.`);
+  log(`PostgreSQL (${o.role}): ${r.events} eventos reconstruidos · ${loaded.counts.versions} versiones, ${loaded.counts.instances} instancias (${loaded.counts.waiting} en espera), ${loaded.counts.receipts} recibos${loaded.counts.interrupted ? ` · ${loaded.counts.interrupted} envíos interrumpidos pasan a «incierto»` : ''} · ${gamLoaded} registros de gamificación · ${ledgerLoaded} asientos de XP y monedas · ${canonLoaded} eventos canónicos (bus: ${canonP.publisher}) · auditoría desde #${last?.seq ?? 0}.`);
   let busy = false;
   const tick = async () => {
     if (busy) return { events: 0, synced: 0, woke: 0 };
@@ -60,6 +67,7 @@ export async function bootWithDb(app: App, o: { role: OpsRole; tenants: string[]
       const woke = o.role === 'web' ? 0 : app.runtime.runDue();
       if (o.role !== 'worker') { app.challenges.tick(); app.gifts.tick(); app.contests.tick(); }
       await flush();
+      if (o.role !== 'web') await canonP.relay(o.tenants);
       return { events: ev.events, synced: s.changed, woke };
     } finally { busy = false; }
   };

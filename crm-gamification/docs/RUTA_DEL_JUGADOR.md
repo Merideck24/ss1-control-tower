@@ -1,6 +1,6 @@
 # Ruta del jugador y ciclo de vida · SS1 CRM & Loyalty
 
-**Estado al 29 de noviembre de 2026.** Categoría CRM: todo jugador registrado **sin depósito** está en **Activación** (con sub-etapa «KYC pendiente» o «KYC verificado»); tras el primer depósito pasa a **Nuevo**. Esta es la definición vigente de la ruta del jugador. Está implementada en `src/gamification/route.ts` (`ROUTE_STAGES`, `playerRoute`, `operatorTasks`) y se prueba de punta a punta en `test/player_route_full.test.ts`. La evaluación completa está en [EVALUACION_INTEGRAL.md](EVALUACION_INTEGRAL.md).
+**Estado al 2 de diciembre de 2026** (decisiones C-3, C-5 y C-7 del Control Tower 360°: el reto «Primeros pasos» ya no exige depósito, el aviso «cerca del siguiente nivel» usa la escalera de reconocimiento, y hay dos etapas nuevas: Descubrimiento y Soporte). Categoría CRM: todo jugador registrado **sin depósito** está en **Activación** (con sub-etapa «KYC pendiente» o «KYC verificado»); tras el primer depósito pasa a **Nuevo**. Esta es la definición vigente de la ruta del jugador. Está implementada en `src/gamification/route.ts` (`ROUTE_STAGES`, `playerRoute`, `operatorTasks`) y se prueba de punta a punta en `test/player_route_full.test.ts`. La evaluación completa está en [EVALUACION_INTEGRAL.md](EVALUACION_INTEGRAL.md).
 
 ## 1. Qué une la ruta
 
@@ -20,7 +20,7 @@ El juego responsable manda sobre todo. Con restricción, caso de riesgo abierto 
 
 ```mermaid
 flowchart LR
-  R[Registro] --> A[Activación: sin depósito<br/>KYC pendiente o verificado] --> N[Nuevo: FTD ≤ 14 d] --> H[Hábito] --> L[Fidelizado]
+  D[Descubrimiento] --> R[Registro] --> A[Activación: sin depósito<br/>KYC pendiente o verificado] --> N[Nuevo: FTD ≤ 14 d] --> H[Hábito] --> L[Fidelizado]
   H --> ER[En riesgo]
   L --> ER
   ER --> I[Inactivo]
@@ -35,11 +35,13 @@ flowchart LR
 
 | Etapa | Entra cuando | Objetivo | Mecánicas | Sale cuando | KPI |
 |---|---|---|---|---|---|
+| **Descubrimiento** (C-7) | Visitas o actividad en el sitio sin registro confirmado (visitante seudonimizado) | Conocer la marca y completar el registro | Ninguna con recompensa: sin cuenta no hay retos, premios ni boletos | Llega el registro del PAM | Visitantes que se registran |
 | **Registro** | Sin registro confirmado (alta incompleta o falta el evento del PAM) | Datos y consentimiento | Ninguna con recompensa: el reto de bienvenida se abre con el primer depósito | KYC en curso o verificado | Registro → KYC verificado en 72 h |
 | **Activación (sin depósito)** | Registrado y sin ningún depósito confirmado, con KYC pendiente o verificado. Categoría CRM «Activación» | Verificar la identidad si falta y hacer el primer depósito (FTD) | Con KYC pendiente: ninguna con incentivo. Con KYC verificado: bono de bienvenida (presupuesto y política). Regalo de bienvenida sin depósito | `deposit.settled` (pasa a Nuevo) | Registro → FTD en 7 días; registro → KYC en 72 h |
-| **Nuevo** | FTD hace ≤ 14 días y reto de bienvenida sin completar | Primeras apuestas, conocer las mecánicas | Reto secuencial «Primeros pasos» (requiere al menos un depósito; no exige KYC), mini-juego gratis, torneo con inscripción | Completa el reto de bienvenida o pasan 14 días | Finalización del reto de bienvenida; D7 |
+| **Nuevo** | FTD hace ≤ 14 días y reto de bienvenida sin completar | Primeras apuestas, conocer las mecánicas | Reto secuencial «Primeros pasos» (sin depósito ni KYC desde el 2 de diciembre, C-3), mini-juego gratis, torneo con inscripción | Completa el reto de bienvenida o pasan 14 días | Finalización del reto de bienvenida; D7 |
 | **Hábito** | Activo (actividad ≤ 14 días), nivel de entrada (Bronce) | Volver con regularidad sin presionar el gasto | Retos diarios y semanales sin depósito, pase de temporada, torneos (también con boletos de entrada) y clasificaciones, álbum de medallas, tienda, predicciones gratis | Llega a Plata o cae a En riesgo | Días activos por semana; D30; incremento contra control |
 | **Fidelizado** | Activo y nivel Plata o superior | Reconocimiento y pertenencia | Logros y tarjetas, concursos sin compra, regalos de nivel | Cae a En riesgo | Retención D30; participación en concursos |
+| **Soporte** (C-7) | Registrado con al menos un ticket de soporte sin resolver | Resolver el caso y conocer la satisfacción | Las mecánicas siguen disponibles; no se envían campañas mientras el ticket está abierto | El último ticket abierto se resuelve | Tiempo hasta resolver; satisfacción (1 a 5) |
 | **En riesgo** | 15 a 30 días sin actividad | Volver sin incentivar el gasto | Reto de regreso sin depósito ni apuesta; regalo de regreso (XP o monedas) | Vuelve (Reactivado) o pasa de 30 días (Inactivo) | Regreso en 14 días contra control |
 | **Inactivo** | Más de 30 días sin actividad | Reconectar o dejar descansar | Regalo de regreso con vencimiento | Vuelve (Reactivado) | Reactivación a 30 días |
 | **Reactivado** | Volvió tras más de 30 días sin actividad | Recuperar el hábito | Reto de regreso, torneo con inscripción | 14 días activo (Hábito) o vuelve a caer | D30 de reactivados |

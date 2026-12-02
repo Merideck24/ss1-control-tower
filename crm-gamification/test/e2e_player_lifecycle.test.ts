@@ -46,6 +46,8 @@ function world() {
 
 test('E2E: un jugador sube de nivel, completa los retos y cada módulo cuadra con los demás', async () => {
   const w = world();
+  // aviso del 50 % por nivel de fidelidad (modo anterior a C-5, sigue disponible con notice_source: 'wager_level')
+  w.app.loyalty.setProgram({ ...w.app.loyalty.program(T, 'rumbawin')!, notice_source: 'wager_level' });
   const P = playerIn('treatment', [['jx_welcome_bonus', 10], ['j3_reward_notice', 10], ['j5_level_up', 10]]);
   w.onboard(P); w.tick(2 * H);
   let d = (await w.api('GET', `/players/${P}`)).body;

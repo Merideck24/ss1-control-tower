@@ -25,6 +25,8 @@ export const EVENT_TYPES = [
   'player.limit.updated',
   'support.ticket.created',
   'support.ticket.resolved',
+  // C-1: subida en la escalera de reconocimiento (fuente ss1.recognition)
+  'recognition.level_up',
 ] as const;
 
 /** Eventos que no pertenecen a un jugador (no actualizan la proyección). */
@@ -48,7 +50,10 @@ export type PayloadByType = {
   'deposit.reversed': { deposit_id: string } & Money;
   'bet.settled': { bet_id: string; stake: Money; win?: Money; product: 'casino' | 'sports' };
   'reward.granted': { grant_id: string; reward_type: 'free_bet' | 'free_spins' | 'bonus'; value: Money; expires_at: string };
-  'loyalty.threshold_crossed': { level: string; season: string; percent: number };
+  /** ladder: de qué escalera sale el aviso (C-5: por defecto la de reconocimiento; «wager_level» = nivel de fidelidad) */
+  'loyalty.threshold_crossed': { level: string; season: string; percent: number; ladder?: 'recognition' | 'wager_level' };
+  /** C-1: subida en la escalera de reconocimiento (solo actividad del CRM; una vez por escalón y temporada) */
+  'recognition.level_up': { level: string; season: string };
   /** el jugador subió de nivel (solo subidas; una vez por nivel y temporada) */
   'loyalty.level_up': { level: string; previous_level: string; season: string };
   'withdrawal.settled': { withdrawal_id: string } & Money;

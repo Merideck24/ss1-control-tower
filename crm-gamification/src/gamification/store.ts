@@ -13,12 +13,13 @@ import type { PlayerProfile } from '../profile/projection.ts';
 import type { RewardService } from '../rewards/rewards.ts';
 import { DomainError, type Clock } from '../shared/util.ts';
 
-type Deps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; policy: PolicyEngine; profile: (t: string, p: string) => PlayerProfile | undefined };
+type Deps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; policy: PolicyEngine; profile: (t: string, p: string) => PlayerProfile | undefined; points?: import('../loyalty/points.ts').PointsService };
 const blocked = (d: Deps, p: PlayerProfile | undefined) => !p || d.loyalty.isOptedOut(p.tenant_id, p.player_id) || (!!p.rg && p.rg.value !== 'none');
 
 export type CoinEntry = { id: string; player_id: string; amount: number; reason: string; ref: string; at: string };
-export type StoreItem = { id: string; tenant_id: string; name: string; price_coins: number; stock: number; per_player_limit: number; reward: { reward_id?: string; xp?: number; physical?: string }; active: boolean };
-export type Redemption = { request_id: string; tenant_id: string; player_id: string; item_id: string; price: number; status: 'fulfilled' | 'refunded'; reason?: string; at: string };
+/** price_points (C-2): precio alternativo en puntos de fidelidad canjeables; el jugador elige con qué paga. */
+export type StoreItem = { id: string; tenant_id: string; name: string; price_coins: number; price_points?: number; stock: number; per_player_limit: number; reward: { reward_id?: string; xp?: number; physical?: string }; active: boolean };
+export type Redemption = { request_id: string; tenant_id: string; player_id: string; item_id: string; price: number; currency?: 'coins' | 'points'; status: 'fulfilled' | 'refunded'; reason?: string; at: string };
 
 export type Prediction = {
   id: string; tenant_id: string; brand_id: string; name: string; question: string; options: string[]; closes_at: string;
@@ -84,6 +85,7 @@ export class StoreService {
   // ---- catálogo ----
   saveItem(actor: { id: string; tenant_id: string }, it: Omit<StoreItem, 'tenant_id'>): StoreItem {
     if (!/^[\w-]{3,48}$/.test(it.id) || !(it.price_coins > 0) || !(it.stock >= 0) || !(it.per_player_limit >= 1)) throw new DomainError('invalid_item', 'artículo inválido');
+    if (it.price_points !== undefined && !(Number.isInteger(it.price_points) && it.price_points > 0)) throw new DomainError('invalid_item', 'precio en puntos: entero positivo');
     if (!it.reward.reward_id && !it.reward.xp && !it.reward.physical) throw new DomainError('invalid_item', 'artículo sin recompensa');
     if (it.reward.reward_id && !this.#d.rewards.item(actor.tenant_id, it.reward.reward_id)) throw new DomainError('invalid_item', `bono ${it.reward.reward_id} no existe`);
     const out = { ...structuredClone(it), tenant_id: actor.tenant_id };
@@ -105,7 +107,7 @@ export class StoreService {
     try { return await fn(); } finally { release(); if (this.#locks.get(key) === tail) this.#locks.delete(key); }
   }
 
-  async redeem(tenant: string, player: string, itemId: string, requestId: string): Promise<Redemption> {
+  async redeem(tenant: string, player: string, itemId: string, requestId: string, o: { currency?: 'coins' | 'points' } = {}): Promise<Redemption> {
     if (!requestId) throw new DomainError('invalid_request', 'request_id obligatorio');
     const key = `${tenant}|${requestId}`;
     return this.#withLock(`${tenant}::${itemId}`, async () => {
@@ -115,11 +117,15 @@ export class StoreService {
       if (!item || !item.active) throw new DomainError('not_found', itemId);
       if (blocked(this.#d, p)) throw new DomainError('not_eligible', 'jugador con gamificación desactivada o restricción de juego responsable');
       if (item.stock <= 0) throw new DomainError('out_of_stock', 'sin stock');
-      if (this.balance(tenant, player) < item.price_coins) throw new DomainError('insufficient_coins', 'saldo insuficiente');
+      const usePoints = o.currency === 'points';
+      if (usePoints && !(item.price_points && this.#d.points)) throw new DomainError('no_points_price', 'Este artículo no se canjea con puntos.');
+      if (!usePoints && this.balance(tenant, player) < item.price_coins) throw new DomainError('insufficient_coins', 'saldo insuficiente');
+      if (usePoints && this.#d.points!.balance(tenant, player) < item.price_points!) throw new DomainError('insufficient_points', 'puntos insuficientes');
       if (this.redemptions(tenant, player).filter((r) => r.item_id === itemId && r.status === 'fulfilled').length >= item.per_player_limit) throw new DomainError('limit_reached', 'límite por jugador alcanzado');
       // reserva atómica: saldo y stock
       item.stock -= 1;
-      this.#post(tenant, player, -item.price_coins, `canje:${itemId}`, `redeem:${requestId}`);
+      if (usePoints) this.#d.points!.spend(tenant, player, item.price_points!, `canje:${itemId}`, `redeem:${requestId}`);
+      else this.#post(tenant, player, -item.price_coins, `canje:${itemId}`, `redeem:${requestId}`);
       let status: Redemption['status'] = 'fulfilled'; let reason: string | undefined;
       if (item.reward.reward_id) {
         const d = this.#d.policy.decide({ profile: p!, purpose: 'marketing', incentive: true });
@@ -127,8 +133,8 @@ export class StoreService {
         else { const g = this.#d.rewards.grant({ tenant_id: tenant, player_id: player, reward_id: item.reward.reward_id, idempotency_key: `store:${requestId}`, actor: `store:${itemId}` }); if (g.status !== 'confirmed') { status = 'refunded'; reason = g.reason ?? g.status; } }
       }
       if (status === 'fulfilled' && item.reward.xp) this.#d.loyalty.award(tenant, p!.brand_id, player, item.reward.xp, `store:${itemId}`, `store:${requestId}`);
-      if (status === 'refunded') { item.stock += 1; this.#post(tenant, player, item.price_coins, `reembolso:${itemId}`, `refund:${requestId}`); }
-      const r: Redemption = { request_id: requestId, tenant_id: tenant, player_id: player, item_id: itemId, price: item.price_coins, status, ...(reason ? { reason } : {}), at: this.#d.clock.now().toISOString() };
+      if (status === 'refunded') { item.stock += 1; if (usePoints) this.#d.points!.refund(tenant, player, item.price_points!, `reembolso:${itemId}`, requestId); else this.#post(tenant, player, item.price_coins, `reembolso:${itemId}`, `refund:${requestId}`); }
+      const r: Redemption = { request_id: requestId, tenant_id: tenant, player_id: player, item_id: itemId, price: usePoints ? item.price_points! : item.price_coins, ...(usePoints ? { currency: 'points' as const } : {}), status, ...(reason ? { reason } : {}), at: this.#d.clock.now().toISOString() };
       this.#redemptions.set(key, r);
       this.#d.audit.record(tenant, `player:${player}`, 'store.redeemed', itemId, { status, reason: reason ?? null, request_id: requestId });
       return r;
@@ -144,6 +150,8 @@ export class StoreService {
     this.#d.audit.record(actor.tenant_id, actor.id, 'prediction.saved', pr.id, {});
     return out;
   }
+  /** acierto en una predicción (torneos por aciertos, C-6) */
+  hitListeners: ((tenant: string, player: string, prediction: string) => void)[] = [];
   predictions(tenant: string) { return [...this.#predictions.values()].filter((x) => x.tenant_id === tenant); }
   picks(tenant: string, id: string) { return this.#picks.get(`${tenant}::${id}`) ?? new Map(); }
   pick(tenant: string, id: string, player: string, option: string) {
@@ -171,6 +179,7 @@ export class StoreService {
       if (pr.reward.coins) this.#post(actor.tenant_id, player, pr.reward.coins, `prediccion:${id}`, `pred:${id}:${player}`);
       if (pr.reward.xp) this.#d.loyalty.award(actor.tenant_id, p!.brand_id, player, pr.reward.xp, `prediction:${id}`, `pred:${id}:${player}`);
       payouts++;
+      for (const l of this.hitListeners) l(actor.tenant_id, player, id);
     }
     pr.status = 'resolved'; pr.resolved_option = option; pr.resolved_by = actor.id; pr.payouts = payouts;
     this.#d.audit.record(actor.tenant_id, actor.id, 'prediction.resolved', id, { option, payouts });

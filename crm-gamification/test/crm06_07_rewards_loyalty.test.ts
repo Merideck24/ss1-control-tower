@@ -35,6 +35,8 @@ test('CRM-07: presupuesto agotado, resultado incierto conciliado sin duplicar', 
 
 test('CRM-06: 50 % entre umbral actual y siguiente, una vez por nivel y temporada; reverso compensatorio (CRM-10)', () => {
   const { app, clock } = setup();
+  // aviso del 50 % por nivel de fidelidad (modo anterior a C-5, sigue disponible con notice_source: 'wager_level')
+  app.loyalty.setProgram({ ...app.loyalty.program(T, 'rumbawin')!, notice_source: 'wager_level' });
   onboard(app, clock, 'p', T, { verify: false });
   const bet = (id: string, cop: number) => app.ingestor.ingest(ev(T, 'p', 'bet.settled', { bet_id: id, stake: { amount_minor: cop * 100, currency: 'COP' }, product: 'casino' }, clock.now().toISOString()));
   bet('b1', 400_000); // 400 pts → 40 % hacia Plata (1000)

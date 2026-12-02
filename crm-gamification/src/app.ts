@@ -15,6 +15,10 @@ import { ContestService } from './gamification/contests.ts';
 import { TicketService, TICKETS_PER_REWARD } from './gamification/tickets.ts';
 import { MedalService } from './gamification/medals.ts';
 import { SeasonPassService, XP_PER_TIER } from './gamification/seasonPass.ts';
+import { RecognitionService } from './gamification/recognition.ts';
+import { PointsService } from './loyalty/points.ts';
+/** Fase 1b: estado del outbox del flujo canónico (solo con PostgreSQL) */
+export type OutboxInfo = { publisher: string; relays: boolean; status: (tenant: string) => Promise<{ stored: number; pending: number; published: number; retrying: number; next_attempt_at: string | null; last_error: string | null }> };
 import { ChannelHub, isSent, MemoryAdapter } from './channels/channels.ts';
 import { FailureQueue } from './channels/failures.ts';
 import { RealtimeHub } from './gamification/realtime.ts';
@@ -87,7 +91,10 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   const tickets = new TicketService({ clock, audit, loyalty, realtime, profile: (t, p) => ingestor.get(t, p), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
   const medals = new MedalService({ clock, audit, realtime });
   const games = new GamesService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p), realtime, riskHold: (t, p) => policy.riskHold?.(t, p) ?? false, tickets });
-  const store = new StoreService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p) });
+  // C-2: puntos de fidelidad canjeables, libro propio separado del XP
+  const points = new PointsService({ clock, audit, loyalty, profile: (t, p) => ingestor.get(t, p), profiles: (t) => ingestor.all(t), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
+  loyalty.listeners.push((x) => { points.onXp(x); });
+  const store = new StoreService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p), points });
   // Retos, logros y tarjetas compartibles, con aviso en tiempo real al jugador
   const BRAND_NAMES: Record<string, string> = { rumbawin: 'RumbaWin', rumbabet: 'RumbaBet' };
   const achievements = new AchievementService({ clock, audit, loyalty, realtime, brandName: (_t, b) => BRAND_NAMES[b] ?? b });
@@ -97,6 +104,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
   const contests = new ContestService({ clock, audit, loyalty, rewards, store, policy, realtime, achievements, profile: (t, p) => ingestor.get(t, p), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false,
     allowUnauthorizedDraw: env.NODE_ENV !== 'production' || env.CRM_ALLOW_DEMO_DRAW === '1' });
+  const recognition = new RecognitionService({ clock, loyalty, medals });
   const seasonPass = new SeasonPassService({ clock, audit, loyalty, store, tickets, medals, realtime, profile: (t, p) => ingestor.get(t, p), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
   // cada recompensa confirmada entrega boletos de participación y cuenta para el álbum de medallas
   const rewarded = (x: { tenant: string; player: string; source: string; ref: string; rank?: number }) => {
@@ -131,6 +139,10 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   bonus.onGranted = (e) => ingestor.ingest(e);
   loyalty.onThreshold = (e) => ingestor.ingest(e);
   loyalty.onLevelUp = (e) => ingestor.ingest(e);
+  // C-1/C-5: escalera de reconocimiento (sube con actividad del CRM y medallas; el aviso del 50 % sale de aquí)
+  recognition.onNotice = (e) => ingestor.ingest(e);
+  loyalty.listeners.push((x) => { if (x.points > 0 && !['bet.settled', 'bet.rollback'].includes(x.reason)) recognition.check(x.tenant_id, x.brand_id, x.player_id, x.ref); });
+  audit.listeners.push((e) => { if (e.action === 'medal.unlocked') { const b = ingestor.get(e.tenant_id, e.subject)?.brand_id; if (b) recognition.check(e.tenant_id, b, e.subject, `medal:${(e.details as { medal?: string }).medal}`); } });
 
   /** Rendimiento enriquecido con CRM (alcance) y Loyalty (nivel). */
   function performanceReport(tenant: string, days: number, brand?: string) {
@@ -187,6 +199,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   function abuseAll(tenant: string): AbuseAssessment[] {
     return performance.playerFacts(tenant).map((f) => abuse(tenant, f.player_id)!).filter(Boolean);
   }
+  rewards.setIncentiveCap((tenant, player) => { const p = ingestor.get(tenant, player); return p ? policy.policyFor(p)?.betting_incentives_per_month : undefined; });
   rewards.setGate((tenant, player) => {
     const a = abuse(tenant, player);
     return a && { multiplier: a.multiplier, reason: a.signals.map((s) => s.code).join(',') || (a.valuable ? 'valuable' : 'ok') };
@@ -220,7 +233,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   ingestor.subscribe((e, _p, meta) => {
     if (meta.replay) return;
     const map: Record<string, string> = { 'player.registered': 'player.registered', 'player.verified': 'player.verified', 'player.login': 'player.login', 'player.preference.updated': 'player.preference.updated', 'consent.changed': 'player.consent.updated',
-      'player.limit.updated': 'player.limit.updated', 'rg.status_changed': 'player.protection.updated', 'rg.risk_signal': 'player.protection.updated', 'reward.granted': 'reward.issued', 'loyalty.level_up': 'vip.status.updated',
+      'player.limit.updated': 'player.limit.updated', 'rg.status_changed': 'player.protection.updated', 'rg.risk_signal': 'player.protection.updated', 'reward.granted': 'reward.issued', 'loyalty.level_up': 'vip.status.updated', 'recognition.level_up': 'vip.status.updated',
       'support.ticket.created': 'support.ticket.created', 'support.ticket.resolved': 'support.ticket.resolved', 'deposit.settled': 'transaction.completed', 'withdrawal.settled': 'transaction.completed', 'deposit.reversed': 'transaction.reversed' };
     const ev = map[e.event_type]; if (!ev) return;
     const pl = e.payload as Record<string, unknown>;
@@ -229,7 +242,12 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
     events.emit(e.tenant_id, ev, { origin: `in:${e.event_id}`, customer_id: e.player_id, brand_id: e.brand_id, at: e.occurred_at, source: e.source, correlation_id: e.correlation_id, payload: { from: e.event_type, ...payload } });
     if (e.event_type === 'rg.status_changed' && pl.status === 'limited') events.emit(e.tenant_id, 'player.limit.updated', { origin: `in-limit:${e.event_id}`, customer_id: e.player_id, brand_id: e.brand_id, at: e.occurred_at, source: e.source, payload: { from: 'rg.status_changed', status: 'limited' } });
   });
+  points.listeners.push((x) => { if (x.amount > 0) events.emit(x.tenant_id, 'loyalty.points.earned', { origin: `pts:${x.ref}`, customer_id: x.player_id, brand_id: brandOf(x.tenant_id, x.player_id), at: x.at, payload: { currency: 'loyalty_points', points: x.amount, reason: x.reason } }); else events.emit(x.tenant_id, 'loyalty.points.redeemed', { origin: `pts:${x.ref}`, customer_id: x.player_id, brand_id: brandOf(x.tenant_id, x.player_id), at: x.at, payload: { currency: 'loyalty_points', amount: -x.amount, reason: x.reason } }); });
   loyalty.listeners.push((x) => { if (x.points > 0) events.emit(x.tenant_id, 'loyalty.points.earned', { origin: `xp:${x.ref}`, customer_id: x.player_id, brand_id: x.brand_id, at: x.at, payload: { currency: 'xp', points: x.points, reason: x.reason, season: x.season } }); });
+  // C-6: torneos sin apuestas. XP de actividad (no apuestas, no premios de torneo para no realimentar), retos completados y aciertos
+  loyalty.listeners.push((x) => { if (x.points > 0 && !['bet.settled', 'bet.rollback'].includes(x.reason) && !x.reason.startsWith('tournament:')) games.onActivity(x.tenant_id, x.player_id, 'activity_xp', x.points, x.ref); });
+  audit.listeners.push((e) => { if (e.action === 'challenge.completed') { const d = e.details as { challenge?: string; period?: string }; games.onActivity(e.tenant_id, e.subject, 'challenges_completed', 1, `${d.challenge}:${d.period}`); } });
+  store.hitListeners.push((t, p, id) => games.onActivity(t, p, 'prediction_hits', 1, id));
   gamification.onStarted = (x) => events.emit(x.tenant, 'mission.started', { origin: `mission:${x.mission}:${x.player}`, customer_id: x.player, brand_id: brandOf(x.tenant, x.player), at: x.at, payload: { mission_id: x.mission } });
   gifts.onExpired = (a) => events.emit(a.tenant_id, 'reward.expired', { origin: `gift-exp:${a.gift_id}:${a.player_id}`, customer_id: a.player_id, brand_id: brandOf(a.tenant_id, a.player_id), payload: { gift_id: a.gift_id } });
   policy.onAlert = (a) => events.emit(a.tenant_id, 'system.alert.created', { origin: `policy-alert:${a.at}:${a.player_id}:${a.alert}`, customer_id: null, at: a.at, source: 'ss1.crm.policy', payload: { alert: a.alert, severity: 'serious' } });
@@ -242,7 +260,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   adapters.inapp.onRead = (i) => events.emit(i.tenant_id, 'campaign.interacted', { origin: `read:${i.id}`, customer_id: i.player_id, brand_id: brandOf(i.tenant_id, i.player_id), at: i.read_at, payload: { channel: 'inapp', template: i.template, category: i.category, interaction: 'read' } });
   const serviceKeys = new ServiceKeys({ audit, clock });
   const failures = new FailureQueue({ hub: channels, policy, registry, audit, clock, profile: (t, p) => ingestor.get(t, p) });
-  return { events, tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
+  return { outbox: null as OutboxInfo | null, points, recognition, events, tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
 }
 
 /** Plantillas, política, catálogo, programa y los 5 primeros recorridos del piloto. */
@@ -274,7 +292,7 @@ export function seedTenant(app: App, tenant_id: string, brand_id = 'rumbawin', o
   t('loyalty_halfway', 'promotional', 'marketing', ['¡Vas a mitad de camino!', 'Llevas el {{percent}} % del camino al nivel {{level}}.'], ['Halfway there!', 'You are {{percent}}% of the way to {{level}}.'], ['Metade do caminho!', 'Você está a {{percent}}% do nível {{level}}.']);
 
   app.rewards.addItem({ id: 'welcome_fs_10', name: 'Giros gratis de bienvenida', tenant_id, brand_id, reward_type: 'free_spins', value: { amount_minor: 1000_00, currency: 'COP' }, validity_days: 7, budget_minor: 50 * 1000_00, approved_by: 'compliance@ss1' });
-  app.loyalty.setProgram({ tenant_id, brand_id, season: '2026-Q4', points_per_major_unit: 0.001, halfway_notice: true, levels: [{ name: 'Bronce', threshold: 0 }, { name: 'Plata', threshold: 1000 }, { name: 'Oro', threshold: 5000 }, { name: 'Platino', threshold: 20000 }] });
+  app.loyalty.setProgram({ tenant_id, brand_id, season: '2026-Q4', points_per_major_unit: 0.001, halfway_notice: true, notice_source: 'recognition', levels: [{ name: 'Bronce', threshold: 0 }, { name: 'Plata', threshold: 1000 }, { name: 'Oro', threshold: 5000 }, { name: 'Platino', threshold: 20000 }] });
 
   const author: Actor = { id: 'analyst@ss1', tenant_id, roles: ['crm_analyst'] };
   const approver: Actor = { id: 'approver@ss1', tenant_id, roles: ['approver'] };

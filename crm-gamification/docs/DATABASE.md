@@ -126,6 +126,19 @@ Otorgamientos de bonos y presupuesto, bandeja in-app, libros de fidelidad y mone
 
 **Limitación conocida.** La web aplica las salidas por evento (`exit_on`, cambio de juego responsable) a instancias en espera y el worker las despierta. Si los dos ocurren en el mismo segundo sobre la misma instancia, gana la última escritura. Se mitiga porque la web escribe antes de leer y el worker revalida la política al despertar, de modo que una autoexclusión igual bloquea el envío. La solución completa es una columna de versión con escritura condicional.
 
+## Control Tower 360° (migración 010, hecha)
+
+- **`points_ledger`.** Puntos de fidelidad canjeables (decisión C-2), separados del XP:
+  - append-only y únicos por tenant y referencia;
+  - la migración de saldos queda como un asiento `migration:c2:<jugador>` por jugador, así que no se repite al reiniciar.
+- **`canonical_events`.** Flujo canónico durable, único por tenant y `event_id`.
+- **`canonical_outbox`.** Pendientes de publicar en el bus:
+  - **Cómo se escribe:** en la misma transacción que el evento.
+  - **Cómo se publica:** el worker, o el proceso único, publica con `FOR UPDATE SKIP LOCKED` y reintenta con espera creciente de hasta 10 minutos.
+  - **Qué guarda:** el último error.
+  - **Qué garantiza:** entrega al menos una vez; los consumidores deduplican por `event_id` (cabecera `Nats-Msg-Id` en NATS).
+- **Aislamiento por tenant:** las tres tablas tienen RLS por tenant.
+
 ## Escala
 
 - **Particionado:** `events` por mes (`occurred_at`) cuando pase de unos 100 millones de filas.

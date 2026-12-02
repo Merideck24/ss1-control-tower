@@ -189,17 +189,16 @@ test('Ruta: definición completa de etapas, distribución por etapa y permisos',
   assert.equal((await w.call('GET', '/players/d1/route', 'support')).status, 200);
 });
 
-test('Reto de bienvenida: exige al menos un depósito, no exige KYC', async () => {
+test('Reto de bienvenida (C-3): sin depósito ni KYC; el requisito de depósitos sigue disponible para otros retos', async () => {
   const w = world();
   onboard(w.app, w.clock, 'dep0', T, { verify: false });
-  const view = () => w.app.challenges.playerView(T, 'dep0', { expose: false }).find((c) => c.id === 'reto_primeros_pasos')!;
-  assert.deepEqual(view().ineligible, ['no_deposit'], 'sin depósito: no disponible');
-  assert.equal((await w.call('POST', '/players/dep0/challenges/reto_primeros_pasos/enroll', 'support', { notify: false })).status, 422);
+  const view = (id = 'reto_primeros_pasos') => w.app.challenges.playerView(T, 'dep0', { expose: false }).find((c) => c.id === id)!;
+  assert.deepEqual(view().ineligible, [], 'sin depósito: disponible (decisión C-3)');
+  assert.equal((await w.call('POST', '/players/dep0/challenges/reto_primeros_pasos/enroll', 'support', { notify: false })).status, 200);
   assert.throws(() => w.app.challenges.saveDraft(A, { ...w.app.challenges.get(T, 'reto_primeros_pasos')!, id: 'reto_mal_dep', min_deposits: 50 } as never), /entre 0 y 10/);
+  assert.equal((await w.rt('dep0')).stage, 'activacion', 'sin depósito sigue en la categoría Activación del CRM');
   w.send('dep0', 'deposit.settled', { deposit_id: 'd0', amount_minor: 1_000_000, currency: 'COP' });
-  assert.deepEqual(view().ineligible, [], 'con un depósito y sin KYC: disponible');
   const rr = await w.rt('dep0');
   assert.equal(rr.stage, 'nuevo', 'con depósito ya no es Activación, aunque falte el KYC');
   assert.ok(rr.actions.some((a: any) => a.id === 'kyc_reminder'), 'sigue el recordatorio de KYC');
-  assert.equal((await w.call('POST', '/players/dep0/challenges/reto_primeros_pasos/enroll', 'support', { notify: false })).status, 200);
 });

@@ -2,7 +2,8 @@ import type { EventEnvelope } from '../domain/events.ts';
 import { DomainError, type Clock } from '../shared/util.ts';
 
 export type Level = { name: string; threshold: number };
-export type LoyaltyProgram = { tenant_id: string; brand_id: string; season: string; levels: Level[]; points_per_major_unit: number; halfway_notice: boolean };
+/** notice_source (C-5): de qué escalera sale el aviso del 50 %: 'recognition' (escalera de reconocimiento) o 'wager_level' (nivel por apuestas, comportamiento anterior y valor por omisión). */
+export type LoyaltyProgram = { tenant_id: string; brand_id: string; season: string; levels: Level[]; points_per_major_unit: number; halfway_notice: boolean; notice_source?: 'recognition' | 'wager_level' };
 export type LedgerEntry = { entry_id: string; tenant_id: string; player_id: string; season: string; points: number; reason: string; ref: string; compensates?: string; at: string };
 
 export type Progress = { season: string; points: number; level: string; next_level: string | null; percent_to_next: number; points_to_next: number };
@@ -79,11 +80,11 @@ export class LoyaltyService {
     }
     const crossedHalf = after.next_level && after.percent_to_next >= 50 && (before.level !== after.level || before.percent_to_next < 50);
     const nk = `${e.tenant_id}::${e.player_id}::${after.season}::${after.level}`;
-    if (crossedHalf && this.program(e.tenant_id, brand)!.halfway_notice && !this.#notified.has(nk) && !this.isOptedOut(e.tenant_id, e.player_id)) {
+    if (crossedHalf && this.program(e.tenant_id, brand)!.halfway_notice && (this.program(e.tenant_id, brand)!.notice_source ?? 'wager_level') === 'wager_level' && !this.#notified.has(nk) && !this.isOptedOut(e.tenant_id, e.player_id)) {
       this.#notified.add(nk);
       this.onThreshold?.({
         event_id: `loyalty-50-${nk}`, event_type: 'loyalty.threshold_crossed', schema_version: 1, tenant_id: e.tenant_id, brand_id: brand, player_id: e.player_id,
-        occurred_at: entry.at, source: 'ss1.loyalty', correlation_id: e.ref, payload: { level: after.next_level!, season: after.season, percent: after.percent_to_next },
+        occurred_at: entry.at, source: 'ss1.loyalty', correlation_id: e.ref, payload: { level: after.next_level!, season: after.season, percent: after.percent_to_next, ladder: 'wager_level' },
       });
     }
     return entry;

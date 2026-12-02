@@ -61,6 +61,7 @@ export function playerDna(app: App, tenant: string, p: PlayerProfile, access: Dn
     gamification: {
       xp: lv ? { level: lv.level, points: lv.points, next_level: lv.next_level, percent_to_next: lv.percent_to_next, season } : null,
       pass: { tier: pass.tier, xp: pass.xp, claimable: pass.claimable },
+      recognition: (() => { const r = app.recognition.view(tenant, p.brand_id, p.player_id); return r ? { level: r.level, score: r.score, next_level: r.next_level, percent_to_next: r.percent_to_next } : null; })(),
       medals: { owned: album.owned, total: album.total, sets_complete: album.sets.filter((s) => s.complete).map((s) => s.name), latest: album.latest ? { name: album.latest.name, rarity: album.latest.rarity_label, at: album.latest.at } : null },
       achievements: app.achievements.mine(tenant, p.brand_id, p.player_id).filter((a) => a.level).map((a) => ({ id: a.id, name: a.name, level: a.level!.label, at: a.level!.at })),
       challenges: app.challenges.enrollments(tenant).filter((e) => e.player_id === p.player_id).map((e) => ({ id: e.challenge_id, status: e.status, completed_periods: Object.values(e.periods).filter((x) => x.completed_at).length })),

@@ -43,6 +43,7 @@ test('Centro de juego: pase, boletos, medallas y torneo con boletos', async ({ b
   ok('W.3', /Te salió|no hubo premio/.test(await p.innerText('#hub-ruleta')) || !free, free ? (await p.innerText('#hub-ruleta .wres')) : 'sin giro gratis hoy');
   ok('W.4', !(await p.$('#hub-ruleta [data-wspin]:not([data-wtix])')), 'el giro gratis del día ya se usó');
   // Mi recorrido, ayuda y preferencias (reducir animaciones, desactivar lo social)
+  ok('X.0', /Reconocimiento: (Explorer|Adventurer|Champion|Legend|Elite)/.test(await p.innerText('#gamx #hub-reconocimiento')), 'escalera de reconocimiento en el centro de juego');
   ok('X.1', /Mi recorrido/.test(await p.innerText('#gamx #hub-recorrido')), 'etapa explicada al jugador');
   ok('X.2', (await p.$$('#gamx #hub-ayuda details.faq')).length >= 4, 'preguntas frecuentes');
   await p.click('#gamx [data-hubnav="hub-prefs"]');

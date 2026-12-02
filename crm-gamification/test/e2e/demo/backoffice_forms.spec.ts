@@ -9,7 +9,7 @@ const settle = (p: import('@playwright/test').Page) => p.waitForFunction(() => !
 const axeRun = async (p: import('@playwright/test').Page) => { await p.addScriptTag({ content: AXE }); return p.evaluate(async () => (await (window as any).axe.run('#view')).violations.map((v: any) => `${v.id}(${v.nodes.length}) ${v.nodes[0].html.slice(0, 90)}`)); };
 
 test('Backoffice: formularios de temporada, ruleta, torneo, llaves, monedas y regalos', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const errs: string[] = [];
   const p = await browser.newPage({ viewport: { width: 1280, height: 950 } }); p.on('pageerror', (e) => errs.push(e.message));
   p.on('dialog', (d) => d.accept());
@@ -18,6 +18,10 @@ test('Backoffice: formularios de temporada, ruleta, torneo, llaves, monedas y re
   const season = await p.innerText('#view');
   ok('S.1', /Temporada/.test(season) && /nivel/i.test(season), 'pase de temporada con niveles');
   ok('S.2', /probabilidad/i.test(season), 'ruletas con probabilidad esperada y observada');
+  ok('S.3', /Escalera de reconocimiento/.test(season) && /Explorer/.test(season) && /Elite/.test(season), 'escalera de reconocimiento (C-1)');
+  ok('S.4', /Puntos de fidelidad canjeables/.test(season) && /Migración de saldos/.test(season), 'puntos y migración (C-2)');
+  if (await p.$('#ptprop')) { await p.click('#ptprop'); await p.waitForFunction(() => /Propuesta por/.test(document.querySelector('#view')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => undefined); }
+  ok('S.5', /Propuesta por|Sin saldos pendientes/.test(await p.innerText('#view')), 'migración propuesta por el admin');
   let vs = await axeRun(p); ok('S.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones');
   // Gamificación: formularios
   await p.goto(PAGE + '#/gamificacion?rol=tenant_admin'); await p.reload(); await p.waitForSelector('#tnew', { timeout: 60000 }); await settle(p);
@@ -30,6 +34,23 @@ test('Backoffice: formularios de temporada, ruleta, torneo, llaves, monedas y re
   ok('G.2', saved, 'ruleta guardada desde el formulario');
   if (await p.$('#grecon')) { await p.click('#grecon'); await p.waitForFunction(() => (document.querySelector('#greconout')?.textContent ?? '').trim().length > 0, null, { timeout: 15000 }).catch(() => undefined); ok('G.3', (await p.innerText('#greconout')).trim().length > 0, await p.innerText('#greconout')); }
   vs = await axeRun(p); ok('G.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones');
+  // Aprobador: aprueba y migra (otra persona)
+  await p.goto(PAGE + '#/temporada?rol=approver'); await p.reload(); await p.waitForSelector('#tabs [data-k]', { timeout: 90000 }); await settle(p);
+  if (await p.$('#ptok')) { await p.click('#ptok'); await p.waitForFunction(() => /Sin saldos pendientes/.test(document.querySelector('#view')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => undefined); }
+  ok('S.6', /Sin saldos pendientes/.test(await p.innerText('#view')), 'migración aprobada por otra persona');
+  // Torneo sin apuestas en la tabla (C-6) y tema SS1 360° (C-8)
+  await p.goto(PAGE + '#/gamificacion?rol=tenant_admin'); await p.reload(); await p.waitForSelector('#tnew', { timeout: 60000 }); await settle(p);
+  ok('G.4', /XP de actividad \(sin apuestas\)/.test(await p.innerText('#view')), 'torneo sin apuestas');
+  const setTheme = (v: string) => p.evaluate((x) => { const el = document.querySelector('#theme') as HTMLSelectElement; el.value = x; el.dispatchEvent(new Event('change')); }, v);
+  await setTheme('ss1-360');
+  ok('T.1', await p.evaluate(() => document.documentElement.dataset.theme === 'ss1-360'), 'tema SS1 360° aplicado');
+  vs = await axeRun(p); ok('T.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones con el tema SS1 360°');
+  await setTheme('');
+  // Plantillas: revisar un texto (moderación)
+  await p.goto(PAGE + '#/plantillas?rol=crm_analyst'); await p.reload(); await p.waitForSelector('#modf', { timeout: 60000 });
+  await p.fill('#modf [name="body"]', 'Gana dinero seguro, solo hoy'); await p.click('#modf [type="submit"]');
+  await p.waitForFunction(() => /No se puede enviar/.test(document.querySelector('#modout')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => undefined);
+  ok('M.1', /No se puede enviar/.test(await p.innerText('#modout')) && /Bloquea/.test(await p.innerText('#modout')), 'moderación bloquea promesas de ganancia');
   // Integraciones: llaves de servicio
   await p.goto(PAGE + '#/integraciones?rol=tenant_admin'); await p.reload(); await p.waitForSelector('#sknew', { timeout: 60000 }); await settle(p);
   await p.fill('#sknew [name="name"]', 'QA e2e'); await p.check('#sknew input[type="checkbox"] >> nth=0'); await p.click('#sknew [type="submit"]');

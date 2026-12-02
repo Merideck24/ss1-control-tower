@@ -26,6 +26,7 @@ import { CSV_TYPES, csvToEvents } from '../ingestion/csvImport.ts';
 import { WEBHOOK_EVENTS } from '../integration/outbound.ts';
 import { PERM_SCOPES } from '../integration/serviceKeys.ts';
 import { findEndpoint, SCOPES } from './catalog.ts';
+import { RECOGNITION_LADDER } from '../gamification/recognition.ts';
 import { buildOpenApi, API_VERSION } from './openapi.ts';
 import { computeRfm, distribution, lifecycleOf, LIFECYCLE_LABELS, RFM_LABELS } from '../analytics/rfm.ts';
 import { ABUSE_RULES } from '../analytics/bonusAbuse.ts';
@@ -284,7 +285,8 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
     }
     if (r0 === 'GET /events/canonical') {
       if (!can(actor, 'analytics.read')) return forbid('analytics.read');
-      return ok({ ...app.events.stats(T), items: app.events.list(T, { type: req.query.get('type') || undefined, customer: req.query.get('customer') || undefined, limit: Math.min(500, Number(req.query.get('limit')) || 100) }) });
+      const outbox = app.outbox ? { publisher: app.outbox.publisher, relays_here: app.outbox.relays, ...(await app.outbox.status(T)) } : { publisher: 'memory', note: 'Sin PostgreSQL: el flujo vive en memoria y se publica directo en el bus en memoria.' };
+      return ok({ ...app.events.stats(T), outbox, items: app.events.list(T, { type: req.query.get('type') || undefined, customer: req.query.get('customer') || undefined, limit: Math.min(500, Number(req.query.get('limit')) || 100) }) });
     }
     if ((r = m(/^GET \/players\/([\w-]+)\/route$/))) {
       if (!can(actor, 'players.read')) return forbid('players.read');
@@ -322,6 +324,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
           open_predictions: app.store.predictions(T).filter((x) => x.status === 'open' && !app.store.picks(T, x.id).get(p.player_id)).length,
           spins_left: app.games.games(T).reduce((n, g) => n + app.games.spinsLeft(T, g.id, p.player_id), 0) }),
         loyalty: app.loyalty.program(T, p.brand_id) ? { ...app.loyalty.progress(T, p.brand_id, p.player_id), movements: app.loyalty.movements(T, p.player_id).slice(-20) } : null,
+        recognition: app.recognition.view(T, p.brand_id, p.player_id),
         eligibility_explanation: { marketing: decisions, incentive: app.policy.decide({ profile: p, purpose: 'marketing', incentive: true }) },
         receipts: app.channels.receipts(T, p.player_id),
         journeys: app.runtime.instances(T, { player_id: p.player_id }),
@@ -330,7 +333,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
           tournaments: app.games.tournaments(T).filter((t) => t.status === 'active' || t.status === 'finished').map((t) => { const st = app.games.standings(T, t.id); const me = st.find((x) => x.player_id === p.player_id); return { id: t.id, name: t.name, status: t.status, ends_at: t.ends_at, rank: me?.rank ?? null, score: me?.score ?? 0, participants: st.length }; }),
           minigames: app.games.games(T).map((g) => ({ id: g.id, name: g.name, spins_left: app.games.spinsLeft(T, g.id, p.player_id) })),
           coins: app.store.balance(T, p.player_id), coin_ledger: app.store.ledger(T, p.player_id).slice(-8), redemptions: app.store.redemptions(T, p.player_id),
-          store: app.store.items(T).filter((i) => i.active).map((i) => ({ id: i.id, name: i.name, price_coins: i.price_coins, stock: i.stock })),
+          store: app.store.items(T).filter((i) => i.active).map((i) => ({ id: i.id, name: i.name, price_coins: i.price_coins, ...(i.price_points ? { price_points: i.price_points } : {}), stock: i.stock })), points: app.points.balance(T, p.player_id),
           predictions: app.store.predictions(T).map((x) => ({ id: x.id, name: x.name, question: x.question, options: x.options, closes_at: x.closes_at, status: x.status, resolved_option: x.resolved_option ?? null, reward: x.reward, my_pick: app.store.picks(T, x.id).get(p.player_id)?.option ?? null })) },
         segmentation: (() => {
           const now = app.clock.now();
@@ -407,6 +410,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       if (!can(actor, 'gamification.read')) return forbid('gamification.read');
       const season = app.loyalty.program(T, 'rumbawin')?.season ?? 'sin-temporada';
       return ok({ season, tiers: app.seasonPass.view(T, '__catalogo__', season).tiers.map(({ state: _s, ...x }) => x), pass: app.seasonPass.stats(T, season), tickets: app.tickets.stats(T), medals: app.medals.holders(T),
+        recognition: { ladder: RECOGNITION_LADDER, distribution: app.recognition.distribution(T, app.ingestor.all(T)), rule: app.recognition.view(T, 'rumbawin', '__catalogo__')?.rule ?? '' },
         rules: { pass: 'El pase avanza solo con XP de actividades del CRM (retos, regalos, torneos, concursos); el XP de apuestas no cuenta. Gratis, sin versión de pago.', tickets: 'Cada recompensa confirmada da 1 boleto; cada nivel del pase da 1 (3 en los niveles 5, 10, 15 y 20). No se compran ni se cambian por dinero. Sirven para inscribirse en torneos con boletos de entrada.', rg: 'Con restricción, caso abierto o señal reciente no se ganan ni se usan boletos ni se reclaman niveles.' } });
     }
     if (r0 === 'GET /gamification/store') {
@@ -421,7 +425,26 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
     }
     if (r0 === 'POST /gamification/store/redeem') {
       if (!can(actor, 'player.preferences')) return forbid('player.preferences'); // backoffice: soporte/admin en nombre del jugador
-      return ok(await app.store.redeem(T, String(req.body.player_id), String(req.body.item_id), String(req.body.request_id ?? '')));
+      return ok(await app.store.redeem(T, String(req.body.player_id), String(req.body.item_id), String(req.body.request_id ?? ''), { currency: req.body.currency === 'points' ? 'points' : 'coins' }));
+    }
+    // C-2: puntos de fidelidad canjeables (libro propio, separado del XP) y migración de saldos con doble control
+    if ((r = m(/^GET \/players\/([\w-]+)\/points$/))) {
+      if (!can(actor, 'players.read')) return forbid('players.read');
+      return ok({ balance: app.points.balance(T, r[1]), ledger: app.points.ledger(T, r[1]).slice(-20).reverse(), blocked: app.points.blocked(T, r[1]) });
+    }
+    if (r0 === 'GET /loyalty/points') {
+      if (!can(actor, 'analytics.read')) return forbid('analytics.read');
+      const pl = app.points.plan(T);
+      return ok({ stats: app.points.stats(T), migration: { ...pl, rows: pl.rows.slice(0, 20), proposal: app.points.proposal(T) },
+        rule: 'Se ganan con el XP de actividad del CRM (1 punto por XP; lo apostado no suma) y se canjean en la tienda. El XP queda solo para progresión.' });
+    }
+    if (r0 === 'POST /loyalty/points/migration/propose') {
+      if (!can(actor, 'rewards.reconcile')) return forbid('rewards.reconcile');
+      return ok(app.points.propose(actor), 201);
+    }
+    if (r0 === 'POST /loyalty/points/migration/approve') {
+      if (!can(actor, 'journeys.approve')) return forbid('journeys.approve');
+      return ok(app.points.approve(actor, String(req.body.hash ?? '')));
     }
     if ((r = m(/^POST \/players\/([\w-]+)\/coins$/))) {
       if (!can(actor, 'alerts.configure')) return forbid('alerts.configure');
@@ -814,6 +837,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       const season = app.loyalty.program(T, c.prof.brand_id)?.season ?? 'sin-temporada';
       return ok({ season, pass: app.seasonPass.view(T, r[1], season), tickets: { balance: app.tickets.balance(T, r[1]), recent: app.tickets.ledger(T, r[1]).slice(-8).reverse(), blocked: app.tickets.blocked(T, r[1]) }, medals: app.medals.album(T, r[1]),
         level: app.loyalty.program(T, c.prof.brand_id) ? app.loyalty.progress(T, c.prof.brand_id, r[1]) : null,
+        recognition: app.recognition.view(T, c.prof.brand_id, r[1]), points: app.points.balance(T, r[1]),
         preferences: c.prof.preferences?.value ?? {}, gamification_opt_out: app.loyalty.isOptedOut(T, r[1]), stage: (() => { const rt = playerRoute(app, T, c.prof); return { key: rt.stage, lifecycle: rt.lifecycle }; })(),
         ticket_tournaments: app.games.tournaments(T).filter((t) => t.status === 'active' && t.entry_tickets && t.brand_id === c.prof.brand_id).map((t) => ({ id: t.id, name: t.name, entry_tickets: t.entry_tickets, ends_at: t.ends_at, enrolled: app.games.isEnrolled(T, r![1], t.id) })) });
     }

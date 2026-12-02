@@ -34,9 +34,9 @@ export const CANONICAL_EVENTS: CanonicalDef[] = [
   { name: 'reward.expired', status: 'derivado', from: 'regalos vencidos sin reclamar (gifts.tick)', note: '' },
   { name: 'tournament.qualified', status: 'derivado', from: 'boletos de participación suficientes para un torneo con boletos de entrada', note: 'Se emite una vez por jugador y torneo.' },
   { name: 'tournament.registered', status: 'derivado', from: 'auditoría tournament.enrolled', note: '' },
-  { name: 'loyalty.points.earned', status: 'derivado', from: 'asiento positivo del libro de XP', note: 'Hoy XP y puntos de fidelidad comparten libro: ver docs/360/CONFLICTOS.md C-1.' },
+  { name: 'loyalty.points.earned', status: 'derivado', from: 'asiento positivo del libro de XP', note: 'XP (progresión) y, desde C-2, el libro de puntos de fidelidad canjeables.' },
   { name: 'loyalty.points.redeemed', status: 'derivado', from: 'asiento negativo del libro de monedas por canje', note: 'Monedas = moneda virtual de fidelidad.' },
-  { name: 'vip.status.updated', status: 'alias', from: 'entrada loyalty.level_up', note: 'Nivel de fidelidad actual (ver C-1).' },
+  { name: 'vip.status.updated', status: 'alias', from: 'entrada loyalty.level_up y recognition.level_up', note: 'Nivel de fidelidad (por apuestas) y escalera de reconocimiento (C-1, solo actividad del CRM).' },
   { name: 'support.ticket.created', status: 'soportado', from: 'entrada support.ticket.created', note: 'Nuevo tipo de entrada (360°); requiere la fuente de soporte de SS1.' },
   { name: 'support.ticket.resolved', status: 'soportado', from: 'entrada support.ticket.resolved', note: 'Incluye satisfacción opcional (1 a 5).' },
   { name: 'campaign.delivered', status: 'derivado', from: 'recibo de entrega aceptado (channels)', note: '' },
@@ -58,22 +58,40 @@ const scrub = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(
 
 export class CanonicalStream {
   #buf = new Map<string, CanonicalEvent[]>();
-  #seen = new Set<string>();
+  #seen = new Set<string>(); // event_id (estable por origen)
   #clock: Clock; #bus?: EventBus;
+  /** Fase 1b: con persistencia, cada evento nuevo va a canonical_events + outbox (en la misma transacción) y el relé lo publica. */
+  listeners: ((e: CanonicalEvent) => void)[] = [];
+  /** false cuando hay outbox: el bus recibe el evento desde el relé (al menos una vez), no directo */
+  directPublish = true;
   constructor(d: { clock: Clock; bus?: EventBus }) { this.#clock = d.clock; this.#bus = d.bus; }
+  static topic(tenant: string) { return `crm.events.canonical.${tenant}`; }
 
   /** Publica un evento canónico. Idempotente por (tenant, tipo, clave de origen). */
   emit(tenant: string, type: string, x: { origin: string; brand_id?: string | null; customer_id?: string | null; correlation_id?: string; source?: string; at?: string; payload?: Record<string, unknown> }): CanonicalEvent | undefined {
     const key = `${tenant}|${type}|${x.origin}`;
-    if (this.#seen.has(key)) return undefined;
-    this.#seen.add(key);
+    const event_id = `ce_${sha256(key).slice(0, 24)}`;
+    if (this.#seen.has(`${tenant}|${event_id}`)) return undefined;
+    this.#seen.add(`${tenant}|${event_id}`);
     const e: CanonicalEvent = {
-      event_id: `ce_${sha256(key).slice(0, 24)}`, tenant_id: tenant, brand_id: x.brand_id ?? null, customer_id: x.customer_id ?? null, event_type: type,
+      event_id, tenant_id: tenant, brand_id: x.brand_id ?? null, customer_id: x.customer_id ?? null, event_type: type,
       timestamp: x.at ?? this.#clock.now().toISOString(), source: x.source ?? 'ss1.crm', correlation_id: x.correlation_id ?? x.origin, schema_version: 1, payload: scrub(x.payload ?? {}),
     };
     const arr = this.#buf.get(tenant) ?? []; arr.push(e); if (arr.length > KEEP) arr.splice(0, arr.length - KEEP); this.#buf.set(tenant, arr);
-    this.#bus?.publish(`crm.events.canonical.${tenant}`, e, e.customer_id ?? undefined);
+    if (this.directPublish) this.#bus?.publish(CanonicalStream.topic(tenant), e, e.customer_id ?? undefined);
+    for (const l of this.listeners) l(e);
     return e;
+  }
+  /** Arranque o réplica: carga eventos persistidos sin volver a publicarlos. */
+  restore(events: CanonicalEvent[]): number {
+    let n = 0;
+    for (const e of events) {
+      const k = `${e.tenant_id}|${e.event_id}`; if (this.#seen.has(k)) continue;
+      this.#seen.add(k); n++;
+      const arr = this.#buf.get(e.tenant_id) ?? []; arr.push(e); if (arr.length > KEEP) arr.splice(0, arr.length - KEEP); this.#buf.set(e.tenant_id, arr);
+    }
+    for (const arr of this.#buf.values()) arr.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    return n;
   }
   list(tenant: string, f: { type?: string; customer?: string; limit?: number } = {}) {
     return (this.#buf.get(tenant) ?? []).filter((e) => (!f.type || e.event_type === f.type) && (!f.customer || e.customer_id === f.customer)).slice(-(f.limit ?? 200)).reverse();

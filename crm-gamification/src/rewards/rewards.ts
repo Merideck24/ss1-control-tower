@@ -57,11 +57,23 @@ export class MockBonusService implements BonusService {
  * Resultado incierto ⇒ conciliar con lookup antes de reintentar; nunca reenviar a ciegas.
  */
 /** Compuerta de conducta (G9): multiplicador sugerido; 0 pausa el incentivo hasta revisión humana. */
+/** C-4: tope mensual de incentivos de apuesta por jugador (lo define la política del mercado). */
+export type IncentiveCap = (tenant: string, player: string) => number | undefined;
+/** Tipos de recompensa que son incentivos de apuesta. */
+export const BETTING_INCENTIVES = new Set(['free_bet', 'free_spins', 'bonus', 'bonus_buy']);
+const MONTHF = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit' });
 export type RewardGate = (tenant: string, player: string) => { multiplier: number; reason: string } | undefined;
 
 export class RewardService {
   #gate?: RewardGate;
   setGate(g: RewardGate) { this.#gate = g; }
+  #cap?: IncentiveCap;
+  setIncentiveCap(c: IncentiveCap) { this.#cap = c; }
+  /** Incentivos de apuesta otorgados (o en curso) al jugador en el mes calendario actual (hora de Bogotá). */
+  incentivesThisMonth(tenant: string, player: string) {
+    const m = MONTHF.format(this.#clock.now());
+    return [...this.#grants.values()].filter((g) => g.tenant_id === tenant && g.player_id === player && g.status !== 'failed' && MONTHF.format(new Date(g.created_at)) === m && BETTING_INCENTIVES.has(this.item(tenant, g.reward_id)?.reward_type ?? '')).length;
+  }
   #catalog = new Map<string, RewardItem>();
   #grants = new Map<string, Grant>(); // idempotency_key → grant
   #spent = new Map<string, number>(); // reward_id → reserved+confirmed minor units
@@ -85,6 +97,13 @@ export class RewardService {
     let g = prior;
     if (!g) {
       // reserva atómica (single-threaded en memoria; en PostgreSQL: UPDATE … WHERE remaining >= value)
+      const cap = BETTING_INCENTIVES.has(item.reward_type) ? this.#cap?.(req.tenant_id, req.player_id) : undefined;
+      if (cap !== undefined && this.incentivesThisMonth(req.tenant_id, req.player_id) >= cap) {
+        g = { grant_id: uuid(), idempotency_key: req.idempotency_key, tenant_id: req.tenant_id, player_id: req.player_id, reward_id: item.id, value: item.value, status: 'failed', reason: 'monthly_incentive_cap', created_at: this.#clock.now().toISOString() };
+        this.#grants.set(req.idempotency_key, g);
+        this.#audit.record(req.tenant_id, req.actor, 'reward.capped', req.player_id, { reward_id: item.id, cap });
+        return g;
+      }
       const gate = this.#gate?.(req.tenant_id, req.player_id);
       const mult = gate ? Math.max(0, Math.min(gate.multiplier, item.max_multiplier ?? 1)) : 1;
       if (mult === 0) {
