@@ -23,6 +23,8 @@ export type TournamentEntry = { tenant_id: string; tournament_id: string; player
  * un reto secreto, una medalla o niveles del pase (XP de actividad, que sí avanza el pase). */
 export type Prize = { xp?: number; reward_id?: string; coins?: number; tickets?: number; challenge_id?: string; medal?: string; pass_tiers?: number };
 const excluded = (d: Deps, p: PlayerProfile | undefined) => !p || d.loyalty.isOptedOut(p.tenant_id, p.player_id) || (!!p.rg && p.rg.value !== 'none');
+/** Ruleta: además, sin caso abierto ni señal de riesgo reciente (mismas salvaguardas que retos y regalos). */
+const spinBlocked = (d: Deps, p: PlayerProfile | undefined) => !p || rgIneligibility({ loyalty: d.loyalty, riskHold: d.riskHold }, p, d.clock.now().toISOString()).length > 0;
 
 // ---------------- Torneos ----------------
 export type Tournament = {
@@ -39,7 +41,9 @@ export type Tournament = {
   entry_tickets?: number;
   /** quién ve la clasificación desde el sitio: todos, solo participantes, o nadie (solo backoffice) */
   leaderboard_visibility?: 'public' | 'participants' | 'hidden';
-  status: 'draft' | 'pending_approval' | 'active' | 'results_pending' | 'finished'; created_by: string; approved_by?: string;
+  status: 'draft' | 'pending_approval' | 'active' | 'results_pending' | 'finished' | 'cancelled'; created_by: string; approved_by?: string;
+  /** cancelación (sin premios; los boletos de entrada se devuelven) */
+  cancelled?: { by: string; at: string; reason: string; refunded_tickets: number };
   version?: number; rules_hash?: string; activated_at?: string;
   late?: { accepted: number; rejected_after_grace: number; ignored_after_close: number };
   /** cierre: resultado conciliado desde los eventos, a la espera de aprobación (sin premios todavía) */
@@ -76,9 +80,9 @@ export type MiniGame = {
   spins_per_day: number; prizes: { id: string; label: string; weight: number; prize: Prize; /** premio y etiqueta donde la compra de bonificación no está permitida */ alt?: { label: string; prize: Prize } }[];
   /** giros extra con boletos de participación (nunca con dinero): costo por giro y máximo por día */
   ticket_spin_cost?: number; extra_spins_per_day?: number;
-  status: 'active' | 'paused'; created_by: string;
+  status: 'active' | 'paused' | 'pending_approval'; created_by: string; approved_by?: string;
 };
-type Seed = { seed: string; commit: string; from: string; revealed_at?: string };
+export type Seed = { seed: string; commit: string; from: string; revealed_at?: string };
 export type Spin = { request_id: string; player_id: string; game_id: string; nonce: number; commit: string; outcome: string; label: string; at: string; reward_status: string; paid_tickets?: number };
 
 /** Resultado verificable: u = primeros 52 bits de sha256(seed:player:nonce) / 2^52 → premio por pesos acumulados. */
@@ -230,6 +234,24 @@ export class GamesService {
     }
   }
 
+  /** Cancelar un torneo que no tiene resultados: sin premios, con motivo, y devolviendo los boletos de entrada. */
+  cancelTournament(actor: { id: string; tenant_id: string }, id: string, reason: string) {
+    const t = this.tournament(actor.tenant_id, id);
+    if (!t) throw new DomainError('not_found', id);
+    if (t.status === 'cancelled') return t; // idempotente
+    if (!['draft', 'pending_approval', 'active'].includes(t.status)) throw new DomainError('invalid_state', 'Un torneo cerrado o con resultados no se cancela.');
+    if (typeof reason !== 'string' || reason.trim().length < 10) throw new DomainError('reason_required', 'Motivo de la cancelación: al menos 10 caracteres (queda en la auditoría).');
+    let refunded = 0;
+    if (t.entry_tickets && this.#d.tickets) for (const e of this.#entries.values()) {
+      if (e.tenant_id !== t.tenant_id || e.tournament_id !== id || !e.enrolled_at) continue;
+      if (this.#d.tickets.refund(t.tenant_id, e.player_id, t.entry_tickets, `torneo cancelado: ${t.name}`, `tournament:${id}:${e.player_id}`)) refunded += t.entry_tickets;
+    }
+    t.status = 'cancelled'; t.cancelled = { by: actor.id, at: this.#d.clock.now().toISOString(), reason: reason.trim(), refunded_tickets: refunded };
+    this.#d.audit.record(t.tenant_id, actor.id, 'tournament.cancelled', id, { reason: reason.trim(), refunded_tickets: refunded });
+    this.onChange?.({ tournaments: [t] });
+    return t;
+  }
+
   /**
    * Cierre: reconstruye la clasificación desde los eventos, aplica exclusiones de juego responsable al
    * momento del cierre y propone los premios. No paga: los resultados esperan aprobación de otra persona.
@@ -292,7 +314,7 @@ export class GamesService {
   }
 
   // ---- mini-juegos ----
-  saveGame(actor: { id: string; tenant_id: string }, g: Omit<MiniGame, 'tenant_id' | 'created_by' | 'status'>): MiniGame {
+  saveGame(actor: { id: string; tenant_id: string }, g: Omit<MiniGame, 'tenant_id' | 'created_by' | 'status'>, o: { requireApproval?: boolean } = {}): MiniGame {
     if (!g || typeof g !== 'object' || !/^[\w-]{3,48}$/.test(String(g.id ?? ''))) throw new DomainError('invalid_game', 'id: 3 a 48 letras, números o guiones');
     if (typeof g.name !== 'string' || !g.name.trim() || !['wheel', 'box'].includes(g.kind) || typeof g.brand_id !== 'string') throw new DomainError('invalid_game', 'nombre, tipo (ruleta o caja) y marca obligatorios');
     if (!(Number.isInteger(g.spins_per_day) && g.spins_per_day >= 0 && g.spins_per_day <= 5)) throw new DomainError('invalid_game', 'giros gratis por día: 0 a 5');
@@ -301,15 +323,52 @@ export class GamesService {
     if (!g.prizes.length || g.prizes.some((p) => !(p.weight > 0))) throw new DomainError('invalid_game', 'pesos inválidos');
     const empty = (p: Prize) => !p.xp && !p.reward_id && !p.coins && !p.tickets && !p.challenge_id && !p.medal && !p.pass_tiers;
     if (!g.prizes.some((p) => empty(p.prize))) throw new DomainError('invalid_game', 'incluye una opción sin premio para controlar el costo');
+    const totalW = g.prizes.reduce((s, p) => s + p.weight, 0);
+    // reglas para ruletas creadas desde la API (las configura una persona y las aprueba otra)
+    if (o.requireApproval && g.prizes.filter((p) => empty(p.prize)).reduce((s, p) => s + p.weight, 0) / totalW < 0.05) throw new DomainError('invalid_game', 'la opción sin premio debe tener al menos 5 % de probabilidad');
+    if (o.requireApproval) for (const p of g.prizes) for (const [k, max] of [['xp', 1000], ['coins', 1000], ['tickets', 10]] as const) {
+      const v = (p.prize as Record<string, unknown>)[k];
+      if (v !== undefined && !(Number.isInteger(v) && (v as number) > 0 && (v as number) <= max)) throw new DomainError('invalid_game', `${k}: entero entre 1 y ${max} por premio`);
+    }
     if (g.ticket_spin_cost !== undefined && !(Number.isInteger(g.ticket_spin_cost) && g.ticket_spin_cost >= 1 && g.ticket_spin_cost <= 10)) throw new DomainError('invalid_game', 'costo en boletos: 1 a 10');
     if (g.extra_spins_per_day !== undefined && !(Number.isInteger(g.extra_spins_per_day) && g.extra_spins_per_day >= 0 && g.extra_spins_per_day <= 5)) throw new DomainError('invalid_game', 'giros extra por día: 0 a 5');
     for (const p of g.prizes) if (p.prize.pass_tiers !== undefined && !(Number.isInteger(p.prize.pass_tiers) && p.prize.pass_tiers >= 1 && p.prize.pass_tiers <= 2)) throw new DomainError('invalid_game', 'niveles del pase: 1 o 2');
     for (const p of g.prizes) if (p.prize.reward_id && !this.#d.rewards.item(actor.tenant_id, p.prize.reward_id)) throw new DomainError('invalid_game', `bono ${p.prize.reward_id} no existe`);
-    const out: MiniGame = { ...structuredClone(g), tenant_id: actor.tenant_id, status: 'active', created_by: actor.id };
+    // desde la API una ruleta nueva espera la aprobación de otra persona (premios y probabilidades son un incentivo)
+    const out: MiniGame = { ...structuredClone(g), tenant_id: actor.tenant_id, status: o.requireApproval ? 'pending_approval' : 'active', created_by: actor.id };
     this.#games.set(`${actor.tenant_id}::${g.id}`, out);
     this.#rotate(actor.tenant_id, g.id);
     this.#d.audit.record(actor.tenant_id, actor.id, 'minigame.saved', g.id, { prizes: g.prizes.map((p) => [p.id, p.weight]) });
+    this.#emitGame(actor.tenant_id, g.id);
     return out;
+  }
+  /** Persistencia: definición y semillas (la semilla vigente es secreta: nunca sale por la API). */
+  onGame?: (tenant: string, g: MiniGame, seeds: Seed[]) => void;
+  #emitGame(tenant: string, id: string) { const g = this.game(tenant, id); if (g) this.onGame?.(tenant, structuredClone(g), structuredClone(this.#seeds.get(`${tenant}::${id}`) ?? [])); }
+  /** Aprobar una ruleta pendiente (otra persona). */
+  approveGame(actor: { id: string; tenant_id: string }, id: string) {
+    const g = this.game(actor.tenant_id, id);
+    if (!g) throw new DomainError('not_found', id);
+    if (g.status !== 'pending_approval') throw new DomainError('invalid_state', 'La ruleta no está pendiente de aprobación.');
+    if (g.created_by === actor.id) throw new DomainError('segregation_of_duties', 'Quien crea la ruleta no la aprueba.');
+    g.status = 'active'; g.approved_by = actor.id;
+    this.#d.audit.record(actor.tenant_id, actor.id, 'minigame.approved', id, {});
+    this.#emitGame(actor.tenant_id, id);
+    return g;
+  }
+  /** Pausar o reanudar una ruleta: en pausa no se gira (ni gratis ni con boletos) y no aparece al jugador. */
+  setGameStatus(actor: { id: string; tenant_id: string }, id: string, status: 'active' | 'paused') {
+    const g = this.game(actor.tenant_id, id);
+    if (!g) throw new DomainError('not_found', id);
+    if (g.status === 'pending_approval') throw new DomainError('invalid_state', 'Primero se aprueba la ruleta.');
+    if (g.status === status) return g;
+    g.status = status;
+    this.#d.audit.record(actor.tenant_id, actor.id, status === 'paused' ? 'minigame.paused' : 'minigame.resumed', id, {});
+    this.#emitGame(actor.tenant_id, id);
+    return g;
+  }
+  restoreGames(tenant: string, games: MiniGame[], seeds: Record<string, Seed[]>) {
+    for (const g of games) { this.#games.set(`${tenant}::${g.id}`, structuredClone(g)); if (seeds[g.id]?.length) this.#seeds.set(`${tenant}::${g.id}`, structuredClone(seeds[g.id])); else this.#rotate(tenant, g.id); }
   }
   #rotate(tenant: string, id: string) {
     const k = `${tenant}::${id}`;
@@ -325,6 +384,7 @@ export class GamesService {
     if (!this.game(actor.tenant_id, id)) throw new DomainError('not_found', id);
     this.#rotate(actor.tenant_id, id);
     this.#d.audit.record(actor.tenant_id, actor.id, 'minigame.seed_rotated', id, {});
+    this.#emitGame(actor.tenant_id, id);
     return this.seeds(actor.tenant_id, id);
   }
   seeds(tenant: string, id: string) { return (this.#seeds.get(`${tenant}::${id}`) ?? []).map((s) => ({ commit: s.commit, from: s.from, revealed_at: s.revealed_at ?? null, seed: s.revealed_at ? s.seed : null })); }
@@ -370,7 +430,7 @@ export class GamesService {
     const g = this.game(tenant, id); const p = this.#d.profile(tenant, player);
     if (!g || g.status !== 'active') throw new DomainError('not_found', id);
     if (!p || p.brand_id !== g.brand_id) throw new DomainError('not_found', player);
-    if (excluded(this.#d, p)) throw new DomainError('not_eligible', 'jugador con gamificación desactivada o restricción de juego responsable');
+    if (spinBlocked(this.#d, p)) throw new DomainError('not_eligible', 'jugador con gamificación desactivada, restricción de juego responsable o señal de riesgo reciente');
     let paid = 0;
     if (o.useTickets) {
       if (!g.ticket_spin_cost || !this.#d.tickets) throw new DomainError('no_ticket_spins', 'Esta ruleta no tiene giros con boletos.');

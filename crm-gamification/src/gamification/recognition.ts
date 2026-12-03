@@ -24,6 +24,8 @@ export const RECOGNITION_LADDER = [
 ] as const;
 export const POINTS_PER_MEDAL = 50;
 const WAGER = new Set(['bet.settled', 'bet.rollback']);
+/** XP que viene de apostar: la apuesta misma o lo comprado con monedas de la tienda (las monedas se ganan apostando). */
+export const wagerDerived = (reason: string) => WAGER.has(reason) || reason.startsWith('store:');
 
 export type RecognitionView = {
   season: string; score: number; activity_xp: number; medals: number;
@@ -42,7 +44,7 @@ export class RecognitionService {
   view(tenant: string, brand: string, player: string): RecognitionView | null {
     const prog = this.#d.loyalty.program(tenant, brand);
     if (!prog) return null;
-    const activity = Math.max(0, this.#d.loyalty.movements(tenant, player).filter((m) => m.season === prog.season && !WAGER.has(m.reason)).reduce((s, m) => s + m.points, 0));
+    const activity = Math.max(0, this.#d.loyalty.movements(tenant, player).filter((m) => m.season === prog.season && !wagerDerived(m.reason)).reduce((s, m) => s + m.points, 0));
     const medals = this.#d.medals.album(tenant, player).owned;
     const score = activity + medals * POINTS_PER_MEDAL;
     let idx = 0; RECOGNITION_LADDER.forEach((l, i) => { if (score >= l.threshold) idx = i; });

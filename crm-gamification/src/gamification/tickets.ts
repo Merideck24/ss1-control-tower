@@ -65,6 +65,13 @@ export class TicketService {
     this.#d.audit.record(tenant, `player:${player}`, 'tickets.spent', ref, { amount });
     return e;
   }
+  /** Devolución (p. ej. torneo cancelado): los boletos ya eran del jugador, así que no la frena el juego responsable. Idempotente por ref. */
+  refund(tenant: string, player: string, amount: number, reason: string, ref: string): TicketEntry | undefined {
+    if (!Number.isInteger(amount) || amount <= 0) return undefined;
+    const e = this.#post(tenant, player, amount, reason, `refund:${ref}`);
+    if (e) this.#d.audit.record(tenant, 'system', 'tickets.refunded', ref, { player, amount });
+    return e;
+  }
   restore(entries: TicketEntry[]): number {
     let n = 0;
     for (const e of entries) {

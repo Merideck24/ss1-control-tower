@@ -84,7 +84,9 @@ export class PolicyEngine {
   onAlert?: (a: { at: string; tenant_id: string; player_id: string; alert: string }) => void;
   constructor(clock: Clock) { this.#clock = clock; }
 
-  setPolicy(tenant_id: string, p: MarketPolicy): void { this.#policies.set(`${tenant_id}::${p.brand_id}::${p.market}`, p); }
+  /** Persistencia: cada política nueva o cambiada (aprobada por gobierno o sembrada). */
+  onSet?: (tenant_id: string, p: MarketPolicy) => void;
+  setPolicy(tenant_id: string, p: MarketPolicy): void { this.#policies.set(`${tenant_id}::${p.brand_id}::${p.market}`, p); this.onSet?.(tenant_id, p); }
   /** Políticas vigentes del tenant (una por marca y mercado). */
   listPolicies(tenant_id: string): MarketPolicy[] { return [...this.#policies].filter(([k]) => k.startsWith(`${tenant_id}::`)).map(([, p]) => p); }
   policyFor(profile: PlayerProfile): MarketPolicy | undefined {
@@ -146,8 +148,14 @@ export class PolicyEngine {
       if (!c) reasons.push(`no_marketing_consent:${channel}`);
       else if (!c.value) reasons.push(`marketing_consent_revoked:${channel}`);
     }
+    // C-7: con un ticket de soporte abierto no hay campañas (la atención va primero)
+    if (profile.support?.open.length) reasons.push('open_support_ticket');
+    // preferencia del jugador: «avisos de retos, regalos y temporada» desactivados → sin mensajes de marketing (los de servicio siguen)
+    if (channel && (profile.preferences?.value as Record<string, unknown> | undefined)?.notifications === false) reasons.push('player_notifications_off');
     if (incentive) {
       if (!policy.incentives_allowed) reasons.push('incentives_not_allowed_in_market');
+      // señal de vulnerabilidad reciente (30 días): ningún incentivo, igual que en retos, regalos y puntos
+      if (profile.risk && now.getTime() - Date.parse(profile.risk.occurred_at) < 30 * DAY) reasons.push('vulnerability_signal');
       if (policy.require_kyc_for_incentives && profile.kyc?.value !== 'verified') reasons.push('kyc_not_verified');
     }
     if (channel && req.surface !== 'onsite') {

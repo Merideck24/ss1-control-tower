@@ -16,6 +16,7 @@ import { attachGam, loadGam, PgGamStore } from './gamStore.ts';
 import { attachLedgers, PgLedgerStore, syncLedgers } from './ledgerStore.ts';
 import { PgAuditStore, PgEventStore, attachPersistence, rebuildFromStore } from './stores.ts';
 import { attachCanonical, loadCanonical, PgCanonicalStore } from './canonicalStore.ts';
+import { attachCatalog, attachPolicies, loadCatalog, loadPolicies, PgCatalogStore } from './catalogStore.ts';
 import { publisherFromEnv } from '../integration/busAdapters.ts';
 
 export type Booted = { db: Db; ops: PgOpsStore; flush: () => Promise<void>; tick: () => Promise<{ events: number; synced: number; woke: number }>; stop: () => Promise<void>; loaded: Awaited<ReturnType<typeof loadOps>>['counts']; events: number };
@@ -36,6 +37,10 @@ export async function bootWithDb(app: App, o: { role: OpsRole; tenants: string[]
   const gam = new PgGamStore(db);
   const gamLoaded = await loadGam(app, gam, o.tenants);
   const gamP = attachGam(app, gam);
+  // ruletas (con semillas), tienda, predicciones y canjes (migración 011)
+  const cat = new PgCatalogStore(db);
+  const catLoaded = await loadCatalog(app, cat, o.tenants);
+  const catP = attachCatalog(app, cat);
   // libros de XP y monedas: se cargan antes de los eventos, así un evento repetido no vuelve a sumar
   const ledgers = new PgLedgerStore(db), ledgerCursors = new Map<string, import('./ledgerStore.ts').Cursor>();
   const ledgerLoaded = await syncLedgers(app, ledgers, o.tenants, ledgerCursors);
@@ -47,11 +52,14 @@ export async function bootWithDb(app: App, o: { role: OpsRole; tenants: string[]
   app.outbox = { publisher: canonP.publisher, relays: o.role !== 'web', status: (t: string) => canon.status(t) };
   // el worker no crea recorridos: los recibe de la base (los publica la web)
   for (const t of o.tenants) { seedTenant(app, t, 'rumbawin', { journeys: o.role !== 'worker' }); app.policy.markRgFeedSynced(t); }
+  // políticas aprobadas: reemplazan a las sembradas por defecto; desde aquí cada cambio se guarda
+  const polLoaded = await loadPolicies(app, cat, o.tenants);
+  attachPolicies(app, { push: catP.pushPolicy });
   const seqs = new Map<string, number>();
   const r = await rebuildFromStore(app, events, o.tenants, seqs);
-  const flush = async () => { await persist.flush(); await opsP.flush(); await gamP.flush(); await ledgerP.flush(); await canonP.flush(); };
+  const flush = async () => { await persist.flush(); await opsP.flush(); await gamP.flush(); await ledgerP.flush(); await canonP.flush(); await catP.flush(); };
   await flush();
-  log(`PostgreSQL (${o.role}): ${r.events} eventos reconstruidos · ${loaded.counts.versions} versiones, ${loaded.counts.instances} instancias (${loaded.counts.waiting} en espera), ${loaded.counts.receipts} recibos${loaded.counts.interrupted ? ` · ${loaded.counts.interrupted} envíos interrumpidos pasan a «incierto»` : ''} · ${gamLoaded} registros de gamificación · ${ledgerLoaded} asientos de XP y monedas · ${canonLoaded} eventos canónicos (bus: ${canonP.publisher}) · auditoría desde #${last?.seq ?? 0}.`);
+  log(`PostgreSQL (${o.role}): ${r.events} eventos reconstruidos · ${loaded.counts.versions} versiones, ${loaded.counts.instances} instancias (${loaded.counts.waiting} en espera), ${loaded.counts.receipts} recibos${loaded.counts.interrupted ? ` · ${loaded.counts.interrupted} envíos interrumpidos pasan a «incierto»` : ''} · ${gamLoaded} registros de gamificación · ${catLoaded} del catálogo (ruletas, tienda, predicciones) · ${polLoaded} políticas guardadas · ${ledgerLoaded} asientos de XP y monedas · ${canonLoaded} eventos canónicos (bus: ${canonP.publisher}) · auditoría desde #${last?.seq ?? 0}.`);
   let busy = false;
   const tick = async () => {
     if (busy) return { events: 0, synced: 0, woke: 0 };

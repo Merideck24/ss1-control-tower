@@ -54,7 +54,9 @@ export type CanonicalEvent = {
 const KEEP = 2000;
 /** Campos personales que nunca viajan en el flujo canónico (aunque vengan enmascarados). */
 const PII = /email|phone|first_name|last_name|full_name|address|device|^ip$|document|birth/i;
-const scrub = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([k]) => !PII.test(k)));
+const scrubV = (v: unknown): unknown => Array.isArray(v) ? v.map(scrubV) : v && typeof v === 'object' ? scrub(v as Record<string, unknown>) : v;
+/** Filtra campos personales en todos los niveles (también en detalles anidados). */
+const scrub = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([k]) => !PII.test(k)).map(([k, v]) => [k, scrubV(v)]));
 
 export class CanonicalStream {
   #buf = new Map<string, CanonicalEvent[]>();

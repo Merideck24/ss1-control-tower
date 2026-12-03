@@ -68,11 +68,22 @@ export class RewardService {
   #gate?: RewardGate;
   setGate(g: RewardGate) { this.#gate = g; }
   #cap?: IncentiveCap;
-  setIncentiveCap(c: IncentiveCap) { this.#cap = c; }
-  /** Incentivos de apuesta otorgados (o en curso) al jugador en el mes calendario actual (hora de Bogotá). */
+  /** Otorgamientos confirmados que ya están en el perfil (eventos reward.granted, persistidos y compartidos entre procesos). */
+  #durable?: (tenant: string, player: string) => { grant_id: string; reward_type: string; granted_at: string }[];
+  setIncentiveCap(c: IncentiveCap, durable?: (tenant: string, player: string) => { grant_id: string; reward_type: string; granted_at: string }[]) { this.#cap = c; this.#durable = durable; }
+  /**
+   * Incentivos de apuesta del jugador en el mes calendario actual (hora de Bogotá). Une los confirmados del perfil
+   * (sobreviven al reinicio y los ve cualquier réplica, web o worker) con los de este proceso aún en curso.
+   */
   incentivesThisMonth(tenant: string, player: string) {
     const m = MONTHF.format(this.#clock.now());
-    return [...this.#grants.values()].filter((g) => g.tenant_id === tenant && g.player_id === player && g.status !== 'failed' && MONTHF.format(new Date(g.created_at)) === m && BETTING_INCENTIVES.has(this.item(tenant, g.reward_id)?.reward_type ?? '')).length;
+    const seen = new Set<string>();
+    for (const r of this.#durable?.(tenant, player) ?? []) if (BETTING_INCENTIVES.has(r.reward_type) && MONTHF.format(new Date(r.granted_at)) === m) seen.add(r.grant_id);
+    for (const g of this.#grants.values()) {
+      if (g.tenant_id !== tenant || g.player_id !== player || g.status === 'failed' || MONTHF.format(new Date(g.created_at)) !== m || !BETTING_INCENTIVES.has(this.item(tenant, g.reward_id)?.reward_type ?? '')) continue;
+      seen.add(g.status === 'confirmed' && g.reason ? g.reason : `local:${g.grant_id}`);
+    }
+    return seen.size;
   }
   #catalog = new Map<string, RewardItem>();
   #grants = new Map<string, Grant>(); // idempotency_key → grant

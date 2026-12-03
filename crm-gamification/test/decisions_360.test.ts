@@ -43,13 +43,13 @@ test('C-2: puntos de fidelidad separados del XP, canje con puntos y migración c
   assert.equal(app.loyalty.progress(T, 'rumbawin', 'q1').points, 620, 'el XP no cambia');
   // migración: vista previa, propuesta, segregación y ejecución idempotente
   const plan = (await call(app, 'GET', '/loyalty/points', 'crm_analyst')).body as { migration: { players: number; total_points: number; hash: string } };
-  assert.ok(plan.migration.players >= 1 && plan.migration.total_points >= 620);
+  assert.ok(plan.migration.players >= 1 && plan.migration.total_points >= 500);
   assert.equal((await call(app, 'POST', '/loyalty/points/migration/approve', 'approver', { hash: plan.migration.hash })).status, 422, 'sin propuesta');
   assert.equal((await call(app, 'POST', '/loyalty/points/migration/propose', 'tenant_admin', {}, 'ana@ss1')).status, 201);
   assert.equal((await call(app, 'POST', '/loyalty/points/migration/approve', 'approver', { hash: 'otro' }, 'beto@ss1')).status, 422, 'hash distinto');
   const ok = await call(app, 'POST', '/loyalty/points/migration/approve', 'approver', { hash: plan.migration.hash }, 'beto@ss1');
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
-  assert.equal(app.points.balance(T, 'q1'), 120 + 620, 'saldo de fidelidad migrado 1:1 (el XP queda igual)');
+  assert.equal(app.points.balance(T, 'q1'), 620, 'saldo de fidelidad unido 1:1 sin acreditar dos veces los 120 que ya eran puntos (el XP queda igual)');
   assert.equal(app.loyalty.progress(T, 'rumbawin', 'q1').points, 620);
   assert.equal(app.points.plan(T).players, 0, 'cada jugador se migra una vez');
   assert.ok(app.audit.list(T).some((a) => a.action === 'points.migrated'));
@@ -57,7 +57,7 @@ test('C-2: puntos de fidelidad separados del XP, canje con puntos y migración c
   app.store.saveItem({ id: 'qa', tenant_id: T }, { id: 's_qa_pts', name: 'Gorra QA', price_coins: 900, price_points: 600, stock: 2, per_player_limit: 1, reward: { physical: 'gorra' }, active: true });
   const red = await call(app, 'POST', '/gamification/store/redeem', 'support', { player_id: 'q1', item_id: 's_qa_pts', request_id: 'qr1', currency: 'points' });
   assert.equal((red.body as { status: string; currency: string }).currency, 'points');
-  assert.equal(app.points.balance(T, 'q1'), 140);
+  assert.equal(app.points.balance(T, 'q1'), 20);
   assert.equal((await call(app, 'POST', '/gamification/store/redeem', 'support', { player_id: 'q2', item_id: 's_qa_pts', request_id: 'qr2', currency: 'points' })).status, 422, 'puntos insuficientes');
 });
 

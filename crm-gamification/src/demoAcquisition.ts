@@ -187,7 +187,8 @@ export function seedAcquisitionHistory(app: App, tenant: string, days = 60, scal
  * se aplica también al reiniciar con PostgreSQL, porque la configuración no vive en la base. */
 export function seedSecondBrand(app: App, tenant: string) {
   const SECOND = 'rumbabet';
-  app.policy.setPolicy(tenant, { ...DEFAULT_POLICY, brand_id: SECOND, version: 'co-rumbabet-2026.11.1' });
+  // no pisa una política ya guardada (p. ej. un cambio aprobado por gobierno antes del reinicio)
+  if (!app.policy.listPolicies(tenant).some((x) => x.brand_id === SECOND)) app.policy.setPolicy(tenant, { ...DEFAULT_POLICY, brand_id: SECOND, version: 'co-rumbabet-2026.11.1' });
   app.loyalty.setProgram({ tenant_id: tenant, brand_id: SECOND, season: '2026-Q4', points_per_major_unit: 0.001, halfway_notice: true, notice_source: 'recognition', levels: [{ name: 'Bronce', threshold: 0 }, { name: 'Plata', threshold: 1000 }, { name: 'Oro', threshold: 5000 }] });
 }
 

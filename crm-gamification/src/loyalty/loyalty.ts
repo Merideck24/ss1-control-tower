@@ -15,6 +15,8 @@ export type Progress = { season: string; points: number; level: string; next_lev
 export class LoyaltyService {
   #programs = new Map<string, LoyaltyProgram>();
   #ledger: LedgerEntry[] = [];
+  #byPlayer = new Map<string, LedgerEntry[]>(); // tenant::player → asientos (consulta por jugador sin recorrer todo el libro)
+  #index(e: LedgerEntry) { const k = `${e.tenant_id}::${e.player_id}`; const a = this.#byPlayer.get(k); if (a) a.push(e); else this.#byPlayer.set(k, [e]); }
   #balances = new Map<string, number>(); // tenant::player::season → saldo acumulado
   #refs = new Set<string>();
   #notified = new Set<string>(); // tenant::player::season::level
@@ -60,7 +62,7 @@ export class LoyaltyService {
     this.#refs.add(`${e.tenant_id}::${e.ref}`);
     const before = this.progress(e.tenant_id, brand, e.player_id);
     const entry = { ...e, at: this.#clock.now().toISOString() };
-    this.#ledger.push(entry);
+    this.#ledger.push(entry); this.#index(entry);
     const bk = `${e.tenant_id}::${e.player_id}::${e.season}`;
     this.#balances.set(bk, (this.#balances.get(bk) ?? 0) + e.points);
     this.onAppend?.({ ...entry, brand_id: brand });
@@ -124,7 +126,7 @@ export class LoyaltyService {
     for (const e of entries) {
       const rk = `${e.tenant_id}::${e.ref}`;
       if (this.#refs.has(rk)) continue;
-      this.#refs.add(rk); this.#ledger.push({ ...e }); n++;
+      this.#refs.add(rk); const c = { ...e }; this.#ledger.push(c); this.#index(c); n++;
       const bk = `${e.tenant_id}::${e.player_id}::${e.season}`;
       this.#balances.set(bk, (this.#balances.get(bk) ?? 0) + e.points);
     }
@@ -141,5 +143,5 @@ export class LoyaltyService {
     return [...acc].map(([player_id, a]) => ({ player_id, points: a.points, at: a.at }));
   }
 
-  movements(tenant: string, player: string) { return this.#ledger.filter((e) => e.tenant_id === tenant && e.player_id === player); }
+  movements(tenant: string, player: string) { return [...(this.#byPlayer.get(`${tenant}::${player}`) ?? [])]; }
 }

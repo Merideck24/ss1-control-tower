@@ -15,7 +15,7 @@ import { ContestService } from './gamification/contests.ts';
 import { TicketService, TICKETS_PER_REWARD } from './gamification/tickets.ts';
 import { MedalService } from './gamification/medals.ts';
 import { SeasonPassService, XP_PER_TIER } from './gamification/seasonPass.ts';
-import { RecognitionService } from './gamification/recognition.ts';
+import { RecognitionService, wagerDerived } from './gamification/recognition.ts';
 import { PointsService } from './loyalty/points.ts';
 /** Fase 1b: estado del outbox del flujo canónico (solo con PostgreSQL) */
 export type OutboxInfo = { publisher: string; relays: boolean; status: (tenant: string) => Promise<{ stored: number; pending: number; published: number; retrying: number; next_attempt_at: string | null; last_error: string | null }> };
@@ -94,7 +94,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   // C-2: puntos de fidelidad canjeables, libro propio separado del XP
   const points = new PointsService({ clock, audit, loyalty, profile: (t, p) => ingestor.get(t, p), profiles: (t) => ingestor.all(t), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
   loyalty.listeners.push((x) => { points.onXp(x); });
-  const store = new StoreService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p), points });
+  const store = new StoreService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p), points, riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
   // Retos, logros y tarjetas compartibles, con aviso en tiempo real al jugador
   const BRAND_NAMES: Record<string, string> = { rumbawin: 'RumbaWin', rumbabet: 'RumbaBet' };
   const achievements = new AchievementService({ clock, audit, loyalty, realtime, brandName: (_t, b) => BRAND_NAMES[b] ?? b });
@@ -141,7 +141,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   loyalty.onLevelUp = (e) => ingestor.ingest(e);
   // C-1/C-5: escalera de reconocimiento (sube con actividad del CRM y medallas; el aviso del 50 % sale de aquí)
   recognition.onNotice = (e) => ingestor.ingest(e);
-  loyalty.listeners.push((x) => { if (x.points > 0 && !['bet.settled', 'bet.rollback'].includes(x.reason)) recognition.check(x.tenant_id, x.brand_id, x.player_id, x.ref); });
+  loyalty.listeners.push((x) => { if (x.points > 0 && !wagerDerived(x.reason)) recognition.check(x.tenant_id, x.brand_id, x.player_id, x.ref); });
   audit.listeners.push((e) => { if (e.action === 'medal.unlocked') { const b = ingestor.get(e.tenant_id, e.subject)?.brand_id; if (b) recognition.check(e.tenant_id, b, e.subject, `medal:${(e.details as { medal?: string }).medal}`); } });
 
   /** Rendimiento enriquecido con CRM (alcance) y Loyalty (nivel). */
@@ -199,7 +199,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   function abuseAll(tenant: string): AbuseAssessment[] {
     return performance.playerFacts(tenant).map((f) => abuse(tenant, f.player_id)!).filter(Boolean);
   }
-  rewards.setIncentiveCap((tenant, player) => { const p = ingestor.get(tenant, player); return p ? policy.policyFor(p)?.betting_incentives_per_month : undefined; });
+  rewards.setIncentiveCap((tenant, player) => { const p = ingestor.get(tenant, player); return p ? policy.policyFor(p)?.betting_incentives_per_month : undefined; }, (tenant, player) => ingestor.get(tenant, player)?.rewards ?? []);
   rewards.setGate((tenant, player) => {
     const a = abuse(tenant, player);
     return a && { multiplier: a.multiplier, reason: a.signals.map((s) => s.code).join(',') || (a.valuable ? 'valuable' : 'ok') };
@@ -224,7 +224,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
     const d = (e.details ?? {}) as Record<string, unknown>;
     const ev = AUDIT_CANON[e.action];
     if (ev) { const c = who(e.tenant_id, e.actor, e.subject, d); events.emit(e.tenant_id, ev, { origin: `audit:${e.seq}:${e.at}:${e.action}:${e.subject}`, customer_id: c, brand_id: brandOf(e.tenant_id, c), at: e.at, source: `ss1.crm.${e.action.split('.')[0]}`, payload: { action: e.action, subject: e.subject, ...d } }); }
-    if (e.action === 'store.redeemed' && d.status === 'fulfilled') { const c = who(e.tenant_id, e.actor, e.subject, d); const r = store.redemptions(e.tenant_id, c ?? undefined).find((x) => x.request_id === d.request_id); events.emit(e.tenant_id, 'loyalty.points.redeemed', { origin: `redeem:${d.request_id}`, customer_id: c, brand_id: brandOf(e.tenant_id, c), at: e.at, payload: { currency: 'coins', amount: r?.price ?? null, item_id: e.subject } }); }
+    if (e.action === 'store.redeemed' && d.status === 'fulfilled' && store.redemptions(e.tenant_id).find((x) => x.request_id === d.request_id)?.currency !== 'points') { const c = who(e.tenant_id, e.actor, e.subject, d); const r = store.redemptions(e.tenant_id, c ?? undefined).find((x) => x.request_id === d.request_id); events.emit(e.tenant_id, 'loyalty.points.redeemed', { origin: `redeem:${d.request_id}`, customer_id: c, brand_id: brandOf(e.tenant_id, c), at: e.at, payload: { currency: 'coins', amount: r?.price ?? null, item_id: e.subject } }); }
     // premios de torneos y concursos: un reward.issued por ganador pagado
     type Pay = { player_id: string; status: string; rank?: number; place?: number };
     const pays: Pay[] = e.action === 'tournament.results_approved' ? (games.tournament(e.tenant_id, e.subject)?.final?.payouts ?? []) : e.action === 'contest.winners_approved' ? (Array.isArray(d.payouts) ? d.payouts as Pay[] : []) : [];
@@ -242,10 +242,10 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
     events.emit(e.tenant_id, ev, { origin: `in:${e.event_id}`, customer_id: e.player_id, brand_id: e.brand_id, at: e.occurred_at, source: e.source, correlation_id: e.correlation_id, payload: { from: e.event_type, ...payload } });
     if (e.event_type === 'rg.status_changed' && pl.status === 'limited') events.emit(e.tenant_id, 'player.limit.updated', { origin: `in-limit:${e.event_id}`, customer_id: e.player_id, brand_id: e.brand_id, at: e.occurred_at, source: e.source, payload: { from: 'rg.status_changed', status: 'limited' } });
   });
-  points.listeners.push((x) => { if (x.amount > 0) events.emit(x.tenant_id, 'loyalty.points.earned', { origin: `pts:${x.ref}`, customer_id: x.player_id, brand_id: brandOf(x.tenant_id, x.player_id), at: x.at, payload: { currency: 'loyalty_points', points: x.amount, reason: x.reason } }); else events.emit(x.tenant_id, 'loyalty.points.redeemed', { origin: `pts:${x.ref}`, customer_id: x.player_id, brand_id: brandOf(x.tenant_id, x.player_id), at: x.at, payload: { currency: 'loyalty_points', amount: -x.amount, reason: x.reason } }); });
+  points.listeners.push((x) => { if (x.amount > 0) events.emit(x.tenant_id, 'loyalty.points.earned', { origin: `pts:${x.ref}`, customer_id: x.player_id, brand_id: brandOf(x.tenant_id, x.player_id), at: x.at, payload: { currency: 'loyalty_points', points: x.amount, reason: x.reason, kind: x.ref.startsWith('refund:') ? 'refund' : x.ref.startsWith('migration:') ? 'migration' : 'earn' } }); else events.emit(x.tenant_id, 'loyalty.points.redeemed', { origin: `pts:${x.ref}`, customer_id: x.player_id, brand_id: brandOf(x.tenant_id, x.player_id), at: x.at, payload: { currency: 'loyalty_points', amount: -x.amount, reason: x.reason } }); });
   loyalty.listeners.push((x) => { if (x.points > 0) events.emit(x.tenant_id, 'loyalty.points.earned', { origin: `xp:${x.ref}`, customer_id: x.player_id, brand_id: x.brand_id, at: x.at, payload: { currency: 'xp', points: x.points, reason: x.reason, season: x.season } }); });
   // C-6: torneos sin apuestas. XP de actividad (no apuestas, no premios de torneo para no realimentar), retos completados y aciertos
-  loyalty.listeners.push((x) => { if (x.points > 0 && !['bet.settled', 'bet.rollback'].includes(x.reason) && !x.reason.startsWith('tournament:')) games.onActivity(x.tenant_id, x.player_id, 'activity_xp', x.points, x.ref); });
+  loyalty.listeners.push((x) => { if (x.points > 0 && !wagerDerived(x.reason) && !x.reason.startsWith('tournament:')) games.onActivity(x.tenant_id, x.player_id, 'activity_xp', x.points, x.ref); });
   audit.listeners.push((e) => { if (e.action === 'challenge.completed') { const d = e.details as { challenge?: string; period?: string }; games.onActivity(e.tenant_id, e.subject, 'challenges_completed', 1, `${d.challenge}:${d.period}`); } });
   store.hitListeners.push((t, p, id) => games.onActivity(t, p, 'prediction_hits', 1, id));
   gamification.onStarted = (x) => events.emit(x.tenant, 'mission.started', { origin: `mission:${x.mission}:${x.player}`, customer_id: x.player, brand_id: brandOf(x.tenant, x.player), at: x.at, payload: { mission_id: x.mission } });

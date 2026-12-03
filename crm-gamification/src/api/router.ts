@@ -286,7 +286,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
     if (r0 === 'GET /events/canonical') {
       if (!can(actor, 'analytics.read')) return forbid('analytics.read');
       const outbox = app.outbox ? { publisher: app.outbox.publisher, relays_here: app.outbox.relays, ...(await app.outbox.status(T)) } : { publisher: 'memory', note: 'Sin PostgreSQL: el flujo vive en memoria y se publica directo en el bus en memoria.' };
-      return ok({ ...app.events.stats(T), outbox, items: app.events.list(T, { type: req.query.get('type') || undefined, customer: req.query.get('customer') || undefined, limit: Math.min(500, Number(req.query.get('limit')) || 100) }) });
+      return ok({ ...app.events.stats(T), outbox, items: app.events.list(T, { type: req.query.get('type') || undefined, customer: req.query.get('customer') || undefined, limit: Math.max(1, Math.min(500, Math.floor(Number(req.query.get('limit'))) || 100)) }) });
     }
     if ((r = m(/^GET \/players\/([\w-]+)\/route$/))) {
       if (!can(actor, 'players.read')) return forbid('players.read');
@@ -331,7 +331,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         grants: app.rewards.grants(T).filter((g) => g.player_id === p.player_id),
         gamification: { ...app.gamification.playerView(T, p.player_id),
           tournaments: app.games.tournaments(T).filter((t) => t.status === 'active' || t.status === 'finished').map((t) => { const st = app.games.standings(T, t.id); const me = st.find((x) => x.player_id === p.player_id); return { id: t.id, name: t.name, status: t.status, ends_at: t.ends_at, rank: me?.rank ?? null, score: me?.score ?? 0, participants: st.length }; }),
-          minigames: app.games.games(T).map((g) => ({ id: g.id, name: g.name, spins_left: app.games.spinsLeft(T, g.id, p.player_id) })),
+          minigames: app.games.games(T).filter((g) => g.status === 'active').map((g) => ({ id: g.id, name: g.name, spins_left: app.games.spinsLeft(T, g.id, p.player_id) })),
           coins: app.store.balance(T, p.player_id), coin_ledger: app.store.ledger(T, p.player_id).slice(-8), redemptions: app.store.redemptions(T, p.player_id),
           store: app.store.items(T).filter((i) => i.active).map((i) => ({ id: i.id, name: i.name, price_coins: i.price_coins, ...(i.price_points ? { price_points: i.price_points } : {}), stock: i.stock })), points: app.points.balance(T, p.player_id),
           predictions: app.store.predictions(T).map((x) => ({ id: x.id, name: x.name, question: x.question, options: x.options, closes_at: x.closes_at, status: x.status, resolved_option: x.resolved_option ?? null, reward: x.reward, my_pick: app.store.picks(T, x.id).get(p.player_id)?.option ?? null })) },
@@ -387,6 +387,27 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       if (!can(actor, 'journeys.draft')) return forbid('journeys.draft');
       return ok(app.games.saveTournament(actor, req.body as never), 201);
     }
+    // cerrar flujos: cancelar torneo (devuelve boletos), pausar ruleta, desactivar artículo, retirar la migración de puntos
+    if ((r = m(/^POST \/gamification\/tournaments\/([\w-]+)\/cancel$/))) {
+      if (!can(actor, 'journeys.pause')) return forbid('journeys.pause');
+      return ok(app.games.cancelTournament(actor, r[1], String(req.body.reason ?? '')));
+    }
+    if ((r = m(/^POST \/gamification\/minigames\/([\w-]+)\/approve$/))) {
+      if (!can(actor, 'journeys.approve')) return forbid('journeys.approve');
+      return ok(app.games.approveGame(actor, r[1]));
+    }
+    if ((r = m(/^POST \/gamification\/minigames\/([\w-]+)\/(pause|resume)$/))) {
+      if (!can(actor, 'alerts.configure')) return forbid('alerts.configure');
+      return ok(app.games.setGameStatus(actor, r[1], r[2] === 'pause' ? 'paused' : 'active'));
+    }
+    if ((r = m(/^POST \/gamification\/store\/items\/([\w-]+)\/(activate|deactivate)$/))) {
+      if (!can(actor, 'alerts.configure')) return forbid('alerts.configure');
+      return ok(app.store.setItemActive(actor, r[1], r[2] === 'activate'));
+    }
+    if (r0 === 'POST /loyalty/points/migration/cancel') {
+      if (!can(actor, 'rewards.reconcile')) return forbid('rewards.reconcile');
+      return ok(app.points.cancel(actor, String(req.body.reason ?? '')));
+    }
     if ((r = m(/^POST \/gamification\/tournaments\/([\w-]+)\/(activate|finalize|close|approve-results)$/))) {
       if (!app.games.tournament(T, r[1])) return { status: 404, body: { error: 'not_found', message: 'Torneo inexistente' } };
       // cerrar (finalize = nombre anterior) concilia y propone premios; aprobar resultados (otra persona) paga
@@ -430,6 +451,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
     // C-2: puntos de fidelidad canjeables (libro propio, separado del XP) y migración de saldos con doble control
     if ((r = m(/^GET \/players\/([\w-]+)\/points$/))) {
       if (!can(actor, 'players.read')) return forbid('players.read');
+      if (!app.ingestor.get(T, r[1])) return { status: 404, body: { error: 'not_found', message: 'Jugador inexistente en este tenant.' } };
       return ok({ balance: app.points.balance(T, r[1]), ledger: app.points.ledger(T, r[1]).slice(-20).reverse(), blocked: app.points.blocked(T, r[1]) });
     }
     if (r0 === 'GET /loyalty/points') {
@@ -470,7 +492,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
     if (r0 === 'POST /gamification/minigames') {
       // ruleta o caja de premios: probabilidades explícitas, opción sin premio y compra de bonificación solo donde el mercado la permita
       if (!can(actor, 'alerts.configure')) return forbid('alerts.configure');
-      return ok(app.games.saveGame(actor, req.body as never), 201);
+      return ok(app.games.saveGame(actor, req.body as never, { requireApproval: true }), 201);
     }
     if ((r = m(/^POST \/gamification\/minigames\/([\w-]+)\/(spin|rotate-seed)$/))) {
       if (r[2] === 'rotate-seed') { if (!can(actor, 'alerts.configure')) return forbid('alerts.configure'); return ok(app.games.rotateSeed(actor, r[1])); }
@@ -849,8 +871,9 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       if (!Object.keys(prefs).length) return { status: 422, body: { error: 'invalid_preferences', message: 'Indica reduce_motion, social o notifications (true o false).' } };
       const at = app.clock.now().toISOString();
       app.ingestor.ingest(ev(T, r[1], 'player.preference.updated', { preferences: prefs }, at, { event_id: `pref-${r[1]}-${Date.parse(at)}-${Object.keys(prefs).join('-')}`, source: 'ss1.crm.experience' }));
-      if (prefs.social === false) app.leaderboards.setHidden(T, r[1], true);
-      if (prefs.notifications !== undefined) app.loyalty.setOptOut(T, r[1], !prefs.notifications);
+      // lo social se refleja en la visibilidad de las clasificaciones (persistida); los avisos los aplica la política
+      // de marketing a partir de la preferencia guardada en el perfil (evento persistido): ya no desactivan toda la gamificación
+      if (prefs.social !== undefined) app.leaderboards.setHidden(T, r[1], !prefs.social);
       return ok({ preferences: app.ingestor.get(T, r[1])?.preferences?.value ?? {}, leaderboard_hidden: app.leaderboards.isHidden(T, r[1]), gamification_opt_out: app.loyalty.isOptedOut(T, r[1]) });
     }
     if ((r = m(/^POST \/players\/([\w-]+)\/pass\/([\w-]+)\/claim$/))) {

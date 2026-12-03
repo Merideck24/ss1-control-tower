@@ -14,13 +14,17 @@ test('Preferencias del jugador: guardan, se reflejan en el centro de juego y res
   const r = await call('POST', '/players/p1/experience-preferences', { reduce_motion: true, social: false, notifications: false });
   assert.equal(r.status, 200);
   const b = r.body as { preferences: Record<string, unknown>; leaderboard_hidden: boolean; gamification_opt_out: boolean };
-  assert.deepEqual([b.preferences.reduce_motion, b.preferences.social, b.leaderboard_hidden, b.gamification_opt_out], [true, false, true, true]);
+  assert.deepEqual([b.preferences.reduce_motion, b.preferences.social, b.preferences.notifications, b.leaderboard_hidden, b.gamification_opt_out], [true, false, false, true, false], 'los avisos no apagan toda la gamificación');
   const hub = (await call('GET', '/players/p1/hub')).body as { preferences: Record<string, unknown>; gamification_opt_out: boolean; stage: { key: string } };
   assert.equal(hub.preferences.reduce_motion, true);
-  assert.equal(hub.gamification_opt_out, true);
   assert.ok(hub.stage.key, 'el centro de juego trae la etapa de la ruta');
-  const back = (await call('POST', '/players/p1/experience-preferences', { notifications: true })).body as { gamification_opt_out: boolean };
-  assert.equal(back.gamification_opt_out, false, 'volver a activar los avisos');
+  const prof = app.ingestor.get(T, 'p1')!;
+  const d = app.policy.decide({ profile: prof, purpose: 'marketing', channel: 'inapp' });
+  assert.ok(d.reasons.includes('player_notifications_off'), 'sin avisos de marketing');
+  assert.equal(app.policy.decide({ profile: prof, purpose: 'service', channel: 'inapp' }).kind, 'allow', 'los de servicio siguen');
+  const back = (await call('POST', '/players/p1/experience-preferences', { notifications: true, social: true })).body as { leaderboard_hidden: boolean };
+  assert.equal(back.leaderboard_hidden, false, 'volver a activar lo social vuelve a mostrarlo en las clasificaciones');
+  assert.ok(!app.policy.decide({ profile: app.ingestor.get(T, 'p1')!, purpose: 'marketing', channel: 'inapp' }).reasons.includes('player_notifications_off'));
 });
 
 test('Ruleta: guardar desde la API valida la forma y exige permiso', async () => {

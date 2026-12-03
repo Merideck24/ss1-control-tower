@@ -20,16 +20,17 @@ import type { LoyaltyService } from './loyalty.ts';
 
 export type PointsEntry = { id: string; tenant_id: string; player_id: string; amount: number; reason: string; ref: string; at: string };
 type Deps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; profile: (t: string, p: string) => PlayerProfile | undefined; profiles: (t: string) => PlayerProfile[]; riskHold?: (t: string, p: string) => boolean };
-const WAGER = new Set(['bet.settled', 'bet.rollback']);
+import { wagerDerived } from '../gamification/recognition.ts';
 export const POINTS_PER_ACTIVITY_XP = 1;
 
+export type Proposal = { hash: string; by: string; at: string; season: string; rows: { player_id: string; points: number }[] };
 export type MigrationPlan = { tenant_id: string; season: string; players: number; total_points: number; already_migrated: number; rows: { player_id: string; points: number }[]; hash: string };
 
 export class PointsService {
   #d: Deps;
   #entries = new Map<string, PointsEntry[]>(); // tenant::player
   #refs = new Set<string>();
-  #proposals = new Map<string, { hash: string; by: string; at: string }>(); // tenant → migración propuesta
+  #proposals = new Map<string, Proposal>(); // tenant → migración propuesta (foto)
   onAppend?: (e: PointsEntry) => void;
   listeners: ((e: PointsEntry) => void)[] = [];
   constructor(d: Deps) { this.#d = d; }
@@ -53,7 +54,7 @@ export class PointsService {
   }
   /** Acumula por un asiento de XP (solo actividad del CRM). Idempotente por la ref del asiento. */
   onXp(x: { tenant_id: string; player_id: string; points: number; reason: string; ref: string }) {
-    if (x.points <= 0 || WAGER.has(x.reason) || this.blocked(x.tenant_id, x.player_id).length) return undefined;
+    if (x.points <= 0 || wagerDerived(x.reason) || this.blocked(x.tenant_id, x.player_id).length) return undefined;
     return this.#post(x.tenant_id, x.player_id, Math.floor(x.points * POINTS_PER_ACTIVITY_XP), `actividad: ${x.reason}`, `earn:${x.ref}`);
   }
   /** Canje (tienda). Idempotente por ref; nunca deja el saldo negativo. */
@@ -69,6 +70,12 @@ export class PointsService {
   refund(tenant: string, player: string, amount: number, reason: string, ref: string) { return this.#post(tenant, player, amount, reason, `refund:${ref}`); }
 
   // ---- migración de saldos (C-2) ----
+  /** Puntos que ya se ganaron por XP de actividad (no se vuelven a migrar). */
+  #earnedFromXp(tenant: string, player: string) { return this.ledger(tenant, player).filter((e) => e.ref.startsWith('earn:')).reduce((s, e) => s + e.amount, 0); }
+  /**
+   * Vista previa: saldo de fidelidad de la temporada (decisión C-2: se unen 1:1) menos lo que ya se convirtió en
+   * puntos por actividad, para no acreditar dos veces el mismo XP.
+   */
   plan(tenant: string): MigrationPlan {
     const players = this.#d.profiles(tenant);
     const rows: { player_id: string; points: number }[] = []; let already = 0; let season = '';
@@ -76,33 +83,50 @@ export class PointsService {
       const prog = this.#d.loyalty.program(tenant, p.brand_id); if (!prog) continue;
       season ||= prog.season;
       if (this.#refs.has(`${tenant}::migration:c2:${p.player_id}`)) { already++; continue; }
-      const bal = Math.floor(this.#d.loyalty.balance(tenant, p.player_id, prog.season));
+      const bal = Math.floor(this.#d.loyalty.balance(tenant, p.player_id, prog.season)) - this.#earnedFromXp(tenant, p.player_id);
       if (bal > 0) rows.push({ player_id: p.player_id, points: bal });
     }
     rows.sort((a, b) => a.player_id.localeCompare(b.player_id));
     return { tenant_id: tenant, season, players: rows.length, total_points: rows.reduce((s, r) => s + r.points, 0), already_migrated: already, rows, hash: sha256(JSON.stringify(rows)).slice(0, 16) };
   }
-  /** Propone la migración con la vista previa vigente (queda en la auditoría). */
+  /** Persistencia de la propuesta (foto de la vista previa); null al retirarla o ejecutarla. */
+  onProposal?: (tenant: string, p: Proposal | null) => void;
+  /**
+   * Propone la migración: guarda una FOTO de la vista previa (jugadores y montos) con su hash. Lo que se aprueba es
+   * esa foto, así que las apuestas que llegan entre la propuesta y la aprobación no la invalidan.
+   */
   propose(actor: { id: string; tenant_id: string }) {
     const pl = this.plan(actor.tenant_id);
     if (!pl.players) throw new DomainError('nothing_to_migrate', 'No hay saldos pendientes de migrar.');
-    this.#proposals.set(actor.tenant_id, { hash: pl.hash, by: actor.id, at: this.#d.clock.now().toISOString() });
+    const pr: Proposal = { hash: pl.hash, by: actor.id, at: this.#d.clock.now().toISOString(), season: pl.season, rows: pl.rows };
+    this.#proposals.set(actor.tenant_id, pr);
+    this.onProposal?.(actor.tenant_id, pr);
     this.#d.audit.record(actor.tenant_id, actor.id, 'points.migration_proposed', pl.season, { players: pl.players, total_points: pl.total_points, hash: pl.hash });
     return { ...pl, rows: pl.rows.slice(0, 50), proposed_by: actor.id };
   }
-  proposal(tenant: string) { return this.#proposals.get(tenant) ?? null; }
-  /** Aprueba y ejecuta (otra persona). Verifica que la vista previa no cambió. Idempotente por jugador. */
+  proposal(tenant: string) { const p = this.#proposals.get(tenant); return p ? { hash: p.hash, by: p.by, at: p.at, season: p.season, players: p.rows.length, total_points: p.rows.reduce((s, r) => s + r.points, 0) } : null; }
+  restoreProposal(tenant: string, p: Proposal | null) { if (p && Array.isArray(p.rows)) this.#proposals.set(tenant, p); }
+  /** Retira la propuesta; se puede volver a proponer. */
+  cancel(actor: { id: string; tenant_id: string }, reason = '') {
+    const pr = this.#proposals.get(actor.tenant_id);
+    if (!pr) throw new DomainError('no_proposal', 'No hay una migración propuesta.');
+    this.#proposals.delete(actor.tenant_id);
+    this.onProposal?.(actor.tenant_id, null);
+    this.#d.audit.record(actor.tenant_id, actor.id, 'points.migration_cancelled', pr.hash, { proposed_by: pr.by, reason });
+    return { cancelled: true, hash: pr.hash };
+  }
+  /** Aprueba y ejecuta la foto propuesta (otra persona, con el hash de esa foto). Idempotente por jugador. */
   approve(actor: { id: string; tenant_id: string }, hash: string) {
     const pr = this.#proposals.get(actor.tenant_id);
     if (!pr) throw new DomainError('no_proposal', 'Primero propón la migración.');
     if (pr.by === actor.id) throw new DomainError('segregation_of_duties', 'Quien propone la migración no la aprueba.');
-    const pl = this.plan(actor.tenant_id);
-    if (pl.hash !== hash || pr.hash !== hash) throw new DomainError('plan_changed', 'Los saldos cambiaron desde la vista previa: vuelve a proponer la migración.');
-    let n = 0;
-    for (const r of pl.rows) if (this.#post(actor.tenant_id, r.player_id, r.points, `migración C-2 desde el saldo de fidelidad ${pl.season}`, `migration:c2:${r.player_id}`)) n++;
+    if (pr.hash !== hash) throw new DomainError('plan_changed', 'El hash no corresponde a la migración propuesta.');
+    let n = 0, total = 0;
+    for (const r of pr.rows) if (this.#post(actor.tenant_id, r.player_id, r.points, `migración C-2 desde el saldo de fidelidad ${pr.season}`, `migration:c2:${r.player_id}`)) { n++; total += r.points; }
     this.#proposals.delete(actor.tenant_id);
-    this.#d.audit.record(actor.tenant_id, actor.id, 'points.migrated', pl.season, { players: n, total_points: pl.total_points, hash, proposed_by: pr.by });
-    return { migrated: n, total_points: pl.total_points, hash, season: pl.season };
+    this.onProposal?.(actor.tenant_id, null);
+    this.#d.audit.record(actor.tenant_id, actor.id, 'points.migrated', pr.season, { players: n, total_points: total, hash, proposed_by: pr.by });
+    return { migrated: n, total_points: total, hash, season: pr.season };
   }
 
   restore(entries: PointsEntry[]): number {

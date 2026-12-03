@@ -12,8 +12,9 @@ import type { PolicyEngine } from '../policy/policyEngine.ts';
 import type { PlayerProfile } from '../profile/projection.ts';
 import type { RewardService } from '../rewards/rewards.ts';
 import { DomainError, type Clock } from '../shared/util.ts';
+import { rgIneligibility } from './safeguards.ts';
 
-type Deps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; policy: PolicyEngine; profile: (t: string, p: string) => PlayerProfile | undefined; points?: import('../loyalty/points.ts').PointsService };
+type Deps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; policy: PolicyEngine; profile: (t: string, p: string) => PlayerProfile | undefined; points?: import('../loyalty/points.ts').PointsService; riskHold?: (t: string, p: string) => boolean };
 const blocked = (d: Deps, p: PlayerProfile | undefined) => !p || d.loyalty.isOptedOut(p.tenant_id, p.player_id) || (!!p.rg && p.rg.value !== 'none');
 
 export type CoinEntry = { id: string; player_id: string; amount: number; reason: string; ref: string; at: string };
@@ -21,6 +22,7 @@ export type CoinEntry = { id: string; player_id: string; amount: number; reason:
 export type StoreItem = { id: string; tenant_id: string; name: string; price_coins: number; price_points?: number; stock: number; per_player_limit: number; reward: { reward_id?: string; xp?: number; physical?: string }; active: boolean };
 export type Redemption = { request_id: string; tenant_id: string; player_id: string; item_id: string; price: number; currency?: 'coins' | 'points'; status: 'fulfilled' | 'refunded'; reason?: string; at: string };
 
+export type PickRow = { tenant_id: string; prediction_id: string; player_id: string; option: string; at: string };
 export type Prediction = {
   id: string; tenant_id: string; brand_id: string; name: string; question: string; options: string[]; closes_at: string;
   reward: { coins?: number; xp?: number }; status: 'open' | 'resolved'; created_by: string; resolved_option?: string; resolved_by?: string; payouts?: number;
@@ -91,7 +93,26 @@ export class StoreService {
     const out = { ...structuredClone(it), tenant_id: actor.tenant_id };
     this.#items.set(`${actor.tenant_id}::${it.id}`, out);
     this.#d.audit.record(actor.tenant_id, actor.id, 'store.item_saved', it.id, { price: it.price_coins, stock: it.stock });
+    this.onCatalog?.({ items: [structuredClone(out)] });
     return out;
+  }
+  /** Persistencia del catálogo: artículos (con su stock), predicciones, elecciones y canjes. */
+  onCatalog?: (x: { items?: StoreItem[]; predictions?: Prediction[]; picks?: PickRow[]; redemptions?: Redemption[] }) => void;
+  /** Activar o desactivar un artículo: desactivado no se ofrece ni se canjea; los canjes hechos no cambian. */
+  setItemActive(actor: { id: string; tenant_id: string }, id: string, active: boolean) {
+    const it = this.#items.get(`${actor.tenant_id}::${id}`);
+    if (!it) throw new DomainError('not_found', id);
+    if (it.active === active) return it;
+    it.active = active;
+    this.#d.audit.record(actor.tenant_id, actor.id, active ? 'store.item_activated' : 'store.item_deactivated', id, {});
+    this.onCatalog?.({ items: [structuredClone(it)] });
+    return it;
+  }
+  restoreCatalog(tenant: string, x: { items: StoreItem[]; predictions: Prediction[]; picks: PickRow[]; redemptions: Redemption[] }) {
+    for (const i of x.items) this.#items.set(`${tenant}::${i.id}`, structuredClone(i));
+    for (const p of x.predictions) this.#predictions.set(`${tenant}::${p.id}`, structuredClone(p));
+    for (const k of x.picks) { const m = this.#picks.get(`${tenant}::${k.prediction_id}`) ?? new Map(); m.set(k.player_id, { option: k.option, at: k.at }); this.#picks.set(`${tenant}::${k.prediction_id}`, m); }
+    for (const r of x.redemptions) this.#redemptions.set(`${tenant}|${r.request_id}`, structuredClone(r));
   }
   items(tenant: string) { return [...this.#items.values()].filter((i) => i.tenant_id === tenant); }
   redemptions(tenant: string, player?: string) { return [...this.#redemptions.values()].filter((r) => r.tenant_id === tenant && (!player || r.player_id === player)); }
@@ -115,7 +136,9 @@ export class StoreService {
       const item = this.#items.get(`${tenant}::${itemId}`);
       const p = this.#d.profile(tenant, player);
       if (!item || !item.active) throw new DomainError('not_found', itemId);
-      if (blocked(this.#d, p)) throw new DomainError('not_eligible', 'jugador con gamificación desactivada o restricción de juego responsable');
+      // canje (monedas o puntos): mismas salvaguardas que retos y regalos, y ANTES de reservar stock
+      const why = p ? rgIneligibility({ loyalty: this.#d.loyalty, riskHold: this.#d.riskHold }, p, this.#d.clock.now().toISOString()) : ['player_not_found'];
+      if (why.length) throw new DomainError('not_eligible', `Jugador no elegible para canjear ahora: ${why.join(', ')}.`);
       if (item.stock <= 0) throw new DomainError('out_of_stock', 'sin stock');
       const usePoints = o.currency === 'points';
       if (usePoints && !(item.price_points && this.#d.points)) throw new DomainError('no_points_price', 'Este artículo no se canjea con puntos.');
@@ -136,6 +159,7 @@ export class StoreService {
       if (status === 'refunded') { item.stock += 1; if (usePoints) this.#d.points!.refund(tenant, player, item.price_points!, `reembolso:${itemId}`, requestId); else this.#post(tenant, player, item.price_coins, `reembolso:${itemId}`, `refund:${requestId}`); }
       const r: Redemption = { request_id: requestId, tenant_id: tenant, player_id: player, item_id: itemId, price: usePoints ? item.price_points! : item.price_coins, ...(usePoints ? { currency: 'points' as const } : {}), status, ...(reason ? { reason } : {}), at: this.#d.clock.now().toISOString() };
       this.#redemptions.set(key, r);
+      this.onCatalog?.({ items: [structuredClone(item)], redemptions: [structuredClone(r)] });
       this.#d.audit.record(tenant, `player:${player}`, 'store.redeemed', itemId, { status, reason: reason ?? null, request_id: requestId });
       return r;
     });
@@ -148,6 +172,7 @@ export class StoreService {
     const out: Prediction = { ...structuredClone(pr), tenant_id: actor.tenant_id, status: 'open', created_by: actor.id };
     this.#predictions.set(`${actor.tenant_id}::${pr.id}`, out);
     this.#d.audit.record(actor.tenant_id, actor.id, 'prediction.saved', pr.id, {});
+    this.onCatalog?.({ predictions: [structuredClone(out)] });
     return out;
   }
   /** acierto en una predicción (torneos por aciertos, C-6) */
@@ -162,7 +187,9 @@ export class StoreService {
     if (blocked(this.#d, this.#d.profile(tenant, player))) throw new DomainError('not_eligible', 'jugador no elegible');
     const m = this.#picks.get(`${tenant}::${id}`) ?? new Map(); this.#picks.set(`${tenant}::${id}`, m);
     if (m.has(player)) throw new DomainError('already_picked', 'la elección no se puede cambiar');
-    m.set(player, { option, at: this.#d.clock.now().toISOString() });
+    const at = this.#d.clock.now().toISOString();
+    m.set(player, { option, at });
+    this.onCatalog?.({ picks: [{ tenant_id: tenant, prediction_id: id, player_id: player, option, at }] });
     return { player_id: player, option };
   }
   resolve(actor: { id: string; tenant_id: string }, id: string, option: string): Prediction {
@@ -183,6 +210,7 @@ export class StoreService {
     }
     pr.status = 'resolved'; pr.resolved_option = option; pr.resolved_by = actor.id; pr.payouts = payouts;
     this.#d.audit.record(actor.tenant_id, actor.id, 'prediction.resolved', id, { option, payouts });
+    this.onCatalog?.({ predictions: [structuredClone(pr)] });
     return pr;
   }
 }

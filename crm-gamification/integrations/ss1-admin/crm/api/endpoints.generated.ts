@@ -209,6 +209,16 @@ export const CRM_ENDPOINTS = {
   getLeaderboardsTypeBoardId: { method: 'GET', path: '/leaderboards/{type}/{board_id}', params: ['type', 'board_id'] as const, query: ['page', 'size'] as const } as Op<{ type: 'tournament' | 'challenge' | 'season'; board_id: string }>,
   /** Mini-juegos · alcance journeys:read */
   getGamificationMinigames: { method: 'GET', path: '/gamification/minigames', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Cancelar torneo sin resultados (motivo; devuelve los boletos de entrada) */
+  postGamificationTournamentsTournamentIdCancel: { method: 'POST', path: '/gamification/tournaments/{tournament_id}/cancel', params: ['tournament_id'] as const, query: [] as const } as Op<{ tournament_id: string }>,
+  /** Aprobar una ruleta nueva (otra persona) */
+  postGamificationMinigamesGameIdApprove: { method: 'POST', path: '/gamification/minigames/{game_id}/approve', params: ['game_id'] as const, query: [] as const } as Op<{ game_id: string }>,
+  /** Pausar o reanudar una ruleta */
+  postGamificationMinigamesGameIdStateAction: { method: 'POST', path: '/gamification/minigames/{game_id}/{state_action}', params: ['game_id', 'state_action'] as const, query: [] as const } as Op<{ game_id: string; state_action: 'pause' | 'resume' }>,
+  /** Activar o desactivar un artículo de la tienda */
+  postGamificationStoreItemsItemIdAction: { method: 'POST', path: '/gamification/store/items/{item_id}/{action}', params: ['item_id', 'action'] as const, query: [] as const } as Op<{ item_id: string; action: 'activate' | 'deactivate' }>,
+  /** Retirar la migración propuesta (se puede volver a proponer) */
+  postLoyaltyPointsMigrationCancel: { method: 'POST', path: '/loyalty/points/migration/cancel', params: [] as const, query: [] as const } as Op<{  }>,
   /** Guardar ruleta o caja de premios (probabilidades, giros gratis y con boletos, alternativa a la compra de bonificación) */
   postGamificationMinigames: { method: 'POST', path: '/gamification/minigames', params: [] as const, query: [] as const } as Op<{  }>,
   /** Verificar resultados con la semilla revelada · alcance journeys:read */

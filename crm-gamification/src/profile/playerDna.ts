@@ -32,14 +32,18 @@ export function playerDna(app: App, tenant: string, p: PlayerProfile, access: Dn
   const receipts = app.channels.receipts(tenant, p.player_id);
   const grants = app.rewards.grants(tenant).filter((g) => g.player_id === p.player_id);
   const products = p.timeline.filter((t) => t.event_type === 'bet.settled').length;
-  const restricted = !p.rg || p.rg.value !== 'none';
+  // «con restricción» también si hay caso abierto o señal reciente (sin decir cuál, salvo con permiso de juego responsable)
+  const restricted = !p.rg || p.rg.value !== 'none' || route.stage === 'pausa_jr';
   const openCase = app.risk.cases(tenant).find((c) => c.player_id === p.player_id && c.status !== 'closed');
   const life = lifecycleOf(p, now);
   const persona = (() => { const id = app.personas(tenant).assignment.get(p.player_id); return id ? app.personas(tenant).personas.find((x) => x.id === id)?.name ?? null : null; })();
 
   // rasgos explicables: cada uno con el dato que lo sostiene
+  // sin permiso de juego responsable, los motivos de protección se resumen (no se dice si es restricción, caso o señal)
+  const RG_CODE = /^(rg_|vulnerability_signal|rg_risk_case_open|risk)/;
+  const mask = (xs: string[]) => access.protection ? xs : [...new Set(xs.map((x) => (RG_CODE.test(x) ? 'protección del jugador' : x)))];
   const traits = [
-    { label: `Etapa: ${route.label}`, why: route.reasons.join('; ') },
+    { label: `Etapa: ${access.protection || route.stage !== 'pausa_jr' ? route.label : 'Pausa por protección'}`, why: mask(route.reasons).join('; ') },
     { label: `Ciclo de vida: ${LIFECYCLE_LABELS[life]}`, why: 'Calculado desde la actividad propia (apuestas y depósitos) en las ventanas de 14 y 30 días.' },
     ...(route.mechanics_used.length ? [{ label: `Usa: ${route.mechanics_used.join(', ')}`, why: 'Participación registrada en las mecánicas de gamificación.' }] : []),
     { label: `Canales de marketing permitidos: ${Object.entries(decisions).filter(([, d]) => d.kind === 'allow').map(([c]) => c).join(', ') || 'ninguno'}`, why: 'Decisión del servicio de políticas: consentimiento, topes, horario y juego responsable.' },
@@ -55,9 +59,9 @@ export function playerDna(app: App, tenant: string, p: PlayerProfile, access: Dn
       kyc: p.kyc ? { status: p.kyc.value, source: p.kyc.source, as_of: p.kyc.occurred_at } : { status: 'pending', source: null, as_of: null },
       account_status: p.rg?.value === 'self_excluded' ? 'autoexcluida' : restricted ? 'con restricción' : 'activa', last_login: p.last_login ?? null, email_masked: p.email_masked?.value ?? null },
     consent: { consents: Object.fromEntries(Object.entries(p.consents).map(([k, v]) => [k, { granted: v!.value, source: v!.source, as_of: v!.occurred_at }])),
-      marketing_channels: Object.fromEntries(Object.entries(decisions).map(([c, d]) => [c, { decision: d.kind, reasons: d.reasons, policy_version: d.policy_version }])),
-      incentives: { decision: incentive.kind, reasons: incentive.reasons }, preferences: p.preferences?.value ?? {} },
-    journey: { stage: route.stage, label: route.label, lifecycle: life, reasons: route.reasons, definition: route.definition, next_actions: route.actions },
+      marketing_channels: Object.fromEntries(Object.entries(decisions).map(([c, d]) => [c, { decision: d.kind, reasons: mask(d.reasons), policy_version: d.policy_version }])),
+      incentives: { decision: incentive.kind, reasons: mask(incentive.reasons) }, preferences: p.preferences?.value ?? {} },
+    journey: { stage: route.stage, label: route.label, lifecycle: life, reasons: mask(route.reasons), definition: route.definition, next_actions: route.actions.map((a) => (a.blocked_by ? { ...a, blocked_by: mask(a.blocked_by), why: access.protection ? a.why : a.why.replace(/Protección: .*/, 'Protección del jugador') } : access.protection ? a : { ...a, why: a.why.replace(/Protección: .*/, 'Protección del jugador') })) },
     gamification: {
       xp: lv ? { level: lv.level, points: lv.points, next_level: lv.next_level, percent_to_next: lv.percent_to_next, season } : null,
       pass: { tier: pass.tier, xp: pass.xp, claimable: pass.claimable },

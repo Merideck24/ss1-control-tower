@@ -83,7 +83,8 @@ test('C-2: el libro de puntos se persiste y sobrevive al reinicio (migración in
   const { app, clock } = world();
   const l = attachLedgers(app, ledgers);
   onboard(app, clock, 'pp1');
-  app.loyalty.award(T, 'rumbawin', 'pp1', 75, 'challenge:qa', 'pp-1');
+  app.loyalty.award(T, 'rumbawin', 'pp1', 75, 'challenge:qa', 'pp-1'); // 75 puntos por actividad
+  app.ingestor.ingest(ev(T, 'pp1', 'bet.settled', { bet_id: 'pp-b', stake: { amount_minor: 7_500_000, currency: 'COP' }, product: 'casino' }, clock.now().toISOString())); // 75 de saldo por apuestas: lo que se migra
   app.points.propose({ id: 'ana@ss1', tenant_id: T });
   app.points.approve({ id: 'beto@ss1', tenant_id: T }, app.points.plan(T).hash);
   await l.flush();
@@ -105,4 +106,52 @@ test('Fase 1b: un ciclo del relé vacía un atraso grande por lotes (1.200 event
   const r = await c.relay([T]);
   assert.equal(r.published, 1200, 'tres lotes de 500 en un solo ciclo');
   assert.equal((await store.status(T)).pending, 0);
+});
+
+test('Catálogo (migración 011): ruletas con semillas, tienda con stock, predicciones, elecciones y canjes sobreviven al reinicio', { skip }, async () => {
+  const { attachCatalog, loadCatalog, PgCatalogStore } = await import('../src/persistence/catalogStore.ts');
+  const store = new PgCatalogStore(db);
+  const { app, clock } = world();
+  const c = attachCatalog(app, store);
+  onboard(app, clock, 'k1');
+  const A = { id: 'ana@ss1', tenant_id: T };
+  app.games.saveGame(A, { id: 'g_cat', brand_id: 'rumbawin', name: 'Cat', kind: 'wheel', spins_per_day: 1, prizes: [{ id: 'n', label: 'Nada', weight: 1, prize: {} }] } as never);
+  app.games.setGameStatus(A, 'g_cat', 'paused');
+  const commit = app.games.seeds(T, 'g_cat').at(-1)!.commit;
+  app.store.saveItem(A, { id: 's_cat', name: 'Cat', price_coins: 1, stock: 3, per_player_limit: 1, reward: { physical: 'x' }, active: true });
+  app.store.adjust(A, 'k1', 5, 'saldo de prueba', 'cat-c');
+  const red = await app.store.redeem(T, 'k1', 's_cat', 'cat-r1');
+  app.store.savePrediction(A, { id: 'p_cat', brand_id: 'rumbawin', name: 'Cat', question: '¿?', options: ['A', 'B'], closes_at: new Date(clock.now().getTime() + 86_400_000).toISOString(), reward: { coins: 1 } } as never);
+  app.store.pick(T, 'p_cat', 'k1', 'B');
+  await c.flush();
+  const w2 = world();
+  await loadCatalog(w2.app, store, [T]);
+  const g = w2.app.games.game(T, 'g_cat')!;
+  assert.deepEqual([g.status, w2.app.games.seeds(T, 'g_cat').at(-1)!.commit], ['paused', commit], 'estado y semilla vigente (mismo compromiso)');
+  assert.equal(w2.app.games.seeds(T, 'g_cat').at(-1)!.seed, null, 'la semilla vigente no se expone');
+  const it = w2.app.store.items(T).find((i) => i.id === 's_cat')!;
+  assert.equal(it.stock, 2, 'stock tras el canje');
+  assert.equal(red.status, 'fulfilled');
+  assert.equal(w2.app.store.redemptions(T, 'k1').length, 1, 'el canje cuenta para el tope por jugador');
+  assert.equal(w2.app.store.picks(T, 'p_cat').get('k1')?.option, 'B');
+});
+
+test('Políticas por mercado y propuesta de migración sobreviven al reinicio (hallazgos 3 y 14)', { skip }, async () => {
+  const { attachCatalog, attachPolicies, loadCatalog, loadPolicies, PgCatalogStore } = await import('../src/persistence/catalogStore.ts');
+  const store = new PgCatalogStore(db);
+  const { app, clock } = world();
+  const c = attachCatalog(app, store); attachPolicies(app, { push: c.pushPolicy });
+  const pol = app.policy.listPolicies(T).find((p) => p.brand_id === 'rumbawin')!;
+  app.policy.setPolicy(T, { ...pol, betting_incentives_per_month: 3, version: 'co-qa-2' });
+  onboard(app, clock, 'mm1');
+  app.ingestor.ingest(ev(T, 'mm1', 'bet.settled', { bet_id: 'mm-b', stake: { amount_minor: 9_000_000, currency: 'COP' }, product: 'casino' }, clock.now().toISOString()));
+  const pr = app.points.propose({ id: 'ana@ss1', tenant_id: T });
+  await c.flush();
+  const w2 = world(); // seedTenant vuelve a poner la política por defecto…
+  await loadCatalog(w2.app, store, [T]);
+  await loadPolicies(w2.app, store, [T]); // …y la aprobada la reemplaza
+  const p2 = w2.app.policy.listPolicies(T).find((p) => p.brand_id === 'rumbawin')!;
+  assert.deepEqual([p2.betting_incentives_per_month, p2.version], [3, 'co-qa-2']);
+  assert.equal(w2.app.points.proposal(T)?.hash, pr.hash, 'la propuesta sigue');
+  assert.equal(w2.app.points.approve({ id: 'beto@ss1', tenant_id: T }, pr.hash).migrated, pr.players, 'se aprueba en otro proceso');
 });
