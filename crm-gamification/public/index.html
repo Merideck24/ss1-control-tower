@@ -62,7 +62,8 @@
   /* Layout: menú lateral fijo + contenido */
   .layout { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; }
   .sidebar { position: sticky; top: 0; height: 100vh; background: var(--panel); box-shadow: var(--shadow); display: flex; flex-direction: column; z-index: 20; }
-  .brandbar { display: flex; align-items: center; justify-content: center; padding: 18px 16px 10px; }
+  .brandbar { display: flex; align-items: center; justify-content: center; padding: 18px 16px 10px; width: 100%; background: none; border: 0; border-radius: 0; box-shadow: none; cursor: pointer; }
+  .brandbar:hover { filter: none; box-shadow: none; opacity: .85; }
   .brandbar img { width: 170px; height: auto; display: block; }
   .sidebar .section { padding: 14px 28px 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   nav#tabs { display: flex; flex-direction: column; gap: 4px; padding: 4px 14px 16px; overflow-y: auto; }
@@ -323,7 +324,7 @@
 <a class="skip" href="#view" onclick="event.preventDefault(); const v = document.getElementById('view'); v.tabIndex = -1; v.focus();">Saltar al contenido</a>
 <div class="layout">
   <aside class="sidebar" aria-label="Navegación principal">
-    <div class="brandbar"><img src="brand/ss1-logo.webp" alt="SS1 SyssoftOne" width="170" height="80"></div>
+    <button type="button" class="brandbar" id="homeLogo" aria-label="SS1 SyssoftOne · ir al inicio (Control Tower)" title="Ir al inicio"><img src="brand/ss1-logo.webp" alt="" width="170" height="80"></button>
     <div class="section">CRM y gamificación</div>
     <nav id="tabs" aria-label="Secciones del CRM"></nav>
     <div class="foot">Datos sintéticos de demostración. No son cifras reales. En la demo el rol se elige arriba y viaja en la URL; integrado, lo decide el admin de SS1 según los permisos del usuario.
@@ -2825,6 +2826,8 @@ $('#role').onchange = () => { setRoute(); boot(); };
   apply(th); $('#theme').value = th;
   $('#theme').onchange = () => { const v = $('#theme').value; apply(v); try { localStorage.setItem('crm-theme', v); } catch { /* sin almacenamiento */ } }; })();
 $('#brand').onchange = () => { setRoute(); show(); };
+/** el logo vuelve a la pantalla de inicio (Control Tower), igual que su botón del menú */
+$('#homeLogo').onclick = () => document.querySelector('#tabs [data-k="tower"]')?.click();
 // atrás / adelante del navegador: vuelve a la pantalla (y al rol o tenant) de esa entrada
 window.addEventListener('popstate', () => {
   const before = [$('#role').value, $('#tenant').value];
