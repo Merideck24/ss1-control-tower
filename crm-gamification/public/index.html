@@ -43,6 +43,14 @@
   }
   .funnel { margin: 8px 0; } .funnel-t td, .funnel-t th { padding: 4px 8px; } .fbar { display: inline-block; height: 8px; width: var(--w); max-width: 120px; background: var(--brand); border-radius: 4px; margin-right: 6px; vertical-align: middle; transition: width .4s ease; }
   .linkish { background: none; border: 0; color: var(--brand); text-decoration: underline; padding: 0; cursor: pointer; font: inherit; }
+  .jnode.sim-path .jbody { outline: 3px solid var(--gold, #d4a72c); outline-offset: 2px; }
+  .jnode.sim-blocked .jbody { outline: 3px dashed #e5484d; }
+  .jnode .simno { position: absolute; top: -10px; left: -10px; z-index: 2; background: var(--gold, #d4a72c); color: #111; border-radius: 50%; width: 22px; height: 22px; font: 700 12px/22px system-ui; text-align: center; }
+  #blist { padding-left: 22px; margin: 8px 0; } #blist li { margin: 4px 0; } #blist li[aria-current="true"] > button { font-weight: 700; }
+  #blist li.sim-path { border-left: 3px solid var(--gold, #d4a72c); padding-left: 6px; } #blist li.err > button { color: #ff8a8a; }
+  .simsteps li { margin: 6px 0; } .simsteps li.sim-blocked { border-left: 3px solid #e5484d; padding-left: 6px; } .simsteps li.sim-deferred { border-left: 3px solid #d4a72c; padding-left: 6px; }
+  .bexplain { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0 0 8px; font-size: 13px; } .bexplain dt { font-weight: 700; } .bexplain dd { margin: 0; }
+  @media (prefers-reduced-motion: no-preference) { .jnode.sim-path .jbody { animation: simpulse .6s ease-out 1; } @keyframes simpulse { from { outline-offset: 8px; } to { outline-offset: 2px; } } }
   .stepper { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0; margin: 10px 0; }
   .stepper li[aria-current="step"] button { font-weight: 700; text-decoration: underline; }
   .cwprev table { margin: 8px 0; }
@@ -941,7 +949,7 @@ const kv = (o) => Object.entries(o ?? {}).map(([k, n]) => `<span class="chip" ti
 
 // ── Constructor visual de recorridos (D2): lienzo con nodos, conexiones y revisión en vivo ──
 const NW = 200, NH = 76;
-const B = { def: null, sel: null, connecting: null, catalog: null, issues: [], timer: 0, manual: false };
+const B = { def: null, sel: null, connecting: null, catalog: null, issues: [], timer: 0, manual: false, sim: null, find: '', ctxDone: '' };
 const NODE_LABEL = { wait: 'Esperar', condition: 'Condición', message: 'Mensaje', grant_reward: 'Recompensa', split: 'A/B/n', exit: 'Salida' };
 const OPS = [['eq', '='], ['neq', '≠'], ['gt', '>'], ['gte', '≥'], ['lt', '<'], ['lte', '≤']];
 const outs = (n) => n.type === 'condition' ? [['on_true', 'sí'], ['on_false', 'no']] : n.type === 'split' ? n.variants.map((v, i) => [`v:${i}`, v.label]) : n.type === 'exit' ? [] : [['next', '']];
@@ -1016,8 +1024,9 @@ function bCanvas() {
     <svg width="${w}" height="${h}"><defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="rgba(255,255,255,.5)" stroke="none"/></marker></defs>${bEdges()}</svg>
     ${B.def.nodes.map((n) => { const p = L[n.id] ?? { x: 24, y: 24 }; const os = outs(n);
       const target = B.connecting && B.connecting.id !== n.id;
-      return `<div class="jnode${B.sel === n.id ? ' sel' : ''}${bad.has(n.id) ? ' err' : ''}${target ? ' target' : ''}" data-jn="${esc(n.id)}" style="left:${p.x}px;top:${p.y}px">
-        <button type="button" class="jbody" data-jsel="${esc(n.id)}" aria-pressed="${B.sel === n.id}" aria-label="${target ? 'Conectar aquí: ' : ''}${B.def.entry === n.id ? 'Inicio, ' : ''}${esc(NODE_LABEL[n.type])} ${esc(n.id)}: ${esc(nodeSummary(n))}${bad.has(n.id) ? ' (con errores)' : ''}">
+      const simNo = B.sim ? B.sim.path.indexOf(n.id) : -1;
+      return `<div class="jnode${B.sel === n.id ? ' sel' : ''}${bad.has(n.id) ? ' err' : ''}${target ? ' target' : ''}${simNo >= 0 ? ' sim-path' : ''}${B.sim?.blocked.has(n.id) ? ' sim-blocked' : ''}" data-jn="${esc(n.id)}" style="left:${p.x}px;top:${p.y}px">${simNo >= 0 ? `<span class="simno" aria-hidden="true">${simNo + 1}</span>` : ''}
+        <button type="button" class="jbody" data-jsel="${esc(n.id)}" aria-pressed="${B.sel === n.id}" aria-label="${target ? 'Conectar aquí: ' : ''}${B.def.entry === n.id ? 'Inicio, ' : ''}${esc(NODE_LABEL[n.type])} ${esc(n.id)}: ${esc(nodeSummary(n))}${bad.has(n.id) ? ' (con errores)' : ''}${simNo >= 0 ? `, paso ${simNo + 1} de la simulación` : ''}">
         <span class="t"><span class="tag">${B.def.entry === n.id ? 'Inicio · ' : ''}${esc(NODE_LABEL[n.type])}</span></span><span class="t">${esc(n.id)}</span><span class="s">${esc(nodeSummary(n))}</span></button>
         ${os.map(([k, lab], i) => `<button class="port${B.connecting?.id === n.id && B.connecting.key === k ? ' on' : ''}" style="left:${portX(os, i) - 9}px" data-port="${esc(n.id)}" data-key="${k}" title="Conectar ${esc(lab || 'siguiente')}" aria-pressed="${B.connecting?.id === n.id && B.connecting.key === k}" aria-label="Conectar salida ${esc(lab || 'siguiente')} de ${esc(n.id)}">${lab ? esc(lab[0]) : '↓'}</button>`).join('')}</div>`; }).join('')}</div>`;
 }
@@ -1040,25 +1049,64 @@ function bInspector() {
     ${n.variants.map((v, i) => `<div class="row"><input data-bv="${i}" data-vk="label" value="${esc(v.label)}" size="10" aria-label="Nombre de la variante ${i + 1}">${n.mode === 'fixed' ? `<input type="number" min="0" data-bv="${i}" data-vk="weight" value="${v.weight}" size="3" aria-label="Peso">` : ''}${n.variants.length > 2 ? `<button class="ghost" data-vdel="${i}">Quitar</button>` : ''}</div>`).join('')}
     ${n.variants.length < 5 ? '<button class="ghost" id="vadd">+ Variante</button>' : ''}`;
   const conns = outs(n).map(([k, lab]) => `<label>${lab ? (n.type === 'split' ? `Variante ${esc(lab)}` : `Si ${lab}`) : 'Siguiente'} → <select data-bc="${k}">${targets(getOut(n, k))}</select></label>`).join('');
-  return `<h2 style="margin-top:0">${esc(NODE_LABEL[n.type])} · ${esc(n.id)}</h2>${f}${conns}
+  const ins = B.def.nodes.filter((x) => outs(x).some(([k]) => getOut(x, k) === n.id)).map((x) => x.id);
+  const EFFECT = { wait: `Detiene al jugador ${durLabel(n.duration_ms ?? 0)} antes de seguir; sale antes si ocurre el evento de salida o cambia su estado de juego responsable.`,
+    message: `Envía la plantilla por ${label(n.channel ?? '')} si la política lo permite (consentimiento, juego responsable, topes, horario silencioso); si no, registra el motivo y sigue.`,
+    grant_reward: 'Otorga la recompensa solo si es elegible (KYC, juego responsable, mercado); cuenta cuando se confirma.',
+    condition: 'Evalúa la regla con los datos del jugador en ese momento y sigue por «sí» o por «no».',
+    split: 'Asigna una variante estable por jugador y mide la conversión de cada una.', exit: 'Termina el recorrido.' };
+  const nexts = outs(n).map(([k, lab]) => `${lab ? `${esc(lab)}: ` : ''}${esc(getOut(n, k) || 'sin conectar')}`).join(' · ');
+  return `<h2 style="margin-top:0">${esc(NODE_LABEL[n.type])} · ${esc(n.id)}</h2>
+    <dl class="bexplain"><dt>Entradas</dt><dd>${B.def.entry === n.id ? 'Inicio (disparador)' : ins.length ? ins.map(esc).join(', ') : '<span class="bad">ningún paso llega aquí</span>'}</dd><dt>Efecto</dt><dd>${esc(EFFECT[n.type] ?? '')}</dd><dt>Siguiente</dt><dd>${nexts || 'ninguno'}</dd></dl>${f}${conns}
     <div class="row">${B.def.entry === n.id ? '<span class="chip brand">Paso de inicio</span>' : '<button class="ghost" id="bentry">Marcar como inicio</button>'}<button class="ghost" id="bdel">Eliminar</button></div>`;
 }
 function bIssues() {
   const errs = B.issues.filter((i) => i.severity === 'error');
   return `<h2>Revisión ${errs.length ? `<span class="chip bad">${errs.length} por corregir</span>` : '<span class="chip ok">Lista para enviar</span>'}</h2>
-    <ul class="issues">${B.issues.map((i) => `<li class="${i.severity}"${i.node ? ` data-goto="${esc(i.node)}"` : ''}>${esc(i.message)}</li>`).join('') || '<li class="muted">Sin observaciones.</li>'}</ul>`;
+    <ul class="issues">${B.issues.map((i) => `<li class="${i.severity}">${i.node ? `<button type="button" class="linkish" data-goto="${esc(i.node)}" aria-label="Ir al bloque ${esc(i.node)}: ${esc(i.message)}">${esc(i.message)} <span aria-hidden="true">→ ${esc(i.node)}</span></button>` : esc(i.message)}</li>`).join('') || '<li class="muted">Sin observaciones.</li>'}</ul>`;
 }
+function bOrder() {
+  const seen = []; const q = [B.def.entry];
+  while (q.length) { const id = q.shift(); const n = id && bNode(id); if (!n || seen.includes(id)) continue; seen.push(id); for (const [k] of outs(n)) q.push(getOut(n, k)); }
+  return [...seen, ...B.def.nodes.map((n) => n.id).filter((id) => !seen.includes(id))];
+}
+function bList() {
+  const q = (B.find ?? '').trim().toLowerCase();
+  const bad = new Set(B.issues.filter((i) => i.severity === 'error' && i.node).map((i) => i.node));
+  const items = bOrder().map(bNode).filter((n) => !q || `${n.id} ${NODE_LABEL[n.type]} ${nodeSummary(n)}`.toLowerCase().includes(q));
+  return `<ol id="blist" aria-label="Pasos del recorrido en orden">${items.map((n) => `<li${B.sel === n.id ? ' aria-current="true"' : ''} class="${B.sim?.path.includes(n.id) ? 'sim-path' : ''}${bad.has(n.id) ? ' err' : ''}">
+    <button type="button" class="linkish" data-bl="${esc(n.id)}">${B.def.entry === n.id ? 'Inicio · ' : ''}${esc(NODE_LABEL[n.type])} ${esc(n.id)}</button> <span class="muted">${esc(nodeSummary(n))}</span>
+    ${outs(n).length ? `<span class="muted"> → ${outs(n).map(([k, lab]) => `${lab ? `${esc(lab)}: ` : ''}${esc(getOut(n, k) || 'sin conectar')}`).join(' · ')}</span>` : ''}${bad.has(n.id) ? ' <span class="chip bad">por corregir</span>' : ''}</li>`).join('') || '<li class="muted">Ningún paso coincide con la búsqueda.</li>'}</ol>`;
+}
+function bFocusInspector() { requestAnimationFrame(() => document.querySelector('#binspector select, #binspector input, #binspector button')?.focus()); }
+function simStepsHtml(r, pid, goto = false) {
+  return `<div class="simres" role="status" tabindex="-1"><b>Simulación con ${esc(pid)}</b> <span class="muted">(sin efectos externos: no se envía ni se otorga nada)</span>
+    <ol class="simsteps">${(r.steps ?? []).map((st) => `<li data-sim-step="${esc(st.node)}" class="sim-${esc(st.status)}"><b>${esc(st.title)}</b>${st.branch ? ` <span class="chip">rama ${esc(st.branch)}</span>` : ''}${st.status === 'blocked' ? ' <span class="chip bad">no se ejecuta</span>' : st.status === 'deferred' ? ' <span class="chip warn">pospuesto</span>' : ''}
+      <div>${esc(st.explanation)}</div>${goto && st.node !== '__entry' && bNode(st.node) ? `<button type="button" class="linkish" data-goto="${esc(st.node)}">Ver el bloque</button>` : ''}</li>`).join('')}</ol>
+    <div>Resultado: <b>${lbl(r.status)}</b>${r.incentive ? ' · incluye un incentivo' : ''}</div></div>`;
+}
+const B_TEMPLATES = {
+  bienvenida: { name: 'Bienvenida tras verificar', purpose: 'marketing', control_group_pct: 10, trigger: { event_type: 'player.verified' }, entry: 'espera', nodes: [
+    { id: 'espera', type: 'wait', duration_ms: 3_600_000, next: 'mensaje' }, { id: 'mensaje', type: 'message', channel: 'inapp', template: 'welcome_message', next: 'fin' }, { id: 'fin', type: 'exit' }] },
+  deposito: { name: 'Depósito acreditado → progreso', purpose: 'marketing', control_group_pct: 10, trigger: { event_type: 'deposit.settled' }, entry: 'mensaje', nodes: [
+    { id: 'mensaje', type: 'message', channel: 'inapp', template: 'deposit_progress', next: 'fin' }, { id: 'fin', type: 'exit' }] },
+  verificacion: { name: 'Recordatorio de verificación', purpose: 'service', control_group_pct: 0, trigger: { event_type: 'player.registered' }, exit_on: ['player.verified'], entry: 'espera', nodes: [
+    { id: 'espera', type: 'wait', duration_ms: 86_400_000, next: 'kyc' }, { id: 'kyc', type: 'condition', rule: { field: 'kyc', op: 'eq', value: 'verified' }, on_true: 'fin', on_false: 'aviso' },
+    { id: 'aviso', type: 'message', channel: 'email', template: 'verify_reminder', next: 'fin' }, { id: 'fin', type: 'exit' }] },
+};
 function bDraw() {
   if (!$('#bcanvas-wrap')) return;
   const a = document.activeElement;
+  const keepL = a?.dataset?.bl;
   const keep = a && $('#bcanvas-wrap').contains(a) ? (a.dataset.jsel !== undefined ? `[data-jsel="${CSS.escape(a.dataset.jsel)}"]` : a.dataset.port !== undefined ? `[data-port="${CSS.escape(a.dataset.port)}"][data-key="${CSS.escape(a.dataset.key)}"]` : null) : null;
-  $('#bcanvas-wrap').innerHTML = bCanvas(); $('#binspector').innerHTML = bInspector(); $('#bissues').innerHTML = bIssues();
+  $('#bcanvas-wrap').innerHTML = bCanvas(); $('#binspector').innerHTML = bInspector(); $('#bissues').innerHTML = bIssues(); if ($('#blistwrap')) $('#blistwrap').innerHTML = bList();
   $('#bjson').value = JSON.stringify(B.def, null, 2);
   bBindCanvas();
   if (keep) document.querySelector(`#bcanvas-wrap ${keep}`)?.focus();
+  if (keepL) document.querySelector(`#blist [data-bl="${CSS.escape(keepL)}"]`)?.focus();
 }
 const draftKey = () => `ss1-crm-builder-draft-v1:${EMBED.session?.tenantId ?? $('#tenant').value}`;
-function bChanged() { bDraw(); clearTimeout(B.timer); B.timer = setTimeout(bReview, 250); store.set(draftKey(), JSON.stringify(B.def)); }
+function bChanged() { if (B.sim) { B.sim = null; if ($('#bsimout')) $('#bsimout').innerHTML = '<p class="muted">El borrador cambió: simula de nuevo para ver el camino.</p>'; } bDraw(); clearTimeout(B.timer); B.timer = setTimeout(bReview, 250); store.set(draftKey(), JSON.stringify(B.def)); }
 async function bReview() {
   // una revisión agendada desde el Constructor no corre (ni avisa) si el usuario ya cambió de pantalla o de rol
   if (current !== 'builder' || !$('#bcanvas-wrap')) return;
@@ -1097,7 +1145,8 @@ function bBindCanvas() {
       el.onpointerup = () => { el.onpointermove = null; el.onpointerup = null; if (moved) { B.dragged = true; setTimeout(() => { B.dragged = false; bDraw(); }, 0); } };
     };
   });
-  document.querySelectorAll('[data-goto]').forEach((li) => li.onclick = () => { B.sel = li.dataset.goto; bDraw(); });
+  document.querySelectorAll('[data-goto]').forEach((li) => li.onclick = () => { B.sel = li.dataset.goto; bDraw(); document.querySelector(`[data-jn="${CSS.escape(B.sel)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); bFocusInspector(); });
+  document.querySelectorAll('[data-bl]').forEach((b) => b.onclick = () => { B.sel = b.dataset.bl; bDraw(); document.querySelector(`[data-jn="${CSS.escape(B.sel)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   const n = B.sel && bNode(B.sel);
   document.querySelectorAll('[data-bf]').forEach((inp) => inp.onchange = () => {
     const k = inp.dataset.bf;
@@ -1256,6 +1305,17 @@ const VIEWS = {
     const players = await api('/players');
     if (can('journeys.draft')) { B.catalog ??= await api('/journeys/builder'); if (!B.def) { let saved = null; try { saved = JSON.parse(store.get(draftKey()) ?? 'null'); } catch { /* borrador ilegible */ } loadDraft(saved?.nodes ? saved : newDraft()); } }
     B.latest = latest;
+    // contexto de la URL (embudo, campaña, reporte): abre ese recorrido y ese paso una vez por contexto
+    const C = CTX(); const ctxKey = `${C.recorrido ?? ''}:${C.nodo ?? ''}`;
+    if (C.recorrido && can('journeys.draft') && B.ctxDone !== ctxKey) { const j = latest.find((x) => x.id === C.recorrido); if (j) { loadDraft(j); if (C.nodo && bNode(C.nodo)) B.sel = C.nodo; } B.ctxDone = ctxKey; }
+    const vers = B.def ? js.filter((j) => j.id === B.def.id) : [];
+    let runs = null;
+    if (vers.some((v) => ['published', 'paused', 'closed'].includes(v.status)) && can('analytics.read')) { try { runs = await api(`/journeys/${encodeURIComponent(B.def.id)}/runs`); } catch { runs = null; } }
+    const pubV = vers.filter((v) => ['published', 'paused'].includes(v.status)).at(-1);
+    const versPanel = !B.def ? '' : `<div class="card bversions" id="bversions" style="background:var(--bg)"><b>Borrador, versión publicada e instancias</b>
+      <ul><li><b>Lo que editas aquí es un borrador:</b> no afecta a ningún jugador hasta que se apruebe y publique como versión nueva.</li>
+      <li><b>Publicada:</b> ${pubV ? `v${pubV.version} (${esc(label(pubV.status))})` : 'ninguna todavía'}${vers.length ? ` · versiones: ${vers.map((v) => `v${v.version} ${esc(label(v.status))}`).join(', ')}` : ''}.</li>
+      <li><b>Instancias en curso:</b> ${runs ? `${int(runs.total)} en total · ${Object.entries(runs.by_version).map(([v, n]) => `${esc(v)}: ${int(n)}`).join(' · ') || 'ninguna'}` : 'sin datos (recorrido nuevo o sin permiso de analítica)'}. Cada instancia sigue la versión con la que entró: publicar una versión nueva no cambia las que ya empezaron.</li></ul></div>`;
     const ov = await api('/journeys/overlap');
     const F = ov.frequency;
     const overlapCard = `<div class="card scroll"><h2>Solapamiento y frecuencia</h2>
@@ -1265,7 +1325,7 @@ const VIEWS = {
       ${F ? `<div class="row"><span class="chip">Máx. ${F.per_day} mensajes de marketing al día</span>${F.per_week ? `<span class="chip">${F.per_week} por semana</span>` : ''}${Object.entries(F.per_channel_day).map(([c, n]) => `<span class="chip">${esc(c)}: ${n}/día</span>`).join('')}</div>` : ''}
       <p class="muted">${esc(ov.note)} «Desplazadas»: instancias que cedieron ante una de mayor prioridad; «bloqueadas»: entradas rechazadas por otra en curso o por enfriamiento.</p></div><br>`;
     return `${overlapCard}<div class="grid">${latest.map((j) => `
-      <div class="card"><h2>${esc(j.name)}</h2><div class="row">${statusChip(j.status)}<span class="chip">v${j.version}</span><span class="chip" title="${esc(j.trigger.event_type)}">disparador: ${esc(label(j.trigger.event_type))}</span>${j.overlap ? `<span class="chip brand">${esc(j.overlap.group)} · prioridad ${j.overlap.priority}</span>` : ''}</div>
+      <div class="card" data-jcard="${esc(j.id)}"><h2>${esc(j.name)}</h2><div class="row">${statusChip(j.status)}<span class="chip">v${j.version}</span><span class="chip" title="${esc(j.trigger.event_type)}">disparador: ${esc(label(j.trigger.event_type))}</span>${j.overlap ? `<span class="chip brand">${esc(j.overlap.group)} · prioridad ${j.overlap.priority}</span>` : ''}</div>
         <ol class="steps">${j.as_list.map((s) => `<li>${esc(s.replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ol><details class="tech"><summary>Ver detalle técnico</summary><pre>${esc(JSON.stringify(j.nodes, null, 2))}</pre></details>
         ${j.validation.length ? `<p class="bad">${j.validation.map(esc).join(', ')}</p>` : '<p class="ok">Grafo válido</p>'}
         <div class="row"><label class="simlabel">Jugador para simular <select data-simp="${esc(j.id)}" aria-label="Jugador para simular «${esc(j.name)}»">${players.slice(0, 40).map((p) => `<option>${esc(p.player_id)}</option>`).join('')}</select></label>
@@ -1286,8 +1346,14 @@ const VIEWS = {
           <label>Prioridad <input id="bprio" type="number" min="1" max="100" value="${B.def.overlap?.priority ?? 50}" size="4"></label>
           <label>Enfriamiento h <input id="bcool" type="number" min="0" value="${B.def.overlap?.cooldown_hours ?? 0}" size="4"></label>
           <label>Sale si ocurre <select id="bexit"><option value="">— ninguno —</option>${B.catalog.events.map((e) => `<option value="${esc(e)}"${(B.def.exit_on ?? [])[0] === e ? ' selected' : ''}>${esc(label(e))}</option>`).join('')}</select></label></div>
+        ${versPanel}
+        <div class="row" role="group" aria-label="Empezar desde una plantilla" style="margin:8px 0"><span class="muted">Plantillas editables:</span>${Object.entries(B_TEMPLATES).map(([k, t]) => `<button type="button" class="ghost" data-btpl="${k}">${esc(t.name)}</button>`).join('')}</div>
         <div class="row" style="margin:8px 0">${B.catalog.node_types.map((t) => `<button class="ghost" data-addn="${t.type}">+ ${esc(t.label)}</button>`).join('')}<button class="ghost" id="bauto">Ordenar</button><button class="ghost" id="bnew">Nuevo</button></div>
         <div class="bwrap"><div class="canvas-scroll" id="bcanvas-wrap"></div><div><div class="card inspector" id="binspector" style="background:var(--bg)"></div><div id="bissues"></div></div></div>
+        <div class="card" style="background:var(--bg);margin-top:10px"><h3 style="margin-top:0">Pasos en lista</h3><p class="muted">Lo mismo que el lienzo, para teclado y lectores de pantalla: elige un paso y edítalo en el inspector. En recorridos largos, búscalo por nombre, tipo o contenido.</p>
+          <label for="bfind">Buscar paso</label> <input id="bfind" type="search" value="${esc(B.find)}" placeholder="p. ej. mensaje, kyc, espera"><div id="blistwrap"></div></div>
+        <div class="card" style="background:var(--bg);margin-top:10px"><h3 style="margin-top:0">Simular el borrador</h3><p class="muted">Sin guardarlo y sin efectos: resalta el camino del jugador de prueba en el lienzo y explica cada rama, espera y supresión.</p>
+          <div class="row"><label for="bsimp">Jugador de prueba</label> <select id="bsimp">${players.slice(0, 40).map((p) => `<option>${esc(p.player_id)}</option>`).join('')}</select>${can('journeys.simulate') ? '<button type="button" class="ghost" id="bsim">Simular el borrador</button>' : ''}</div><div id="bsimout" aria-live="polite"></div></div>
         <details style="margin-top:10px"><summary class="muted">Vista avanzada (JSON, solo lectura)</summary><textarea id="bjson" rows="10" readonly></textarea></details>
         <div class="row" style="margin-top:8px"><button id="savedraft">Guardar borrador</button><button class="ghost" id="submit">Enviar a aprobación</button></div><div id="draftout"></div></div>`}`;
   },
@@ -2704,11 +2770,8 @@ const BIND = {
       let r;
       try { r = await api(`/journeys/${id}/simulate`, { method: 'POST', body: { player_id: pid } }); } // el servidor usa un ejemplo del disparador
       catch (e) { flash(`No se pudo simular: ${e.message}`, 'bad'); return; }
-      const STEP = { enter: 'Entra', wait: 'Espera', condition: 'Condición', message: 'Mensaje', grant_reward: 'Recompensa', split: 'Prueba A/B/n', exit: 'Fin' };
       const out = document.querySelector(`[data-simout="${id}"]`);
-      out.innerHTML = `<div class="simres" role="status" tabindex="-1"><b>Simulación con ${esc(pid)}</b> <span class="muted">(sin efectos externos: no se envía ni se otorga nada)</span>
-        <ol>${r.trace.map((s) => `<li>${esc(STEP[s.type] ?? s.type)} <span class="muted">${esc(s.node)}</span>: ${lbl(s.outcome)}${s.decision?.reasons?.length ? ` <span class="muted">· ${s.decision.reasons.map(lbl).join(', ')}</span>` : ''}</li>`).join('')}</ol>
-        <div>Resultado: <b>${lbl(r.status)}</b>${r.incentive ? ' · incluye un incentivo' : ''}</div></div>`;
+      out.innerHTML = simStepsHtml(r, pid);
       flash(`Simulación lista: ${label(r.status)}. El resultado está debajo del recorrido.`, 'ok');
       out.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); out.querySelector('.simres')?.focus({ preventScroll: true });
     });
@@ -2743,7 +2806,7 @@ const BIND = {
         out.querySelectorAll('[data-fn-node]').forEach((x) => x.onclick = () => goTo('builder', { recorrido: x.dataset.fnJ, nodo: x.dataset.fnNode, days: '30' }));
       } catch (e) { flash(e.message, 'bad'); }
     });
-    if (!$('#savedraft')) return;
+    if (!$('#savedraft')) { const C = CTX(); if (C.recorrido) requestAnimationFrame(() => document.querySelector(`[data-jcard="${CSS.escape(C.recorrido)}"]`)?.scrollIntoView({ block: 'start' })); return; }
     document.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => { loadDraft(B.latest.find((j) => j.id === b.dataset.edit)); show().then(() => { $('#bcard').scrollIntoView({ behavior: 'smooth' }); flash(`«${B.def.name}» abierto en el lienzo. Al guardar se crea una nueva versión que requiere aprobación.`, 'ok'); }); });
     const head = () => { B.def.id = $('#bid').value.trim(); B.def.name = $('#bname').value; B.def.purpose = $('#bpurpose').value; B.def.trigger = { event_type: $('#btrigger').value };
       B.def.control_group_pct = B.def.purpose === 'service' ? 0 : Number($('#bcontrol').value) || 0; B.def.exit_on = $('#bexit').value ? [$('#bexit').value] : [];
@@ -2753,6 +2816,29 @@ const BIND = {
     document.querySelectorAll('[data-addn]').forEach((b) => b.onclick = () => addNode(b.dataset.addn));
     $('#bauto').onclick = async () => { B.manual = false; await bReview(); };
     $('#bnew').onclick = () => { loadDraft(newDraft()); show(); };
+    document.querySelectorAll('[data-btpl]').forEach((b) => b.onclick = () => {
+      const t = B_TEMPLATES[b.dataset.btpl];
+      loadDraft({ ...structuredClone(t), id: `j_${b.dataset.btpl}_${Date.now().toString(36).slice(-4)}`, brand_id: 'rumbawin', layout: {} });
+      show().then(() => { $('#bcard').scrollIntoView({ block: 'start' }); flash(`Plantilla «${t.name}» cargada como borrador: edítala antes de enviarla.`, 'ok'); });
+    });
+    $('#bfind').oninput = () => { B.find = $('#bfind').value; $('#blistwrap').innerHTML = bList(); bBindCanvas(); };
+    if ($('#bsim')) $('#bsim').onclick = async () => {
+      const pid = $('#bsimp').value;
+      try {
+        const r = await api('/journeys/simulate', { method: 'POST', body: { journey: body(), player_id: pid } });
+        B.sim = { path: r.path, blocked: new Set(r.steps.filter((x) => x.status === 'blocked').map((x) => x.node)) };
+        bDraw(); $('#bsimout').innerHTML = simStepsHtml(r, pid, true); bBindCanvas();
+        flash(`Simulación lista: ${r.path.length} bloques recorridos, resaltados en el lienzo.`, 'ok');
+      } catch (e) {
+        B.sim = null;
+        if (e.data?.node && bNode(e.data.node)) { B.sel = e.data.node; bDraw(); }
+        $('#bsimout').innerHTML = `<p class="bad" role="alert">No se puede simular: ${esc(e.message)}${e.data?.node ? ` <button type="button" class="linkish" data-goto="${esc(e.data.node)}">Ir al bloque «${esc(e.data.node)}» y corregirlo</button>` : ''}</p>`;
+        bBindCanvas(); if (e.data?.node) bFocusInspector();
+      }
+    };
+    { const C = CTX();
+      if (C.recorrido && B.def?.id === C.recorrido) requestAnimationFrame(() => { $('#bcard')?.scrollIntoView({ block: 'start' }); if (B.sel) { document.querySelector(`[data-jn="${CSS.escape(B.sel)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); bFocusInspector(); } });
+      else if (C.recorrido) requestAnimationFrame(() => document.querySelector(`[data-jcard="${CSS.escape(C.recorrido)}"]`)?.scrollIntoView({ block: 'start' })); }
     bDraw(); if (!Object.keys(B.def.layout).length || !B.issues.length) bReview();
     const body = () => { const { layout, ...rest } = B.def; return { ...rest, layout }; };
     $('#savedraft').onclick = async () => {

@@ -5381,7 +5381,7 @@
         "tags": [
           "Recorridos"
         ],
-        "summary": "Simular sin efectos",
+        "summary": "Simular sin efectos, con cada paso explicado y el camino recorrido",
         "operationId": "postJourneysJourneyIdSimulate",
         "description": "Permiso de rol: `journeys.simulate` (crm_analyst, approver, tenant_admin). No disponible para llaves de servicio. Cuerpo: `{ player_id, payload }`.",
         "parameters": [
@@ -5405,6 +5405,67 @@
                 "type": "object",
                 "additionalProperties": true,
                 "description": "{ player_id, payload }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "journeys.simulate"
+        ]
+      }
+    },
+    "/v1/journeys/simulate": {
+      "post": {
+        "tags": [
+          "Recorridos"
+        ],
+        "summary": "Simular un borrador sin guardarlo: camino, rama y motivo por paso; si no es válido, señala el bloque que lo impide",
+        "operationId": "postJourneysSimulate",
+        "description": "Permiso de rol: `journeys.simulate` (crm_analyst, approver, tenant_admin). No disponible para llaves de servicio. Cuerpo: `{ journey, player_id, payload? }`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ journey, player_id, payload? }"
               }
             }
           }

@@ -57,6 +57,8 @@ const FIELDS: Record<string, (p: PlayerProfile, d: Derived) => unknown> = {
   'abuse.score': (p, d) => d.abuse?.(p.player_id)?.score,
 };
 export const SEGMENT_FIELDS = Object.keys(FIELDS);
+/** Valor de un campo del perfil (sin derivados de población); undefined si el campo no existe. */
+export function fieldValue(field: string, p: PlayerProfile, now: Date): unknown { return FIELDS[field]?.(p, { now }); }
 
 export function evaluate(node: RuleNode, p: PlayerProfile, asOf: Date, derived?: Derived): boolean {
   const d = derived ?? { now: asOf };

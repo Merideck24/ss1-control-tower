@@ -126,7 +126,8 @@ export const CATALOG: Endpoint[] = [
   e('GET /failures/([^/]+)', 'Operación', 'Detalle de una falla con instrucciones e historial de reprocesos', 'failures.read', 'analytics:read', { params: ['idempotency_key'] }),
   e('POST /failures/([^/]+)/reprocess', 'Operación', 'Reprocesar una falla: concilia, revalida política y reenvía con la misma clave', 'failures.reprocess', null, { params: ['idempotency_key'], body: '{ reason, confirm: true }' }),
   e('GET /journeys/([\\w-]+)/runs', 'Recorridos', 'Seguimiento: instancias por estado y versión, supresiones con motivo y fallas', null, 'analytics:read', { params: ['journey_id'] }),
-  e('POST /journeys/([\\w-]+)/simulate', 'Recorridos', 'Simular sin efectos', 'journeys.simulate', null, { params: ['journey_id'], body: '{ player_id, payload }' }),
+  e('POST /journeys/([\\w-]+)/simulate', 'Recorridos', 'Simular sin efectos, con cada paso explicado y el camino recorrido', 'journeys.simulate', null, { params: ['journey_id'], body: '{ player_id, payload }' }),
+  e('POST /journeys/simulate', 'Recorridos', 'Simular un borrador sin guardarlo: camino, rama y motivo por paso; si no es válido, señala el bloque que lo impide', 'journeys.simulate', null, { body: '{ journey, player_id, payload? }' }),
   e('GET /experiments/splits', 'Analítica', 'Experimentos A/B/n', 'analytics.read', 'analytics:read'),
   // Analítica y rendimiento
   e('GET /analytics/campaigns', 'Analítica', 'Tratamiento vs. control por recorrido', 'analytics.read', 'analytics:read'),

@@ -1,7 +1,8 @@
 import { ev, type App } from '../app.ts';
 import type { CopilotSession, CopilotTools } from '../copilot/tools.ts';
 import { report } from '../experiments/experiments.ts';
-import { journeyAsList, validateJourney } from '../journeys/model.ts';
+import { journeyAsList, validateJourney, type JourneyDefinition } from '../journeys/model.ts';
+import { explainTrace } from '../journeys/explain.ts';
 import { eventLabel } from '../journeys/vars.ts';
 import { fieldMeta, ruleText } from '../segments/ruleText.ts';
 import { autoLayout, reviewJourney } from '../journeys/builder.ts';
@@ -1019,7 +1020,23 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       const def = app.registry.list(T).filter((j) => j.id === r![1]).at(-1);
       const p = app.ingestor.get(T, String(req.body.player_id));
       if (!def || !p) return { status: 404, body: { error: 'not_found', message: 'Recorrido o jugador inexistente' } };
-      return ok(simulateJourney(def, p, ev(T, p.player_id, def.trigger.event_type, (req.body.payload ?? SAMPLE_PAYLOAD[def.trigger.event_type] ?? {}) as never, app.clock.now().toISOString(), { source: 'simulator' }), { policy: app.policy, audit: app.audit, clock: app.clock }));
+      const sim = simulateJourney(def, p, ev(T, p.player_id, def.trigger.event_type, (req.body.payload ?? SAMPLE_PAYLOAD[def.trigger.event_type] ?? {}) as never, app.clock.now().toISOString(), { source: 'simulator' }), { policy: app.policy, audit: app.audit, clock: app.clock });
+      return ok({ ...sim, ...explainTrace(def, sim.trace, p, app.clock.now()), version: def.version, journey_status: def.status });
+    }
+    if (r0 === 'POST /journeys/simulate') {
+      // borrador del Constructor sin guardar: se revisa, se simula sin efectos y se explica paso a paso
+      if (!can(actor, 'journeys.simulate')) return forbid('journeys.simulate');
+      const j = (req.body.journey ?? {}) as JourneyDefinition;
+      if (!Array.isArray(j.nodes)) return { status: 422, body: { error: 'invalid_journey', message: 'Falta la lista de pasos.' } };
+      const all = reviewJourney(j as never, { template: (k) => app.channels.template(T, k), reward: (id) => { const it = app.rewards.item(T, id); return it && { approved: Boolean(it.approved_by) }; } });
+      const issues = all.filter((i) => i.severity === 'error');
+      const blocking = issues.find((i) => i.node) ?? issues[0];
+      if (blocking && validateJourney(j).length) return { status: 422, body: { error: 'invalid_journey', message: blocking.message, ...(blocking.node ? { node: blocking.node } : {}), issues } };
+      const p = app.ingestor.get(T, String(req.body.player_id));
+      if (!p) return { status: 404, body: { error: 'not_found', message: 'Jugador inexistente' } };
+      const def = { ...j, tenant_id: T, version: 0, status: 'draft', created_by: actor.id, updated_at: app.clock.now().toISOString() } as JourneyDefinition;
+      const sim = simulateJourney(def, p, ev(T, p.player_id, def.trigger.event_type, (req.body.payload ?? SAMPLE_PAYLOAD[def.trigger.event_type] ?? {}) as never, app.clock.now().toISOString(), { source: 'simulator' }), { policy: app.policy, audit: app.audit, clock: app.clock });
+      return ok({ ...sim, ...explainTrace(def, sim.trace, p, app.clock.now()), warnings: all.filter((i) => i.severity !== 'error').map((i) => i.message), issues: issues.map((i) => ({ node: i.node, message: i.message })) });
     }
     if (r0 === 'POST /runtime/tick') {
       if (!can(actor, 'runtime.tick')) return forbid('runtime.tick');

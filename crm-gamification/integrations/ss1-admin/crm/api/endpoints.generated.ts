@@ -165,8 +165,10 @@ export const CRM_ENDPOINTS = {
   postFailuresIdempotencyKeyReprocess: { method: 'POST', path: '/failures/{idempotency_key}/reprocess', params: ['idempotency_key'] as const, query: [] as const } as Op<{ idempotency_key: string }>,
   /** Seguimiento: instancias por estado y versión, supresiones con motivo y fallas · alcance analytics:read */
   getJourneysJourneyIdRuns: { method: 'GET', path: '/journeys/{journey_id}/runs', params: ['journey_id'] as const, query: [] as const } as Op<{ journey_id: string }>,
-  /** Simular sin efectos */
+  /** Simular sin efectos, con cada paso explicado y el camino recorrido */
   postJourneysJourneyIdSimulate: { method: 'POST', path: '/journeys/{journey_id}/simulate', params: ['journey_id'] as const, query: [] as const } as Op<{ journey_id: string }>,
+  /** Simular un borrador sin guardarlo: camino, rama y motivo por paso; si no es válido, señala el bloque que lo impide */
+  postJourneysSimulate: { method: 'POST', path: '/journeys/simulate', params: [] as const, query: [] as const } as Op<{  }>,
   /** Experimentos A/B/n · alcance analytics:read */
   getExperimentsSplits: { method: 'GET', path: '/experiments/splits', params: [] as const, query: [] as const } as Op<{  }>,
   /** Tratamiento vs. control por recorrido · alcance analytics:read */
