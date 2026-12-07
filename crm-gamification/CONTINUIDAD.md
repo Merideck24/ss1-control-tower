@@ -84,6 +84,48 @@ Rama `feature/control-tower-360` (integra `main` `e3b6453`). Detalle en [docs/36
 - `npm run typecheck`, `npm run lint` y `npm test`: 271 de 271, con PostgreSQL.
 - Navegador: 18 de 18 en la demo y 19 de 19 contra el servidor. Hubo un fallo intermitente previo (A-5), que ahora queda registrado con su traza.
 
+## Mejora transversal de UX (7 de diciembre de 2026, verificada)
+
+**Commits en `feature/control-tower-360`:**
+- `8feabba`, `9193b15`: seguimientos y siguiente acción recomendada.
+- `7315b3e`: campaña guiada.
+- `947bcf1`: editor de recorridos.
+- `a4b359e`: Perfil 360 y jugador.
+- El commit de gráficas y documentación que sigue a esos.
+
+**Qué quedó:**
+- **Seguimientos** con responsable, vencimiento, estado y resultado.
+- **Siguiente acción recomendada** en cada reporte.
+- **Campaña guiada** con vista previa.
+- **Editor de recorridos** con lista accesible, plantillas, simulación del borrador explicada y el bloque que impide publicar señalado.
+- **Perfil 360 como espacio de trabajo**, con línea de tiempo PAM · CRM · gamificación.
+- **Progreso de misión en vivo** y recibo de canje sin doble cobro.
+- **Gráficas** con unidad, período y base, detalle que conserva filtros y estados vacío, parcial, tardío y gran volumen.
+
+**Línea base y después:** `docs/360/ux/linea_base.json` y `docs/360/ux/despues.json`, con la misma sonda (`scripts/ux-probe.mjs`). Los cambios de la sonda están anotados en el JSON.
+
+**Resumen por módulo:** [docs/360/ux/MEJORA_TRANSVERSAL.md](docs/360/ux/MEJORA_TRANSVERSAL.md).
+
+**Pruebas nuevas:**
+- Unitarias:
+  - `test/player_workspace.test.ts`;
+  - `test/journey_explain.test.ts`;
+  - `test/campaigns.test.ts`;
+  - y las ampliaciones de `test/gamification.test.ts`.
+- e2e en `test/e2e/demo/`:
+  - `campaign_flow`;
+  - `journey_editor`;
+  - `workspace_player`;
+  - `charts`.
+- e2e en `test/e2e/stack/` (PostgreSQL):
+  - `followups`;
+  - `campaigns`;
+  - `redemption`.
+
+**Pendiente:**
+- La ronda 2 con 5 operadores ([docs/usabilidad/GUION.md](docs/usabilidad/GUION.md), §9), en 0 de 5 sesiones.
+- Las notas de la matriz no cambian hasta tener esas sesiones.
+
 ## Bloqueos que dependen de SS1
 
 1. **Prueba de contrato real.** Necesita, en una sola entrega: URL del entorno autorizado, credencial de solo lectura (por el gestor de secretos), filas reales anonimizadas y acceso a `GET /admin/auth/me`. La solicitud está en `docs/SS1_SOLICITUD_FASE2.md`, **pendiente de envío** por el canal del equipo. Con eso: `SS1_API_BASE=… SS1_API_TOKEN=… npm run pam:contract -- --live --out <ruta fuera del repo>`.

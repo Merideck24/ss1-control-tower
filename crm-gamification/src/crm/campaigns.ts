@@ -38,6 +38,10 @@ const DERIVED = /^(rfm\.|pred\.|persona$|nba\.|abuse\.)/;
 const fieldsOf = (n: RuleNode): string[] => 'and' in n ? n.and.flatMap(fieldsOf) : 'or' in n ? n.or.flatMap(fieldsOf) : 'not' in n ? fieldsOf(n.not) : 'field' in n ? [n.field] : [];
 
 export const REASON_LABEL: Record<string, string> = {
+  kyc_not_verified: 'KYC sin verificar (no se otorgan incentivos)',
+  incentives_not_allowed_in_market: 'Incentivos no permitidos en este mercado',
+  service_channel_opt_out: 'Pidió no recibir mensajes de servicio por este canal',
+  vulnerability_signal: 'Señal de vulnerabilidad (se protege al jugador)',
   rg_restricted: 'Restricción de juego responsable (autoexclusión, pausa o límite)',
   rg_status_missing: 'Sin estado de juego responsable (se excluye por seguridad)',
   rg_feed_stale: 'Estado de juego responsable desactualizado',

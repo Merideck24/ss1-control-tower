@@ -1,0 +1,87 @@
+{
+  "at": "2026-12-07T04:48:35.121Z",
+  "commit": "a4b359e",
+  "probe_changes": [
+    "T5: el asistente se busca en Campañas (la línea base lo buscaba en el Constructor, donde no se construyó)",
+    "T3: crea un seguimiento sintético antes de medir (la demo arranca vacía)",
+    "T4: previsualiza el segmento antes de buscar «Iniciar campaña» (el botón aparece con la vista previa)",
+    "T9: canjea con monedas sintéticas antes de buscar el recibo y busca el progreso en toda la vista (no solo en el hub)"
+  ],
+  "page": "dist/index.html (demo, datos sintéticos)",
+  "js_errors": [],
+  "tasks": [
+    {
+      "id": "T1",
+      "name": "Desde un reporte, preparar la acción recomendada con el contexto",
+      "available": true,
+      "interactions": 1,
+      "context_kept": true,
+      "load_ms": 2814
+    },
+    {
+      "id": "T2",
+      "name": "Desde Perfil 360, crear un seguimiento",
+      "available": true,
+      "interactions": 3,
+      "context_kept": true,
+      "load_ms": 2777
+    },
+    {
+      "id": "T3",
+      "name": "Encontrar y resolver un seguimiento, volviendo a su origen",
+      "available": true,
+      "interactions": 2,
+      "context_kept": true,
+      "load_ms": 3195
+    },
+    {
+      "id": "T4",
+      "name": "Desde un segmento, iniciar una campaña con la audiencia precargada",
+      "available": true,
+      "interactions": 2,
+      "context_kept": true,
+      "load_ms": 2966
+    },
+    {
+      "id": "T5",
+      "name": "Crear una campaña guiada y ver la vista previa antes de activar",
+      "available": true,
+      "interactions": 6,
+      "context_kept": true,
+      "preview": true,
+      "load_ms": 3817
+    },
+    {
+      "id": "T6",
+      "name": "Simular un recorrido y ver el camino seguido y el motivo de cada rama",
+      "available": true,
+      "interactions": 2,
+      "path_highlighted": true,
+      "context_kept": true,
+      "load_ms": 2972
+    },
+    {
+      "id": "T7",
+      "name": "Editar un recorrido desde una lista accesible por teclado",
+      "available": true,
+      "interactions": null,
+      "load_ms": 3684
+    },
+    {
+      "id": "T8",
+      "name": "Interpretar Perfil 360: qué pasó, en qué recorrido está y qué acción se permite",
+      "available": true,
+      "timeline_filter": true,
+      "load_ms": 2986
+    },
+    {
+      "id": "T9",
+      "name": "Jugador: ver el progreso de una misión, lo que falta y el recibo de un canje",
+      "available": true,
+      "mission_left": true,
+      "receipt": true,
+      "interactions": 2,
+      "load_ms": 3224
+    }
+  ]
+}

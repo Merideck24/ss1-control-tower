@@ -59,7 +59,7 @@
   .na-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 8px; } .na-grid dt { font-weight: 700; } .na-grid dd { margin: 0; } .na-thin { border-style: dashed; }
   @media (max-width: 600px) { .na-grid { grid-template-columns: 1fr; } }
   .ferr { color: var(--bad); font-size: 13px; } [aria-invalid="true"] { outline: 2px solid var(--bad); }
-  .plainlist { list-style: none; padding: 0; margin: 0; } .receipt { margin: 6px 0; border-left: 3px solid var(--brand); } @media (prefers-reduced-motion: no-preference) { .receipt.fresh { animation: receiptin .25s ease-out; } @keyframes receiptin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } } } .pwgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; } .pwgrid .card { margin: 0; } .tl .tl-item { padding: 6px 0; border-bottom: 1px solid var(--line); } .pmissing { margin-top: 8px; } .fu-item { margin: 0 0 8px; } .fu-overdue { border-left: 3px solid var(--bad); } .fu-focus { outline: 2px solid var(--brand); } button.active { background: var(--brand-soft); }
+  .plainlist { list-style: none; padding: 0; margin: 0; } tr.total .bad { color: #ff9a9a; } .chart-empty { border: 1px dashed var(--line); border-radius: 6px; padding: 14px; margin: 6px 0; } .chartmeta { margin: 2px 0 6px; font-size: 13px; } .drill { margin: 8px 0; } .chart { cursor: pointer; } .receipt { margin: 6px 0; border-left: 3px solid var(--brand); } @media (prefers-reduced-motion: no-preference) { .receipt.fresh { animation: receiptin .25s ease-out; } @keyframes receiptin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } } } .pwgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; } .pwgrid .card { margin: 0; } .tl .tl-item { padding: 6px 0; border-bottom: 1px solid var(--line); } .pmissing { margin-top: 8px; } .fu-item { margin: 0 0 8px; } .fu-overdue { border-left: 3px solid var(--bad); } .fu-focus { outline: 2px solid var(--brand); } button.active { background: var(--brand-soft); }
   * { box-sizing: border-box; }
   html, body { background: var(--bg); }
   body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
@@ -416,13 +416,44 @@ function niceTicks(min, max, count = 5) {
   for (let v = lo; v <= hi + step / 2; v += step) out.push(+v.toFixed(10));
   return out;
 }
-function chartPlaceholder(id, spec, height = 220) {
-  CHARTS[id] = { ...spec, height };
-  const legend = spec.series.length > 1 ? `<div class="legend" aria-hidden="true">${spec.series.map((se) => `<span><span class="sw line" style="background:${se.color}"></span>${esc(se.label)}</span>`).join('')}${spec.refY !== undefined ? `<span><span class="sw line" style="background:var(--muted)"></span>${esc(spec.refLabel)}</span>` : ''}</div>` : '';
-  const table = `<details><summary>Ver datos en tabla</summary><div class="scroll"><table><tr><th>${esc(spec.xTitle)}</th>${spec.series.map((se) => `<th class="num">${esc(se.label)}</th>`).join('')}</tr>${spec.x.map((x, i) => `<tr><td>${esc(spec.xFmt(x))}</td>${spec.series.map((se) => `<td class="num">${se.values[i] === null || se.values[i] === undefined ? '—' : esc(spec.yFmt(se.values[i]))}</td>`).join('')}</tr>`).join('')}</table></div></details>`;
-  return `${legend}<div class="chart" id="${id}" tabindex="0" role="img" aria-label="${esc(spec.aria)}"></div>${table}`;
+// Estado de los datos de una gráfica: vacío (no se dibuja una línea en cero), parcial (el último punto está en curso)
+// y tardío (el último dato llegó hace más de lo esperado).
+function chartState(spec, now = Date.now()) {
+  const has = spec.x.length > 0 && spec.series.some((se) => se.values.some((v) => v !== null && v !== undefined));
+  if (!has) return { empty: true, partial: false, late: 0 };
+  const lateH = spec.asOf && spec.lateAfterH ? (now - Date.parse(spec.asOf)) / 3600e3 : 0;
+  return { empty: false, partial: !!spec.partialLast, late: lateH > spec.lateAfterH ? Math.round(lateH) : 0 };
 }
-function drawCharts() { for (const id of Object.keys(CHARTS)) { const el = document.getElementById(id); if (el) drawLineChart(el, CHARTS[id]); else delete CHARTS[id]; } }
+const CHART_ROWS = 120;
+function chartDrillHtml(id, spec, i) {
+  const prev = i > 0 ? i - 1 : -1, base = spec.meta?.prev ?? 'punto anterior';
+  const delta = (se) => { const v = se.values[i], b = prev >= 0 ? se.values[prev] : null; if (v === null || v === undefined) return '—'; if (b === null || b === undefined) return `sin ${esc(base)} para comparar`; const d = v - b; return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${esc(spec.yFmt(Math.abs(d)))} frente al ${esc(base)}`; };
+  return `<div class="card drill" data-drill="${id}" role="region" aria-labelledby="${id}-dh"><div class="row" style="justify-content:space-between;margin:0"><h3 class="sub" id="${id}-dh" tabindex="-1">${esc(spec.xFmt(spec.x[i]))}${spec.partialLast && i === spec.x.length - 1 ? ' <span class="chip">incompleto</span>' : ''}</h3><button type="button" class="ghost" data-drill-close="${id}">Cerrar detalle</button></div>
+    <dl class="bexplain">${spec.series.map((se) => `<dt>${esc(se.label)}</dt><dd><b>${se.values[i] === null || se.values[i] === undefined ? '—' : esc(spec.yFmt(se.values[i]))}</b> <span class="muted">${delta(se)}</span></dd>`).join('')}</dl>
+    ${spec.drillExtra ? spec.drillExtra(i) : ''}</div>`;
+}
+function chartPlaceholder(id, spec, height = 220) {
+  const st = chartState(spec);
+  const mt = spec.meta ? `<p class="muted chartmeta" data-chartmeta="${id}">Unidad: ${esc(spec.meta.unit)} · Período: ${esc(spec.meta.period)} · Comparación: ${esc(spec.meta.base)}</p>` : '';
+  if (st.empty) { delete CHARTS[id]; return `${mt}<div class="chart-empty" role="status" data-chart-empty="${id}"><b>Sin datos en el período.</b> No se dibuja la gráfica para no mostrar ceros que no ocurrieron. Acción: verifica la fuente o amplía el período.</div>`; }
+  CHARTS[id] = { ...spec, height };
+  const notes = `${st.partial ? `<p class="muted" data-chartnote="partial">El último punto está incompleto (período en curso): no lo compares con períodos cerrados.</p>` : ''}${st.late ? `<p role="note" data-chartnote="late"><span class="chip warn">Datos con retraso</span> El último dato es de hace ${int(st.late)} h (se esperaba antes de ${int(spec.lateAfterH)} h). Verifica la fuente antes de decidir.</p>` : ''}`;
+  const legend = spec.series.length > 1 ? `<div class="legend" aria-hidden="true">${spec.series.map((se) => `<span><span class="sw line" style="background:${se.color}"></span>${esc(se.label)}</span>`).join('')}${spec.refY !== undefined ? `<span><span class="sw line" style="background:var(--muted)"></span>${esc(spec.refLabel)}</span>` : ''}</div>` : '';
+  const n = spec.x.length, from = Math.max(0, n - CHART_ROWS), idx = Array.from({ length: n - from }, (_, k) => from + k);
+  const cell = (v) => (v === null || v === undefined ? '—' : esc(spec.yFmt(v)));
+  const csv = [[spec.xTitle, ...spec.series.map((se) => se.label)], ...spec.x.map((x, i) => [spec.xFmt(x), ...spec.series.map((se) => se.values[i] ?? '')])].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const table = `<details><summary>Ver datos en tabla</summary>${from ? `<p class="muted">Mostrando los últimos ${CHART_ROWS} de ${int(n)} puntos. <a download="${id}.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">Descargar CSV</a> con todos.</p>` : ''}<div class="scroll"><table><tr><th>${esc(spec.xTitle)}</th>${spec.series.map((se) => `<th class="num">${esc(se.label)}</th>`).join('')}</tr>${idx.map((i) => `<tr><td>${esc(spec.xFmt(spec.x[i]))}</td>${spec.series.map((se) => `<td class="num">${cell(se.values[i])}</td>`).join('')}</tr>`).join('')}</table></div></details>`;
+  const det = String(CTX().detalle ?? ''), di = det.startsWith(id + ':') ? spec.x.findIndex((x) => String(x) === det.slice(id.length + 1)) : -1;
+  return `${mt}${notes}${legend}<div class="chart" id="${id}" tabindex="0" role="img" aria-label="${esc(spec.aria)}. Flechas para recorrer los puntos y Enter para ver el detalle."></div><div data-drill-slot="${id}">${di >= 0 ? chartDrillHtml(id, spec, di) : ''}</div>${table}`;
+}
+function chartDrill(id, i) {
+  const spec = CHARTS[id], slot = document.querySelector(`[data-drill-slot="${id}"]`); if (!spec || !slot) return;
+  if (i === null) { slot.innerHTML = ''; setRoute({ ctx: { ...CTX(), detalle: undefined } }); document.getElementById(id)?.focus(); return; }
+  setRoute({ ctx: { ...CTX(), detalle: `${id}:${spec.x[i]}` } });
+  slot.innerHTML = chartDrillHtml(id, spec, i); bindDrill(); document.getElementById(`${id}-dh`)?.focus();
+}
+function bindDrill() { document.querySelectorAll('[data-drill-close]').forEach((b) => b.onclick = () => chartDrill(b.dataset.drillClose, null)); }
+function drawCharts() { for (const id of Object.keys(CHARTS)) { const el = document.getElementById(id); if (el) drawLineChart(el, CHARTS[id]); else delete CHARTS[id]; } bindDrill(); }
 function drawLineChart(el, spec) {
   const W = Math.max(280, el.clientWidth), H = spec.height, narrow = W < 520;
   const m = { l: 58, r: narrow ? 12 : 128, t: 10, b: 26 };
@@ -442,8 +473,10 @@ function drawLineChart(el, spec) {
   const ends = [];
   for (const se of spec.series) {
     let d = '', pen = false;
-    se.values.forEach((v, i) => { if (v === null || v === undefined) { pen = false; return; } d += `${pen ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; });
+    const cut = spec.partialLast ? n - 1 : n; // el tramo hacia un punto incompleto va punteado
+    se.values.forEach((v, i) => { if (i >= cut) return; if (v === null || v === undefined) { pen = false; return; } d += `${pen ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; });
     svg += `<path d="${d}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (cut < n && n > 1 && se.values[n - 1] != null && se.values[n - 2] != null) svg += `<path d="M${X(n - 2).toFixed(1)},${Y(se.values[n - 2]).toFixed(1)}L${X(n - 1).toFixed(1)},${Y(se.values[n - 1]).toFixed(1)}" fill="none" stroke="${se.color}" stroke-width="2" stroke-dasharray="4 4"/>`;
     const li = se.values.map((v, i) => (v === null || v === undefined ? -1 : i)).filter((i) => i >= 0).at(-1);
     if (li !== undefined) ends.push({ y: Y(se.values[li]), x: X(li), se, v: se.values[li] });
   }
@@ -472,7 +505,8 @@ function drawLineChart(el, spec) {
   el.onmousemove = (ev) => show(idxAt(ev.clientX));
   el.onmouseleave = hide;
   el.ontouchstart = el.ontouchmove = (ev) => show(idxAt(ev.touches[0].clientX));
-  el.onkeydown = (ev) => { if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); show((cur < 0 ? n - 1 : cur) + (ev.key === 'ArrowRight' ? 1 : -1)); } else if (ev.key === 'Escape') hide(); };
+  el.onkeydown = (ev) => { if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); show((cur < 0 ? n - 1 : cur) + (ev.key === 'ArrowRight' ? 1 : -1)); } else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); chartDrill(el.id, cur < 0 ? n - 1 : cur); } else if (ev.key === 'Escape') hide(); };
+  el.onclick = (ev) => chartDrill(el.id, Math.max(0, Math.min(n - 1, idxAt(ev.clientX))));
   el.onblur = hide;
 }
 window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(drawCharts, 120); });
@@ -508,9 +542,14 @@ function trendSection(p) {
   const days = p.daily.map((d) => d.date);
   const dfmt = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
   const money = { yFmt: (v) => moneyC(v), yTick: (v) => moneyC(v) };
-  const a = chartPlaceholder('chart-money', { aria: `Inversión y NGR diarios de los últimos ${p.window.days} días`, xTitle: 'Día', x: days, xFmt: dfmt, xTick: dfmt, ...money,
+  const period = `últimos ${p.window.days} días (${dateL(p.window.from)} – ${dateL(p.window.to)})`;
+  const today = days.at(-1) === new Date(p.window.to).toISOString().slice(0, 10); // el día de hoy aún no cierra
+  const st = { partialLast: today, asOf: p.as_of ?? p.window.to, lateAfterH: 36 };
+  const a = chartPlaceholder('chart-money', { aria: `Inversión y NGR diarios de los últimos ${p.window.days} días`, xTitle: 'Día', x: days, xFmt: dfmt, xTick: dfmt, ...money, ...st,
+    meta: { unit: `${p.currency === 'COP' ? 'pesos colombianos (COP)' : p.currency} por día`, period, base: 'inversión frente a NGR del mismo día; en el detalle, el día anterior', prev: 'día anterior' },
     series: [{ label: 'Inversión', short: 'Inversión', color: 'var(--series-1)', values: p.daily.map((d) => d.spend_minor) }, { label: 'NGR de la cohorte', short: 'NGR', color: 'var(--series-2)', values: p.daily.map((d) => d.ngr_minor) }] });
-  const b = chartPlaceholder('chart-counts', { aria: 'Registros y FTD diarios', xTitle: 'Día', x: days, xFmt: dfmt, xTick: dfmt, yFmt: (v) => int(v), yTick: (v) => int(v),
+  const b = chartPlaceholder('chart-counts', { aria: 'Registros y FTD diarios', xTitle: 'Día', x: days, xFmt: dfmt, xTick: dfmt, yFmt: (v) => int(v), yTick: (v) => int(v), ...st,
+    meta: { unit: 'jugadores por día', period, base: 'registros frente a FTD del mismo día; en el detalle, el día anterior', prev: 'día anterior' },
     series: [{ label: 'Registros', color: 'var(--series-3)', values: p.daily.map((d) => d.registrations) }, { label: 'FTD', color: 'var(--series-4)', values: p.daily.map((d) => d.ftd) }] }, 170);
   return `<div class="card"><h2>Tendencia diaria · inversión frente a NGR</h2>${a}
     <p class="muted">NGR diario generado por los jugadores captados en el período (apuestas − premios − bonos − impuesto). Al inicio del período la cohorte es pequeña, por eso el NGR crece con el tiempo.</p>
@@ -521,6 +560,7 @@ function paybackSection(pb) {
   const xs = Array.from({ length: maxLen }, (_, i) => i);
   const chart = chartPlaceholder('chart-payback', { aria: 'Curvas de payback por campaña: porcentaje de la inversión recuperado según días desde el registro', xTitle: 'Días desde el registro', x: xs,
     xFmt: (d) => `Día ${d}`, xTick: (d) => `D${d}`, yFmt: (v) => pct(v, 0), yTick: (v) => pct(v, 0), refY: 1, refLabel: 'Payback (100 %)',
+    meta: { unit: '% de la inversión recuperado con el NGR acumulado', period: `cohortes semanales de las últimas ${pb.weeks ?? 12} semanas, por días desde el registro`, base: 'línea de payback (100 %); en el detalle, el día anterior', prev: 'día anterior' },
     series: pb.curves.map((c) => ({ label: c.campaign_name, short: c.campaign_name.split(' · ')[0], color: campaignColor(c.campaign_id), values: xs.map((d) => c.points[d]?.recovered ?? null) })),
     tipExtra: (d) => `<div class="muted" style="margin-top:4px">Cohortes con ${d} días o más: ${pb.curves.map((c) => `${esc(c.campaign_name.split(' · ')[0])} ${c.points[d]?.cohorts ?? 0}`).join(' · ')}</div>` }, 260);
   const weeks = [...new Set(pb.cohorts.map((c) => c.week_start))].slice(0, 8);
@@ -1232,6 +1272,7 @@ const VIEWS = {
     const t = await api('/control-tower');
     let perf = '';
     if (can('performance.read')) {
+      if ([30, 60, 90].includes(Number(CTX().periodo))) perfDays = Number(CTX().periodo); // el filtro viaja en la URL
       const [pr, pb] = await Promise.all([api('/performance?days=' + perfDays), api('/performance/payback?weeks=12')]);
       perf = perfSection({ ...pr, __payback: pb });
     }
@@ -2577,7 +2618,7 @@ const BIND = {
   tower() {
     if (TOWER_NA) nextActionBind('tower', TOWER_NA, { type: 'report', id: 'tower:bi_period:30', label: 'Control Tower · últimos 30 días', route: 'control-tower', context: { days: '30' } });
     towerRoute().catch(() => undefined);
-    if ($('#perfDays')) $('#perfDays').onchange = () => { perfDays = Number($('#perfDays').value); show(); };
+    if ($('#perfDays')) $('#perfDays').onchange = () => { perfDays = Number($('#perfDays').value); setRoute({ ctx: { ...CTX(), periodo: String(perfDays), detalle: undefined } }); show(); };
     drawCharts();
     BIND.towerCsv();
     document.querySelectorAll('[data-ack]').forEach((b) => b.onclick = async () => {

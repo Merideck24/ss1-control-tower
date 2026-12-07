@@ -54,6 +54,14 @@ test('Qué está permitido ahora: restricciones de JR y consentimiento antes de 
   assert.ok(w.allowed.actions.find((a) => a.key === 'followup')!.allowed, 'el seguimiento interno sigue disponible');
   assert.match(w.allowed.restrictions[0].label, /juego responsable|autoexclu/i, 'la restricción de JR va primero');
   assert.match(w.allowed.summary, /no/i);
+  for (const r of w.allowed.restrictions) assert.doesNotMatch(r.label, /^[a-z]+(_[a-z]+)+$/, `cada restricción en lenguaje claro, no el código «${r.label}»`);
+  // KYC pendiente: la restricción se lee en lenguaje claro, no como código
+  app.ingestor.ingest(ev(T, 'w2', 'rg.status_changed', { status: 'none' }, clock.now().toISOString()));
+  app.ingestor.ingest(ev(T, 'w2', 'player.verified', { kyc_status: 'pending' }, clock.now().toISOString()));
+  w = ((await get(app, '/players/w2')).body as { workspace: W }).workspace;
+  const keys = w.allowed.restrictions.map((r) => r.key);
+  assert.ok(keys.includes('kyc_not_verified'), `KYC pendiente aparece como restricción (${keys.join(', ')})`);
+  for (const r of w.allowed.restrictions) assert.doesNotMatch(r.label, /^[a-z]+(_[a-z]+)+$/, `cada restricción en lenguaje claro, no el código «${r.label}»`);
 });
 
 test('En qué recorrido está y qué datos faltan (explicados, no vacíos)', async () => {

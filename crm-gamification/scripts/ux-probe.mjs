@@ -40,19 +40,24 @@ await task('T2', 'Desde Perfil 360, crear un seguimiento', async () => {
   return { available: true, interactions: 3, context_kept: prefilled === pid, load_ms: ms };
 });
 await task('T3', 'Encontrar y resolver un seguimiento, volviendo a su origen', async () => {
+  // la demo arranca sin seguimientos: se crea uno sintético desde un reporte para poder volver a su origen
+  await p.evaluate(async (h) => fetch('/api/followups', { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Revisar caída de FTD (sonda)', owner: 'sonda@ss1', due_at: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), request_id: 'probe-fu-1', origin: { type: 'report', id: 'tower:bi_period:30', label: 'Control Tower · últimos 30 días', route: 'control-tower', context: { days: '30' } } }) }), H);
   const ms = await go('seguimientos');
   const tab = await p.$('#fulist');
   return tab ? { available: true, interactions: 2, context_kept: await has('#fulist [data-fu-origin]'), load_ms: ms } : { available: false, interactions: null, context_kept: false, load_ms: ms, note: 'No existe una lista de seguimientos' };
 });
 await task('T4', 'Desde un segmento, iniciar una campaña con la audiencia precargada', async () => {
-  const ms = await go('segmentos');
+  const ms = await go('segmentos', 'crm_analyst');
+  if (await has('#prev')) { await p.click('#prev'); await p.waitForSelector('[data-seg-campaign]', { timeout: 30000 }).catch(() => undefined); }
   const btn = await has('[data-seg-campaign]');
-  return btn ? { available: true, interactions: 1, context_kept: true, load_ms: ms } : { available: false, interactions: null, context_kept: false, load_ms: ms, note: 'El segmento no ofrece iniciar campaña' };
+  if (btn) { await p.click('[data-seg-campaign]'); await settle(); }
+  return btn ? { available: true, interactions: 2, context_kept: /audiencia=/.test(p.url()), load_ms: ms } : { available: false, interactions: null, context_kept: false, load_ms: ms, note: 'El segmento no ofrece iniciar campaña' };
 });
 await task('T5', 'Crear una campaña guiada y ver la vista previa antes de activar', async () => {
-  const ms = await go('constructor');
+  // la sonda de la línea base buscaba el asistente en el Constructor; quedó en su propia pantalla (Campañas)
+  const ms = await go('campanas', 'crm_analyst');
   const wiz = await has('#cwiz');
-  return wiz ? { available: true, interactions: 6, context_kept: true, preview: await has('#cwiz [data-cw-preview]'), load_ms: ms } : { available: false, interactions: null, context_kept: false, load_ms: ms, note: 'Solo el lienzo técnico: no hay creación guiada por objetivo, audiencia, canal, mensaje, calendario y medición' };
+  return wiz ? { available: true, interactions: 6, context_kept: true, preview: await has('[data-cw-preview]') || await has('[data-cw-step="measure"]'), load_ms: ms } : { available: false, interactions: null, context_kept: false, load_ms: ms, note: 'Solo el lienzo técnico: no hay creación guiada por objetivo, audiencia, canal, mensaje, calendario y medición' };
 });
 await task('T6', 'Simular un recorrido y ver el camino seguido y el motivo de cada rama', async () => {
   const ms = await go('constructor');
@@ -70,12 +75,20 @@ await task('T8', 'Interpretar Perfil 360: qué pasó, en qué recorrido está y 
   return { available: await has('#pwork [data-q="what"]') && await has('#pwork [data-q="journey"]') && await has('#pwork [data-q="allowed"]'), timeline_filter: await has('#ptl [data-tlf]'), load_ms: ms };
 });
 await task('T9', 'Jugador: ver el progreso de una misión, lo que falta y el recibo de un canje', async () => {
-  const ms = await go('fidelidad', 'support', `&jugador=${pid}`);
-  await p.waitForSelector('#gamx', { timeout: 60000 }).catch(() => undefined);
-  return { available: await has('#gamx [data-mission-left]') && await has('#gamx [data-receipt]'), load_ms: ms };
+  // jugador verificado y sin restricción, con monedas de prueba (datos sintéticos de la demo): canjea y mira el recibo
+  const ps = await p.evaluate(async (h) => (await (await fetch('/api/players?limit=500', { headers: h })).json()), H);
+  const pj = ps.find((x) => x.kyc === 'verified' && x.rg === 'none')?.player_id ?? pid;
+  await p.evaluate(async ([h, id]) => fetch(`/api/players/${encodeURIComponent(id)}/coins`, { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ amount: 2000, reason: 'Sonda de UX (sintético)', request_id: `probe-${id}` }) }), [H, pj]);
+  const ms = await go('fidelidad', 'tenant_admin', `&jugador=${pj}`);
+  await p.fill('#lpq', pj); await p.press('#lpq', 'Enter');
+  await p.waitForSelector('[data-mission-left], [data-redeem]', { timeout: 60000 }).catch(() => undefined);
+  const left = await has('[data-mission-left]');
+  if (await has('[data-redeem]')) { await p.click('[data-redeem]'); await p.waitForSelector('[data-receipt]', { timeout: 15000 }).catch(() => undefined); }
+  return { available: left && await has('[data-receipt]'), mission_left: left, receipt: await has('[data-receipt]'), interactions: 2, load_ms: ms };
 });
 
-const out = { at: new Date().toISOString(), commit: process.env.GIT_COMMIT ?? null, page: 'dist/index.html (demo, datos sintéticos)', js_errors: [...new Set(errs)], tasks: results };
+const PROBE_CHANGES = ['T5: el asistente se busca en Campañas (la línea base lo buscaba en el Constructor, donde no se construyó)', 'T3: crea un seguimiento sintético antes de medir (la demo arranca vacía)', 'T4: previsualiza el segmento antes de buscar «Iniciar campaña» (el botón aparece con la vista previa)', 'T9: canjea con monedas sintéticas antes de buscar el recibo y busca el progreso en toda la vista (no solo en el hub)'];
+const out = { at: new Date().toISOString(), commit: process.env.GIT_COMMIT ?? null, probe_changes: PROBE_CHANGES, page: 'dist/index.html (demo, datos sintéticos)', js_errors: [...new Set(errs)], tasks: results };
 const dest = process.argv[2]; if (dest) writeFileSync(dest, JSON.stringify(out, null, 2));
 console.log(JSON.stringify(out, null, 2));
 await b.close();

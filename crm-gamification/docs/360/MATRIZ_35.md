@@ -72,3 +72,13 @@
 | **Madurez de producción (35)** | **3** | **4** | — | Piloto real |
 
 **Por qué no subo más notas:** varias capacidades ya están completas en funcionalidad, pero el siguiente punto depende de evidencia que no se puede producir con datos sintéticos. Son las filas 5, 10, 13, 30 y 31 (en su conciliación real) y 35. Para esas, la dependencia externa está en la columna «Dep.» y en `CONTINUIDAD.md`.
+
+## Mejora transversal de UX (7 de diciembre, después de este corte)
+
+El incremento de interfaz, recorridos y reportes **no cambia las notas** de esta matriz. Las razones y la evidencia por módulo están en [ux/MEJORA_TRANSVERSAL.md](ux/MEJORA_TRANSVERSAL.md):
+- mejora la facilidad y la continuidad (sonda: 1 de 9 tareas con camino directo antes, 9 de 9 después);
+- la validación con operadores sigue en 0 de 5.
+
+Se revisan cuando haya sesiones:
+- la campaña guiada, en el módulo C;
+- la línea de tiempo unificada del perfil, en el módulo A.

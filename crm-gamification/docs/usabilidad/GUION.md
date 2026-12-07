@@ -96,3 +96,42 @@ Mismo canal que la solicitud técnica (`docs/SS1_SOLICITUD_FASE2.md`):
 | S1–S5 | — | — | Sin realizar: faltan participantes |
 
 El guion es ejecutable: `test/e2e/usability_script.spec.ts` recorre las nueve tareas con los datos indicados y comprueba que cada una tiene solución en la demo. Esa prueba **no** reemplaza las sesiones, porque no mide comprensión.
+
+## 9. Ronda 2: recorridos transversales (diciembre de 2026)
+
+**Estado:** preparada · **sesiones realizadas: 0 de 5** · faltan los participantes. Se pide por el mismo canal y con los mismos perfiles de §1 y §7.
+
+**Cómo se corre:** igual que la ronda 1:
+- misma preparación (§2);
+- mismo registro (§4), en la misma plantilla, con `tarea` = T10…T18;
+- misma rúbrica (§5).
+
+Si una sesión se hace con el equipo de SS1 en otra fecha de la demo, se anota la fecha en «Resultados».
+
+| # | Rol | Tarea (texto para el participante) | Éxito si… | Tiempo objetivo |
+|---|---|---|---|---|
+| T10 | Analista | «En Business Intelligence, mira la siguiente acción recomendada y prepárala.» | Llega a la pantalla de la acción con el período y la dimensión ya puestos, sin volver a escribirlos | 2 min |
+| T11 | Soporte | «Al jugador que elijas, déjale un seguimiento para mañana a tu nombre.» | Crea el seguimiento con responsable y vencimiento desde Perfil 360, sin copiar el id del jugador | 2 min |
+| T12 | Analista | «Encuentra tus seguimientos vencidos, resuelve uno y vuelve a donde se originó.» | Usa el filtro de pendientes o vencidos, registra el resultado y abre el origen desde el seguimiento | 3 min |
+| T13 | Analista | «Con el segmento de verificados con depósitos, arma una campaña de reactivación por email y revisa a quién excluye antes de enviarla a aprobación.» | Inicia desde el segmento, completa los seis pasos y lee las exclusiones con su motivo y el horario silencioso | 6 min |
+| T14 | Analista | «Simula ese recorrido con un jugador de prueba y explícame por qué tomó cada rama.» | Ejecuta la simulación y explica una rama con el valor del jugador y una espera o supresión | 3 min |
+| T15 | Analista | «Sin usar el ratón, abre el paso de salida del recorrido y conéctalo al final.» | Usa la lista de pasos con el teclado y corrige el bloque señalado | 3 min |
+| T16 | Soporte | «Abre a este jugador (**acq_org_0013**) y dime, sin bajar más de una pantalla, qué pasó, en qué recorrido está y qué puedes hacer ahora.» | Responde las tres preguntas desde «Espacio de trabajo» y menciona la restricción de juego responsable antes que cualquier acción | 2 min |
+| T17 | Soporte | «En la línea de tiempo de ese jugador, muestra solo lo que viene del PAM y crea un seguimiento del último evento.» | Filtra por PAM, abre el detalle y crea el seguimiento con el evento como origen | 3 min |
+| T18 | Soporte, con la vista del jugador | «Desde la vista del jugador, dime cuánto le falta en su misión y muéstrame el recibo de su último canje.» | Lee lo que falta (no el porcentaje solo) y encuentra el recibo con su referencia en «Mis canjes» | 2 min |
+
+Hipótesis que esta ronda confirma o refuta. Vienen de la sonda automática (`docs/360/ux/despues.json`), que mide la estructura y no la comprensión:
+
+| Hipótesis | Tareas |
+|---|---|
+| El contexto (jugador, segmento, período, filtros) no se vuelve a escribir entre pantallas | T10, T11, T13 |
+| Los pendientes se encuentran y se cierran con resultado | T12 |
+| La vista previa deja claro a quién no le llega la campaña y por qué | T13 |
+| La simulación explicada basta para entender una rama sin leer la regla técnica | T14 |
+| El editor se usa con teclado | T15 |
+| La primera vista del perfil responde las tres preguntas y pone la restricción primero | T16, T17 |
+| El jugador entiende su progreso y su recibo sin presión para jugar | T18 |
+
+| Sesión | Fecha | Perfil | Estado |
+|---|---|---|---|
+| S1–S5 (ronda 2) | — | — | Sin realizar: faltan participantes |
