@@ -23,6 +23,8 @@ export class PgCatalogStore {
       const prog = (kind: string, id: string, player: string, st: unknown) => c.query(
         `INSERT INTO gamification_progress (tenant_id, kind, id, player_id, state, updated_at) VALUES ($1,$2,$3,$4,$5,now())
          ON CONFLICT (tenant_id, kind, id, player_id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`, [tenant, kind, id, player, JSON.stringify(st)]);
+      // cada escritura sube la versión del catálogo del tenant: las otras réplicas recargan al verla
+      await c.query(`INSERT INTO catalog_versions (tenant_id, version) VALUES ($1, 1) ON CONFLICT (tenant_id) DO UPDATE SET version = catalog_versions.version + 1`, [tenant]);
       for (const p of b.policies.values()) await def('market_policy', `${p.brand_id}:${p.market}`, 'active', p, 'governance');
       if (b.proposal) await prog('points_proposal', 'current', '-', b.proposal.value);
       for (const g of b.games.values()) await def('minigame', g.id, g.status, g, g.created_by);
@@ -33,6 +35,7 @@ export class PgCatalogStore {
       for (const r of b.redemptions.values()) await prog('store_redemption', r.request_id, r.player_id, r);
     });
   }
+  async version(tenant: string) { return withTenant(this.#db, tenant, async (c) => Number((await c.query(`SELECT version FROM catalog_versions`)).rows[0]?.version ?? 0)); }
   async load(tenant: string) {
     return withTenant(this.#db, tenant, async (c) => {
       const d = (await c.query(`SELECT kind, definition FROM gamification_definitions WHERE kind IN ('minigame','store_item','prediction','market_policy')`)).rows;
@@ -51,20 +54,22 @@ export class PgCatalogStore {
 
 export function attachCatalog(app: App, store: PgCatalogStore, onError: (e: unknown) => void = (e) => console.error('[persistencia del catálogo]', e)) {
   const by = new Map<string, Batch>();
+  let applying = false; // al aplicar lo que escribió otra réplica no se vuelve a escribir
   const q = (t: string) => { let x = by.get(t); if (!x) by.set(t, (x = { policies: new Map(), games: new Map(), seeds: new Map(), items: new Map(), predictions: new Map(), picks: new Map(), redemptions: new Map() })); return x; };
   let chain: Promise<unknown> = Promise.resolve(); let timer: ReturnType<typeof setTimeout> | null = null;
   const drain = async () => { const b = [...by]; by.clear(); for (const [t, x] of b) await store.write(t, x); };
   const schedule = () => { if (!timer) timer = setTimeout(() => { timer = null; chain = chain.then(drain).catch(onError); }, 20); };
-  app.points.onProposal = (t, v) => { q(t).proposal = { value: v }; schedule(); };
-  app.games.onGame = (t, g, seeds) => { q(t).games.set(g.id, g); q(t).seeds.set(g.id, seeds); schedule(); };
-  app.store.onCatalog = (x) => {
+  app.points.onProposal = (t, v) => { if (applying) return; q(t).proposal = { value: v }; schedule(); };
+  app.games.onGame = (t, g, seeds) => { if (applying) return; q(t).games.set(g.id, g); q(t).seeds.set(g.id, seeds); schedule(); };
+  app.store.onCatalog = (x) => { if (applying) return;
     for (const i of x.items ?? []) q(i.tenant_id).items.set(i.id, i);
     for (const p of x.predictions ?? []) q(p.tenant_id).predictions.set(p.id, p);
     for (const k of x.picks ?? []) q(k.tenant_id).picks.set(`${k.prediction_id}:${k.player_id}`, k);
     for (const r of x.redemptions ?? []) q(r.tenant_id).redemptions.set(r.request_id, r);
     schedule();
   };
-  return { pushPolicy: (t: string, p: MarketPolicy) => { q(t).policies.set(`${p.brand_id}:${p.market}`, structuredClone(p)); schedule(); }, flush: async () => { while (timer || by.size) { if (timer) { clearTimeout(timer); timer = null; } chain = chain.then(drain).catch(onError); await chain; } await chain; } };
+  return { suspend: async <T,>(fn: () => Promise<T> | T) => { applying = true; try { return await fn(); } finally { applying = false; } },
+    pushPolicy: (t: string, p: MarketPolicy) => { if (applying) return; q(t).policies.set(`${p.brand_id}:${p.market}`, structuredClone(p)); schedule(); }, flush: async () => { while (timer || by.size) { if (timer) { clearTimeout(timer); timer = null; } chain = chain.then(drain).catch(onError); await chain; } await chain; } };
 }
 
 /** Políticas por mercado: se cargan DESPUÉS de sembrar los valores por defecto (lo aprobado manda) y desde ahí se guardan. */
@@ -85,4 +90,28 @@ export async function loadCatalog(app: App, store: PgCatalogStore, tenants: stri
     n += d.games.length + d.items.length + d.predictions.length + d.picks.length + d.redemptions.length;
   }
   return n;
+}
+
+/**
+ * Sincronización entre réplicas: si la versión del catálogo del tenant cambió, se recarga lo que escribieron otras
+ * réplicas (ruletas, tienda con el stock autoritativo, predicciones, canjes, políticas y propuesta de migración).
+ * Las réplicas ven publicaciones, pausas y cambios de stock en el siguiente ciclo, sin reiniciar.
+ */
+export async function syncCatalog(app: App, store: PgCatalogStore, tenants: string[], seen: Map<string, number>, ctl: { suspend: <T>(fn: () => Promise<T> | T) => Promise<T> }, stock?: (t: string) => Promise<Record<string, number>>) {
+  let changed = 0;
+  for (const t of tenants) {
+    const v = await store.version(t);
+    if (v <= (seen.get(t) ?? 0)) continue;
+    const d = await store.load(t);
+    const st = stock ? await stock(t) : {};
+    for (const i of d.items) if (st[i.id] !== undefined) i.stock = st[i.id];
+    await ctl.suspend(() => {
+      app.games.restoreGames(t, d.games, d.seeds);
+      app.store.restoreCatalog(t, d);
+      for (const p of d.policies) app.policy.setPolicy(t, p);
+      app.points.restoreProposal(t, d.proposal as never, true);
+    });
+    seen.set(t, v); changed++;
+  }
+  return changed;
 }

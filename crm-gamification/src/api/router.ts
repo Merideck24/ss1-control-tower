@@ -285,7 +285,8 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
     }
     if (r0 === 'GET /events/canonical') {
       if (!can(actor, 'analytics.read')) return forbid('analytics.read');
-      const outbox = app.outbox ? { publisher: app.outbox.publisher, relays_here: app.outbox.relays, ...(await app.outbox.status(T)) } : { publisher: 'memory', note: 'Sin PostgreSQL: el flujo vive en memoria y se publica directo en el bus en memoria.' };
+      const writeFailures = app.persistenceFailures.filter((f) => f.tenant === T);
+      const outbox = app.outbox ? { publisher: app.outbox.publisher, relays_here: app.outbox.relays, write_failures: writeFailures.length, last_write_failure: writeFailures.at(-1) ?? null, ...(await app.outbox.status(T)) } : { publisher: 'memory', note: 'Sin PostgreSQL: el flujo vive en memoria y se publica directo en el bus en memoria.' };
       return ok({ ...app.events.stats(T), outbox, items: app.events.list(T, { type: req.query.get('type') || undefined, customer: req.query.get('customer') || undefined, limit: Math.max(1, Math.min(500, Math.floor(Number(req.query.get('limit'))) || 100)) }) });
     }
     if ((r = m(/^GET \/players\/([\w-]+)\/route$/))) {
@@ -457,7 +458,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
     if (r0 === 'GET /loyalty/points') {
       if (!can(actor, 'analytics.read')) return forbid('analytics.read');
       const pl = app.points.plan(T);
-      return ok({ stats: app.points.stats(T), migration: { ...pl, rows: pl.rows.slice(0, 20), proposal: app.points.proposal(T) },
+      return ok({ stats: app.points.stats(T), migration: { ...pl, rows: pl.rows.slice(0, 20), held: pl.held.slice(0, 20), proposal: app.points.proposal(T) },
         rule: 'Se ganan con el XP de actividad del CRM (1 punto por XP; lo apostado no suma) y se canjean en la tienda. El XP queda solo para progresión.' });
     }
     if (r0 === 'POST /loyalty/points/migration/propose') {
@@ -519,6 +520,9 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       if (!can(actor, 'player.preferences')) return forbid('player.preferences');
       if (!app.ingestor.get(T, r[1])) return { status: 404, body: { error: 'not_found' } };
       const optOut = req.body.opt_out === true;
+      // se guarda como evento (persistido y visto por todas las réplicas y el worker); la proyección aplica la exclusión
+      const at = app.clock.now().toISOString();
+      app.ingestor.ingest(ev(T, r[1], 'player.preference.updated', { preferences: { gamification: !optOut } }, at, { event_id: `gampref-${r[1]}-${Date.parse(at)}`, source: 'ss1.crm.preference' }));
       app.loyalty.setOptOut(T, r[1], optOut);
       app.audit.record(T, actor.id, 'player.gamification_preference', r[1], { opt_out: optOut });
       return ok({ player_id: r[1], opt_out: optOut });

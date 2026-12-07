@@ -22,6 +22,8 @@ export type CoinEntry = { id: string; player_id: string; amount: number; reason:
 export type StoreItem = { id: string; tenant_id: string; name: string; price_coins: number; price_points?: number; stock: number; per_player_limit: number; reward: { reward_id?: string; xp?: number; physical?: string }; active: boolean };
 export type Redemption = { request_id: string; tenant_id: string; player_id: string; item_id: string; price: number; currency?: 'coins' | 'points'; status: 'fulfilled' | 'refunded'; reason?: string; at: string };
 
+/** Reserva de un canje en la base (con PostgreSQL): stock, tope y saldo en una transacción. */
+export type Reservation = { request_id: string; player_id: string; item_id: string; currency: 'coins' | 'points'; price: number; per_player_limit: number; initial_stock: number; ledger_ref: string; reason: string; at: string };
 export type PickRow = { tenant_id: string; prediction_id: string; player_id: string; option: string; at: string };
 export type Prediction = {
   id: string; tenant_id: string; brand_id: string; name: string; question: string; options: string[]; closes_at: string;
@@ -40,6 +42,9 @@ export class StoreService {
   coinRateMinor = 100_000; // 1 moneda por cada COP 1.000 apostados
   /** cada movimiento nuevo de monedas (persistencia) */
   onCoin?: (tenant: string, e: CoinEntry) => void;
+  /** Con PostgreSQL: la base reserva stock, tope y saldo (autoridad entre réplicas). Sin base: la memoria. */
+  reserve?: (tenant: string, r: Reservation) => Promise<{ duplicate?: { status: 'reserved' | 'fulfilled' | 'refunded'; price: number; currency: 'coins' | 'points'; at: string; player_id: string } }>;
+  settle?: (tenant: string, x: { request_id: string; item_id: string; player_id: string; currency: 'coins' | 'points'; price: number; status: 'fulfilled' | 'refunded'; refund_ref: string; reason: string; at: string }) => Promise<void>;
   constructor(d: Deps) { this.#d = d; }
 
   // ---- monedas ----
@@ -94,8 +99,11 @@ export class StoreService {
     this.#items.set(`${actor.tenant_id}::${it.id}`, out);
     this.#d.audit.record(actor.tenant_id, actor.id, 'store.item_saved', it.id, { price: it.price_coins, stock: it.stock });
     this.onCatalog?.({ items: [structuredClone(out)] });
+    this.onStockSet?.(actor.tenant_id, it.id, it.stock);
     return out;
   }
+  /** Con PostgreSQL: guardar o reponer un artículo fija su stock autoritativo. */
+  onStockSet?: (tenant: string, item: string, stock: number) => void;
   /** Persistencia del catálogo: artículos (con su stock), predicciones, elecciones y canjes. */
   onCatalog?: (x: { items?: StoreItem[]; predictions?: Prediction[]; picks?: PickRow[]; redemptions?: Redemption[] }) => void;
   /** Activar o desactivar un artículo: desactivado no se ofrece ni se canjea; los canjes hechos no cambian. */
@@ -139,15 +147,26 @@ export class StoreService {
       // canje (monedas o puntos): mismas salvaguardas que retos y regalos, y ANTES de reservar stock
       const why = p ? rgIneligibility({ loyalty: this.#d.loyalty, riskHold: this.#d.riskHold }, p, this.#d.clock.now().toISOString()) : ['player_not_found'];
       if (why.length) throw new DomainError('not_eligible', `Jugador no elegible para canjear ahora: ${why.join(', ')}.`);
-      if (item.stock <= 0) throw new DomainError('out_of_stock', 'sin stock');
       const usePoints = o.currency === 'points';
       if (usePoints && !(item.price_points && this.#d.points)) throw new DomainError('no_points_price', 'Este artículo no se canjea con puntos.');
-      if (!usePoints && this.balance(tenant, player) < item.price_coins) throw new DomainError('insufficient_coins', 'saldo insuficiente');
-      if (usePoints && this.#d.points!.balance(tenant, player) < item.price_points!) throw new DomainError('insufficient_points', 'puntos insuficientes');
-      if (this.redemptions(tenant, player).filter((r) => r.item_id === itemId && r.status === 'fulfilled').length >= item.per_player_limit) throw new DomainError('limit_reached', 'límite por jugador alcanzado');
-      // reserva atómica: saldo y stock
-      item.stock -= 1;
-      if (usePoints) this.#d.points!.spend(tenant, player, item.price_points!, `canje:${itemId}`, `redeem:${requestId}`);
+      const price = usePoints ? item.price_points! : item.price_coins;
+      const at = this.#d.clock.now().toISOString();
+      if (this.reserve) {
+        // con PostgreSQL la base decide (otra réplica pudo haber canjeado el último artículo o el mismo saldo)
+        const res = await this.reserve(tenant, { request_id: requestId, player_id: player, item_id: itemId, currency: usePoints ? 'points' : 'coins', price, per_player_limit: item.per_player_limit, initial_stock: item.stock, ledger_ref: `redeem:${requestId}`, reason: `canje:${itemId}`, at });
+        if (res.duplicate) {
+          const r: Redemption = { request_id: requestId, tenant_id: tenant, player_id: res.duplicate.player_id, item_id: itemId, price: res.duplicate.price, ...(res.duplicate.currency === 'points' ? { currency: 'points' as const } : {}), status: res.duplicate.status === 'refunded' ? 'refunded' : 'fulfilled', at: res.duplicate.at };
+          this.#redemptions.set(key, r); return r;
+        }
+      } else {
+        if (item.stock <= 0) throw new DomainError('out_of_stock', 'sin stock');
+        if (!usePoints && this.balance(tenant, player) < item.price_coins) throw new DomainError('insufficient_coins', 'saldo insuficiente');
+        if (usePoints && this.#d.points!.balance(tenant, player) < item.price_points!) throw new DomainError('insufficient_points', 'puntos insuficientes');
+        if (this.redemptions(tenant, player).filter((r) => r.item_id === itemId && r.status === 'fulfilled').length >= item.per_player_limit) throw new DomainError('limit_reached', 'límite por jugador alcanzado');
+      }
+      // reserva aplicada: la memoria refleja lo que la base (o este proceso, sin base) ya aceptó
+      item.stock = Math.max(0, item.stock - 1);
+      if (usePoints) this.#d.points!.debitReserved(tenant, player, item.price_points!, `canje:${itemId}`, `redeem:${requestId}`);
       else this.#post(tenant, player, -item.price_coins, `canje:${itemId}`, `redeem:${requestId}`);
       let status: Redemption['status'] = 'fulfilled'; let reason: string | undefined;
       if (item.reward.reward_id) {
@@ -156,6 +175,7 @@ export class StoreService {
         else { const g = this.#d.rewards.grant({ tenant_id: tenant, player_id: player, reward_id: item.reward.reward_id, idempotency_key: `store:${requestId}`, actor: `store:${itemId}` }); if (g.status !== 'confirmed') { status = 'refunded'; reason = g.reason ?? g.status; } }
       }
       if (status === 'fulfilled' && item.reward.xp) this.#d.loyalty.award(tenant, p!.brand_id, player, item.reward.xp, `store:${itemId}`, `store:${requestId}`);
+      await this.settle?.(tenant, { request_id: requestId, item_id: itemId, player_id: player, currency: usePoints ? 'points' : 'coins', price, status, refund_ref: `refund:${requestId}`, reason: `reembolso:${itemId}`, at });
       if (status === 'refunded') { item.stock += 1; if (usePoints) this.#d.points!.refund(tenant, player, item.price_points!, `reembolso:${itemId}`, requestId); else this.#post(tenant, player, item.price_coins, `reembolso:${itemId}`, `refund:${requestId}`); }
       const r: Redemption = { request_id: requestId, tenant_id: tenant, player_id: player, item_id: itemId, price: usePoints ? item.price_points! : item.price_coins, ...(usePoints ? { currency: 'points' as const } : {}), status, ...(reason ? { reason } : {}), at: this.#d.clock.now().toISOString() };
       this.#redemptions.set(key, r);

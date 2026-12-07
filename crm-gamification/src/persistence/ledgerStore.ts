@@ -19,7 +19,12 @@ export class PgLedgerStore {
   constructor(db: Db) { this.#db = db; }
   async write(tenant: string, xp: Xp[], coins: CoinEntry[], tickets: TicketEntry[] = [], points: PointsEntry[] = []) {
     await withTenant(this.#db, tenant, async (c) => {
-      for (const e of points) await c.query(`INSERT INTO points_ledger (tenant_id, player_id, amount, reason, ref, at) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (tenant_id, ref) DO NOTHING`, [tenant, e.player_id, e.amount, e.reason, e.ref, e.at]);
+      for (const e of points) {
+        const r = await c.query(`INSERT INTO points_ledger (tenant_id, player_id, amount, reason, ref, at) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (tenant_id, ref) DO NOTHING`, [tenant, e.player_id, e.amount, e.reason, e.ref, e.at]);
+        if (!r.rowCount) continue; // ya aplicado (p. ej. por la reserva de un canje)
+        await c.query(`INSERT INTO points_balances (tenant_id, player_id, balance) VALUES ($1,$2,0) ON CONFLICT (tenant_id, player_id) DO NOTHING`, [tenant, e.player_id]);
+        await c.query(`UPDATE points_balances SET balance = balance + $2 WHERE player_id = $1`, [e.player_id, e.amount]);
+      }
       for (const e of tickets) await c.query(`INSERT INTO ticket_ledger (tenant_id, player_id, amount, reason, ref, at) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (tenant_id, ref) DO NOTHING`, [tenant, e.player_id, e.amount, e.reason, e.ref, e.at]);
       for (const e of xp) await c.query(
         `INSERT INTO loyalty_ledger (tenant_id, brand_id, player_id, points, reason, ref, at, entry_id, season, compensates) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
@@ -50,6 +55,13 @@ export class PgLedgerStore {
       };
     });
   }
+  /** Asiento que la base rechazó (p. ej. saldo negativo): queda registrado, nunca se pierde en silencio. */
+  async recordFailure(tenant: string, kind: string, ref: string, error: string, payload: unknown) {
+    await withTenant(this.#db, tenant, (c) => c.query(`INSERT INTO persistence_failures (tenant_id, kind, ref, error, payload) VALUES ($1,$2,$3,$4,$5)`, [tenant, kind, ref, error.slice(0, 500), JSON.stringify(payload)]));
+  }
+  async failures(tenant: string) {
+    return withTenant(this.#db, tenant, async (c) => (await c.query(`SELECT kind, ref, error, at FROM persistence_failures ORDER BY id DESC LIMIT 50`)).rows);
+  }
   async balance(tenant: string, player: string) {
     return withTenant(this.#db, tenant, async (c) => Number((await c.query(`SELECT balance FROM coin_balances WHERE player_id = $1`, [player])).rows[0]?.balance ?? 0));
   }
@@ -60,7 +72,27 @@ export function attachLedgers(app: App, store: PgLedgerStore, onError: (e: unkno
   const by = new Map<string, { xp: Xp[]; coins: CoinEntry[]; tickets: TicketEntry[]; points: PointsEntry[] }>();
   const q = (t: string) => { let x = by.get(t); if (!x) by.set(t, (x = { xp: [], coins: [], tickets: [], points: [] })); return x; };
   let chain: Promise<unknown> = Promise.resolve(); let timer: ReturnType<typeof setTimeout> | null = null;
-  const drain = async () => { const b = [...by]; by.clear(); for (const [t, x] of b) await store.write(t, x.xp, x.coins, x.tickets, x.points); };
+  // si el lote falla, se reintenta asiento por asiento: los válidos se guardan y los rechazados quedan registrados
+  const drain = async () => {
+    const b = [...by]; by.clear();
+    for (const [t, x] of b) {
+      try { await store.write(t, x.xp, x.coins, x.tickets, x.points); continue; } catch { /* aislar el asiento que falla */ }
+      const one: [string, () => Promise<void>, { ref: string }][] = [
+        ...x.xp.map((e) => ['xp', () => store.write(t, [e], [], [], []), e] as [string, () => Promise<void>, { ref: string }]),
+        ...x.coins.map((e) => ['coins', () => store.write(t, [], [e], [], []), e] as [string, () => Promise<void>, { ref: string }]),
+        ...x.tickets.map((e) => ['tickets', () => store.write(t, [], [], [e], []), e] as [string, () => Promise<void>, { ref: string }]),
+        ...x.points.map((e) => ['points', () => store.write(t, [], [], [], [e]), e] as [string, () => Promise<void>, { ref: string }]),
+      ];
+      for (const [kind, run, e] of one) {
+        try { await run(); } catch (err) {
+          const msg = (err as Error).message;
+          app.persistenceFailures.push({ tenant: t, kind, ref: e.ref, error: msg, at: new Date().toISOString() });
+          await store.recordFailure(t, kind, e.ref, msg, e).catch(onError);
+          onError(err);
+        }
+      }
+    }
+  };
   const schedule = () => { if (!timer) timer = setTimeout(() => { timer = null; chain = chain.then(drain).catch(onError); }, 20); };
   app.loyalty.onAppend = (e) => { q(e.tenant_id).xp.push({ ...e }); schedule(); };
   app.store.onCoin = (t, e) => { q(t).coins.push({ ...e }); schedule(); };

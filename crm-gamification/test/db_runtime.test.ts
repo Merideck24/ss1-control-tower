@@ -75,7 +75,7 @@ test('DB fase 2: actualizar desde la fase 1 conserva los datos y habilita los es
   await admin.query(`INSERT INTO journey_versions (tenant_id, journey_id, version, status, definition, created_by) VALUES ($1, 'j_old', 1, 'published', '{"id":"j_old"}', 'ana@ss1')`, [T]);
   await assert.rejects(admin.query(`UPDATE delivery_receipts SET status = 'uncertain' WHERE idempotency_key = 'k-fase1'`), /check/i, 'la fase 1 no admite «uncertain»');
   const r = await migrate(admin);
-  assert.deepEqual(r.applied, ['002_runtime_persistence.sql', '003_gamification.sql', '004_ledgers.sql', '005_gifts_contests.sql', '006_leaderboard_prefs.sql', '007_challenge_exposures.sql', '008_tickets_medals_pass.sql', '009_wheel_unlocks.sql', '010_points_canonical_outbox.sql', '011_catalog_persistence.sql']);
+  assert.deepEqual(r.applied, ['002_runtime_persistence.sql', '003_gamification.sql', '004_ledgers.sql', '005_gifts_contests.sql', '006_leaderboard_prefs.sql', '007_challenge_exposures.sql', '008_tickets_medals_pass.sql', '009_wheel_unlocks.sql', '010_points_canonical_outbox.sql', '011_catalog_persistence.sql', '012_replica_consistency.sql']);
   const row = (await admin.query(`SELECT status, attempts, vars, journey_id FROM delivery_receipts WHERE idempotency_key = 'k-fase1'`)).rows[0];
   assert.deepEqual([row.status, row.attempts, row.vars, row.journey_id], ['accepted', 1, null, null], 'el recibo de la fase 1 sigue igual');
   await admin.query(`UPDATE delivery_receipts SET status = 'uncertain' WHERE idempotency_key = 'k-fase1'`);

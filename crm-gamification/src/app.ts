@@ -137,6 +137,12 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   ingestor.subscribe((e, prof, meta) => { performance.onEvent(e); splits.onEvent(e); if (meta.replay) return; loyalty.onEvent(e); gamification.onEvent(e, prof); games.onEvent(e, prof); store.onEvent(e, prof); risk.onEvent(e, prof); runtime.onEvent(e); challenges.onEvent(e, prof); if (e.event_type === 'loyalty.level_up') { achievements.evaluate(e.tenant_id, e.brand_id, e.player_id); challenges.refresh(e.tenant_id, e.player_id); } });
   risk.emit = (e) => ingestor.ingest(e);
   bonus.onGranted = (e) => ingestor.ingest(e);
+  // preferencia «gamificación» del jugador: se reconstruye desde el evento persistido (también al reiniciar y en el worker)
+  ingestor.subscribe((e) => {
+    if (e.event_type !== 'player.preference.updated') return;
+    const g = (e.payload as { preferences?: Record<string, unknown> }).preferences?.gamification;
+    if (typeof g === 'boolean') loyalty.setOptOut(e.tenant_id, e.player_id, !g);
+  });
   loyalty.onThreshold = (e) => ingestor.ingest(e);
   loyalty.onLevelUp = (e) => ingestor.ingest(e);
   // C-1/C-5: escalera de reconocimiento (sube con actividad del CRM y medallas; el aviso del 50 % sale de aquí)
@@ -260,7 +266,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   adapters.inapp.onRead = (i) => events.emit(i.tenant_id, 'campaign.interacted', { origin: `read:${i.id}`, customer_id: i.player_id, brand_id: brandOf(i.tenant_id, i.player_id), at: i.read_at, payload: { channel: 'inapp', template: i.template, category: i.category, interaction: 'read' } });
   const serviceKeys = new ServiceKeys({ audit, clock });
   const failures = new FailureQueue({ hub: channels, policy, registry, audit, clock, profile: (t, p) => ingestor.get(t, p) });
-  return { outbox: null as OutboxInfo | null, points, recognition, events, tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
+  return { persistenceFailures: [] as { tenant: string; kind: string; ref: string; error: string; at: string }[], outbox: null as OutboxInfo | null, points, recognition, events, tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
 }
 
 /** Plantillas, política, catálogo, programa y los 5 primeros recorridos del piloto. */

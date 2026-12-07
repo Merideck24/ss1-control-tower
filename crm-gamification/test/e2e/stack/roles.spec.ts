@@ -15,7 +15,7 @@ const TABS: Record<string, { must: string[]; never: string[] }> = {
 for (const [role, t] of Object.entries(TABS)) {
   test(`Navegación por rol: ${role} ve lo suyo y nada más`, async ({ page }) => {
     const { base } = main();
-    const errs: string[] = []; page.on('pageerror', (e) => errs.push(e.message));
+    const errs: string[] = []; page.on('pageerror', (e) => errs.push(`${e.message} @ ${(e.stack ?? '').split('\n').slice(1, 3).join(' ').trim()} [${page.url().split('#')[1] ?? ''}]`));
     await open(page, base, 'control-tower', role);
     const tabs = await page.$$eval('#tabs [data-k]', (xs) => xs.map((x) => (x as HTMLElement).dataset.k!));
     for (const k of t.must) expect(tabs, `${role} debe ver ${k}`).toContain(k);

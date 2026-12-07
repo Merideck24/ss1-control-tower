@@ -96,3 +96,19 @@ test('Hallazgos 18, 20 y 21: límite de consulta, 404 de puntos y filtro de dato
   const e = app.events.emit(T, 'reward.issued', { origin: 'qa-nested', customer_id: 'z1', payload: { detail: { email: 'x@y.com', ok: 1 }, list: [{ phone: '1', v: 2 }] } })!;
   assert.deepEqual(e.payload, { detail: { ok: 1 }, list: [{ v: 2 }] });
 });
+
+test('Migración C-2: el saldo de un jugador con restricción se reconoce pero queda retenido hasta que Cumplimiento confirme', async () => {
+  const { app, clock } = setup();
+  onboard(app, clock, 'h1'); onboard(app, clock, 'h2');
+  for (const p of ['h1', 'h2']) app.ingestor.ingest(ev(T, p, 'bet.settled', { bet_id: `b-${p}`, stake: { amount_minor: 10_000_000, currency: 'COP' }, product: 'casino' }, clock.now().toISOString()));
+  app.ingestor.ingest(ev(T, 'h2', 'rg.status_changed', { status: 'self_excluded' }, clock.now().toISOString()));
+  const pl = app.points.plan(T);
+  assert.ok(pl.rows.some((r) => r.player_id === 'h1'));
+  assert.ok(!pl.rows.some((r) => r.player_id === 'h2') && pl.held.some((r) => r.player_id === 'h2' && r.why.includes('rg_restricted')), 'h2 retenido con motivo');
+  const pr = app.points.propose({ id: 'ana@ss1', tenant_id: T });
+  app.points.approve({ id: 'beto@ss1', tenant_id: T }, pr.hash);
+  assert.equal(app.points.balance(T, 'h2'), 0, 'no se acredita');
+  assert.ok(app.points.plan(T).held.some((r) => r.player_id === 'h2'), 'sigue pendiente para una migración posterior');
+  app.points.creditRestricted = true; // cuando Cumplimiento confirme la regla
+  assert.ok(app.points.plan(T).rows.some((r) => r.player_id === 'h2'));
+});

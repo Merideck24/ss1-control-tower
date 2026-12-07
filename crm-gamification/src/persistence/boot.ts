@@ -16,7 +16,8 @@ import { attachGam, loadGam, PgGamStore } from './gamStore.ts';
 import { attachLedgers, PgLedgerStore, syncLedgers } from './ledgerStore.ts';
 import { PgAuditStore, PgEventStore, attachPersistence, rebuildFromStore } from './stores.ts';
 import { attachCanonical, loadCanonical, PgCanonicalStore } from './canonicalStore.ts';
-import { attachCatalog, attachPolicies, loadCatalog, loadPolicies, PgCatalogStore } from './catalogStore.ts';
+import { attachCatalog, attachPolicies, loadCatalog, loadPolicies, PgCatalogStore, syncCatalog } from './catalogStore.ts';
+import { PgReserveStore } from './reserveStore.ts';
 import { publisherFromEnv } from '../integration/busAdapters.ts';
 
 export type Booted = { db: Db; ops: PgOpsStore; flush: () => Promise<void>; tick: () => Promise<{ events: number; synced: number; woke: number }>; stop: () => Promise<void>; loaded: Awaited<ReturnType<typeof loadOps>>['counts']; events: number };
@@ -41,10 +42,20 @@ export async function bootWithDb(app: App, o: { role: OpsRole; tenants: string[]
   const cat = new PgCatalogStore(db);
   const catLoaded = await loadCatalog(app, cat, o.tenants);
   const catP = attachCatalog(app, cat);
+  // canjes: la base reserva stock, tope y saldo (consistencia entre réplicas, migración 012)
+  const reserve = new PgReserveStore(db);
+  const stock0 = await Promise.all(o.tenants.map(async (t) => [t, await reserve.stock(t)] as const));
+  for (const [t, st] of stock0) for (const i of app.store.items(t)) if (st[i.id] !== undefined) i.stock = st[i.id];
+  const catSeen = new Map<string, number>();
+  for (const t of o.tenants) catSeen.set(t, await cat.version(t));
   // libros de XP y monedas: se cargan antes de los eventos, así un evento repetido no vuelve a sumar
   const ledgers = new PgLedgerStore(db), ledgerCursors = new Map<string, import('./ledgerStore.ts').Cursor>();
   const ledgerLoaded = await syncLedgers(app, ledgers, o.tenants, ledgerCursors);
   const ledgerP = attachLedgers(app, ledgers);
+  // antes de reservar se escriben los asientos pendientes (un crédito recién ganado ya cuenta en la base)
+  app.store.reserve = async (t, r) => { await ledgerP.flush(); return reserve.reserve(t, r); };
+  app.store.settle = (t, x) => reserve.settle(t, x);
+  app.store.onStockSet = (t, item, n) => { void reserve.setStock(t, item, n).catch((e) => console.error('[stock]', (e as Error).message)); };
   // Fase 1b: flujo canónico durable + outbox; publica quien despierta esperas (worker o proceso único)
   const canon = new PgCanonicalStore(db);
   const canonLoaded = await loadCanonical(app, canon, o.tenants);
@@ -70,6 +81,8 @@ export async function bootWithDb(app: App, o: { role: OpsRole; tenants: string[]
       await flush();
       // asientos que escribió la otra réplica (los propios ya están y se ignoran por ref)
       await syncLedgers(app, ledgers, o.tenants, ledgerCursors);
+      // catálogo que cambió en otra réplica (ruletas, tienda y stock, predicciones, políticas)
+      await syncCatalog(app, cat, o.tenants, catSeen, catP, (t) => reserve.stock(t));
       const s = await syncOps(app, ops, o.tenants, cursor, flush);
       cursor = s.cursor;
       const woke = o.role === 'web' ? 0 : app.runtime.runDue();

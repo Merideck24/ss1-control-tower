@@ -24,12 +24,15 @@ import { wagerDerived } from '../gamification/recognition.ts';
 export const POINTS_PER_ACTIVITY_XP = 1;
 
 export type Proposal = { hash: string; by: string; at: string; season: string; rows: { player_id: string; points: number }[] };
-export type MigrationPlan = { tenant_id: string; season: string; players: number; total_points: number; already_migrated: number; rows: { player_id: string; points: number }[]; hash: string };
+export type MigrationPlan = { held: { player_id: string; points: number; why: string[] }[]; held_points: number; credit_restricted: boolean;
+ tenant_id: string; season: string; players: number; total_points: number; already_migrated: number; rows: { player_id: string; points: number }[]; hash: string };
 
 export class PointsService {
   #d: Deps;
   #entries = new Map<string, PointsEntry[]>(); // tenant::player
   #refs = new Set<string>();
+  /** Regla pendiente de Cumplimiento: acreditar la migración también a jugadores con restricción (por omisión, no). */
+  creditRestricted = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.CRM_MIGRATION_CREDIT_RESTRICTED === '1';
   #proposals = new Map<string, Proposal>(); // tenant → migración propuesta (foto)
   onAppend?: (e: PointsEntry) => void;
   listeners: ((e: PointsEntry) => void)[] = [];
@@ -66,6 +69,8 @@ export class PointsService {
     if (this.balance(tenant, player) < amount) throw new DomainError('insufficient_points', `Necesitas ${amount} puntos y tienes ${this.balance(tenant, player)}.`);
     return this.#post(tenant, player, -amount, reason, `spend:${ref}`);
   }
+  /** Débito ya reservado en la base (canje con PostgreSQL): se refleja sin volver a validar el saldo local, que puede estar atrasado. */
+  debitReserved(tenant: string, player: string, amount: number, reason: string, ref: string) { return this.#post(tenant, player, -amount, reason, `spend:${ref}`); }
   /** Devolución de un canje que no se pudo entregar (asiento compensatorio). */
   refund(tenant: string, player: string, amount: number, reason: string, ref: string) { return this.#post(tenant, player, amount, reason, `refund:${ref}`); }
 
@@ -78,16 +83,22 @@ export class PointsService {
    */
   plan(tenant: string): MigrationPlan {
     const players = this.#d.profiles(tenant);
-    const rows: { player_id: string; points: number }[] = []; let already = 0; let season = '';
+    const rows: { player_id: string; points: number }[] = []; const held: MigrationPlan['held'] = []; let already = 0; let season = '';
     for (const p of players) {
       const prog = this.#d.loyalty.program(tenant, p.brand_id); if (!prog) continue;
       season ||= prog.season;
       if (this.#refs.has(`${tenant}::migration:c2:${p.player_id}`)) { already++; continue; }
       const bal = Math.floor(this.#d.loyalty.balance(tenant, p.player_id, prog.season)) - this.#earnedFromXp(tenant, p.player_id);
-      if (bal > 0) rows.push({ player_id: p.player_id, points: bal });
+      if (bal <= 0) continue;
+      // saldo histórico reconocido, pero con restricción de juego responsable no se acredita hasta que Cumplimiento
+      // confirme la regla (creditRestricted). Queda retenido y visible; sale en una migración posterior.
+      const why = this.blocked(tenant, p.player_id).filter((w) => w !== 'gamification_opt_out'); // desactivar la gamificación no es una restricción
+      if (why.length && !this.creditRestricted) held.push({ player_id: p.player_id, points: bal, why });
+      else rows.push({ player_id: p.player_id, points: bal });
     }
     rows.sort((a, b) => a.player_id.localeCompare(b.player_id));
-    return { tenant_id: tenant, season, players: rows.length, total_points: rows.reduce((s, r) => s + r.points, 0), already_migrated: already, rows, hash: sha256(JSON.stringify(rows)).slice(0, 16) };
+    return { tenant_id: tenant, season, players: rows.length, total_points: rows.reduce((s, r) => s + r.points, 0), already_migrated: already, rows, hash: sha256(JSON.stringify(rows)).slice(0, 16),
+      held, held_points: held.reduce((s, r) => s + r.points, 0), credit_restricted: this.creditRestricted };
   }
   /** Persistencia de la propuesta (foto de la vista previa); null al retirarla o ejecutarla. */
   onProposal?: (tenant: string, p: Proposal | null) => void;
@@ -101,11 +112,12 @@ export class PointsService {
     const pr: Proposal = { hash: pl.hash, by: actor.id, at: this.#d.clock.now().toISOString(), season: pl.season, rows: pl.rows };
     this.#proposals.set(actor.tenant_id, pr);
     this.onProposal?.(actor.tenant_id, pr);
-    this.#d.audit.record(actor.tenant_id, actor.id, 'points.migration_proposed', pl.season, { players: pl.players, total_points: pl.total_points, hash: pl.hash });
-    return { ...pl, rows: pl.rows.slice(0, 50), proposed_by: actor.id };
+    this.#d.audit.record(actor.tenant_id, actor.id, 'points.migration_proposed', pl.season, { players: pl.players, total_points: pl.total_points, hash: pl.hash, held_players: pl.held.length, held_points: pl.held_points });
+    return { ...pl, rows: pl.rows.slice(0, 50), held: pl.held.slice(0, 50), proposed_by: actor.id };
   }
   proposal(tenant: string) { const p = this.#proposals.get(tenant); return p ? { hash: p.hash, by: p.by, at: p.at, season: p.season, players: p.rows.length, total_points: p.rows.reduce((s, r) => s + r.points, 0) } : null; }
-  restoreProposal(tenant: string, p: Proposal | null) { if (p && Array.isArray(p.rows)) this.#proposals.set(tenant, p); }
+  /** `replace`: sincronización entre réplicas (una propuesta retirada o ejecutada en otra réplica también se retira aquí). */
+  restoreProposal(tenant: string, p: Proposal | null, replace = false) { if (p && Array.isArray(p.rows)) this.#proposals.set(tenant, p); else if (replace) this.#proposals.delete(tenant); }
   /** Retira la propuesta; se puede volver a proponer. */
   cancel(actor: { id: string; tenant_id: string }, reason = '') {
     const pr = this.#proposals.get(actor.tenant_id);
