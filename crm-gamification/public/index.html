@@ -12,10 +12,10 @@
   @font-face { font-family: 'Roboto'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/roboto-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
   @font-face { font-family: 'Roboto'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/roboto-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 .jstages{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}.jstages li{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}.jstages li[aria-current]{font-weight:500}
-.nextact{border:1px solid #333;border-left:4px solid var(--brand);border-radius:6px;padding:8px 10px;margin:6px 0}.nextact.okb{border-left-color:var(--ok)}.nextact.warnb{border-left-color:var(--warn)}.nextact.badb{border-left-color:var(--bad)}
+.nextact{border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:6px;padding:8px 10px;margin:6px 0}.nextact.okb{border-left-color:var(--ok)}.nextact.warnb{border-left-color:var(--warn)}.nextact.badb{border-left-color:var(--bad)}
 .jpending{margin:4px 0 8px;padding-left:20px}h3.sub{font-size:14px;margin:8px 0 2px}
 .fqf label{display:flex;flex-direction:column;gap:2px;font-size:12px}.fqf label.chk{flex-direction:row;align-items:center;gap:6px}.frp{display:grid;gap:8px;margin-top:8px}.frp label{display:flex;flex-direction:column;gap:2px}.frp label.chk{flex-direction:row;align-items:center;gap:6px}.fqt tr[aria-current] td{background:var(--brand-soft)}
-.gch{border:1px solid var(--line,#333);border-radius:6px;padding:8px 10px;margin:6px 0;display:grid;gap:4px}.gch.done{border-color:var(--brand)}
+.gch{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:6px 0;display:grid;gap:4px}.gch.done{border-color:var(--brand)}
 .lbav{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:700;font-size:12px}.glb{list-style:none;padding:0;margin:4px 0;display:grid;gap:2px}.glb li{display:grid;grid-template-columns:2em 24px 1fr auto;gap:6px;align-items:center;padding:3px 4px;border-radius:6px}.glb li.me{background:var(--brand-soft, rgba(8,122,120,.12));font-weight:600}.glb li.gap{display:block;text-align:center;color:var(--muted)}.ggifts{list-style:none;padding:0;margin:0}.gsteps{list-style:none;margin:2px 0;padding:0;display:grid;gap:4px}.gsteps li{display:grid;grid-template-columns:1fr;gap:2px}.gsteps li.ok>span:first-child{color:var(--ok)}
 .gach{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.gbadge{border:1px dashed var(--line,#444);border-radius:6px;padding:8px;display:grid;gap:4px;justify-items:start}.gbadge .gico{filter:grayscale(1);opacity:.55}.gbadge.got{border-style:solid;border-color:var(--brand)}.gbadge.got .gico{filter:none;opacity:1}.gico{font-size:22px}
 .gcard svg{width:100%;height:auto;border-radius:6px;display:block}.gsharebox{display:grid;gap:8px;margin-top:10px}.defs dt{font-weight:600;margin-top:6px}.defs dd{margin:0 0 4px;color:var(--muted)}
@@ -23,31 +23,45 @@
 </style>
 <style>
   /* Diseño SS1 Admin (Vuexy/Vuetify, tema oscuro): menú lateral + barra superior flotante + tarjetas sobre fondo negro, acento dorado. */
+  /* Design tokens SS1 · SyssoftOne. Oscuro: fondo #062B3D, CTA #FFD21F, iconos y acentos #F5B700, texto #F4F7E8,
+     teal #087A78, promocional #FF7A1A. Semánticos verificados para contraste AA sobre los paneles. */
   :root {
     color-scheme: dark;
-    --bg: #050505; --panel: #111111; --panel-2: #181818; --ink: #e7e3d8; --muted: #9b968a; --line: #2a2a2a;
-    --brand: #d5a021; --brand-ink: #000000; --brand-soft: rgba(213, 160, 33, .16); --brand-grad: linear-gradient(72.47deg, #d5a021 22.16%, rgba(213, 160, 33, .72) 76.47%);
-    --ok: #28c76f; --bad: #ea5455; --warn: #ff9f43; --info: #00cfe8; --chip: #1d1d1d;
-    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500; --series-other: #7d838c;
-    --status-warning: #fab219; --status-serious: #ff9f43; --status-critical: #ea5455; --grid: #222222;
-    --shadow: 0 3px 9px 1px rgba(0, 0, 0, .2), 0 9px 8px 0 rgba(0, 0, 0, .06), 0 1px 6px 4px rgba(0, 0, 0, .1);
+    --ss1-navy: #062B3D; --ss1-yellow: #FFD21F; --ss1-gold: #F5B700; --ss1-ivory: #F4F7E8; --ss1-teal: #087A78; --ss1-orange: #FF7A1A;
+    --bg: #062B3D; --panel: #0B3A50; --panel-2: #0E4560; --ink: #F4F7E8; --muted: #B4C7CF; --line: #1E5871;
+    --brand: #F5B700; --brand-ink: #062B3D; --brand-soft: rgba(245, 183, 0, .16); --brand-grad: linear-gradient(72.47deg, #FFD21F 22%, #F5B700 78%);
+    --cta: #FFD21F; --cta-ink: #062B3D; --accent-2: #087A78; --promo: #FF7A1A; --hover: rgba(244, 247, 232, .07); --field-line: rgba(244, 247, 232, .26);
+    --ok: #3DD68C; --bad: #FF9B9B; --warn: #FFB35C; --info: #5FD4EA; --chip: #0E4560;
+    --series-1: #5FA8F5; --series-2: #FF7A1A; --series-3: #2EC4A6; --series-4: #F5B700; --series-other: #8FA6B2;
+    --status-warning: #FFD21F; --status-serious: #FFB35C; --status-critical: #FF9B9B; --grid: #174B63;
+    --shadow: 0 3px 9px 1px rgba(0, 0, 0, .22), 0 9px 8px 0 rgba(0, 0, 0, .08), 0 1px 6px 4px rgba(0, 0, 0, .1);
     --shadow-sm: 0 2px 4px rgba(0, 0, 0, .3);
-    --radius: 6px; --sidebar: 260px;
+    --radius: 8px; --sidebar: 264px;
     --font: Roboto, "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #EEF2E8; --panel: #FFFFFF; --panel-2: #F5F8F1; --ink: #062B3D; --muted: #46606C; --line: #CBD6CF;
+    --brand: #066866; --brand-ink: #FFFFFF; --brand-soft: rgba(8, 122, 120, .12); --brand-grad: linear-gradient(72.47deg, #087A78 22%, #0A9592 78%);
+    --cta: #FFD21F; --cta-ink: #062B3D; --hover: rgba(6, 43, 61, .06); --field-line: rgba(6, 43, 61, .3);
+    --ok: #157347; --bad: #B42318; --warn: #8A4B00; --info: #0B6E8A; --chip: #E6EDE3;
+    --series-1: #1F6FC5; --series-2: #D9560F; --series-3: #087A78; --series-4: #A87A00; --series-other: #6B7F88;
+    --status-warning: #8A6A00; --status-serious: #A34B00; --status-critical: #B42318; --grid: #E1E8DD;
+    --shadow: 0 2px 6px rgba(6, 43, 61, .08), 0 6px 16px rgba(6, 43, 61, .06); --shadow-sm: 0 1px 3px rgba(6, 43, 61, .12);
   }
   * { box-sizing: border-box; }
   html, body { background: var(--bg); }
   body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
   body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
   select, input, textarea, button { font: inherit; color: inherit; }
-  select, input, textarea { background: transparent; border: 1px solid rgba(255, 255, 255, .22); border-radius: var(--radius); padding: 7px 12px; color: var(--ink); }
+  select, input, textarea { background: transparent; border: 1px solid var(--field-line); border-radius: var(--radius); padding: 7px 12px; color: var(--ink); }
   select { background: var(--panel); }
-  select:hover, input:hover, textarea:hover { border-color: rgba(255, 255, 255, .4); }
+  select:hover, input:hover, textarea:hover { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
   textarea { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
-  button { background: var(--brand); color: var(--brand-ink); border: 0; border-radius: var(--radius); padding: 8px 18px; cursor: pointer; font-weight: 500; font-size: 13.5px; letter-spacing: .06em; text-transform: uppercase; box-shadow: var(--shadow-sm); transition: background .15s, box-shadow .15s; }
-  button:hover { filter: brightness(1.08); box-shadow: 0 4px 12px var(--brand-soft); }
+  button { background: var(--cta); color: var(--cta-ink); border: 0; border-radius: var(--radius); padding: 8px 18px; cursor: pointer; font-weight: 500; font-size: 13.5px; letter-spacing: .06em; text-transform: uppercase; box-shadow: var(--shadow-sm); transition: background .15s, box-shadow .15s; }
+  button:hover { filter: brightness(1.06); box-shadow: 0 4px 12px rgba(255, 210, 31, .22); }
   button.ghost { background: transparent; color: var(--brand); border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); box-shadow: none; }
-  button.ghost:hover { background: var(--brand-soft); }
+  button.ghost:hover { background: var(--brand-soft); color: var(--ink); }
   button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   select:focus, input:focus, textarea:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 1px var(--brand); }
   button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
@@ -62,7 +76,7 @@
   .sidebar .section { padding: 14px 28px 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   nav#tabs { display: flex; flex-direction: column; gap: 4px; padding: 4px 14px 16px; overflow-y: auto; }
   nav#tabs button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: transparent; color: var(--ink); opacity: .86; text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 400; padding: 9px 14px; box-shadow: none; border-radius: var(--radius); }
-  nav#tabs button:hover { background: rgba(255, 255, 255, .06); opacity: 1; }
+  nav#tabs button:hover { background: var(--hover); opacity: 1; }
   nav#tabs button svg { width: 22px; height: 22px; flex: none; stroke: currentColor; }
   nav#tabs button[aria-current="page"] { background: var(--brand-grad); color: var(--brand-ink); opacity: 1; font-weight: 500; box-shadow: 0 2px 6px color-mix(in srgb, var(--brand) 35%, transparent); }
   .sidebar .foot { margin-top: auto; padding: 14px 28px 18px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
@@ -174,13 +188,13 @@
   .flash.ok { background: rgba(40, 199, 111, .14); border-left-color: var(--ok); } .flash.bad { background: rgba(234, 84, 85, .14); border-left-color: var(--bad); } .flash.warn { background: rgba(255, 159, 67, .14); border-left-color: var(--warn); }
   .trace { white-space: pre-wrap; word-break: break-word; }
   .grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-  .card { background: var(--panel); border-radius: var(--radius); padding: 20px 22px; min-width: 0; box-shadow: var(--shadow); color: rgba(231, 227, 216, .92); }
+  .card { background: var(--panel); border-radius: var(--radius); padding: 20px 22px; min-width: 0; box-shadow: var(--shadow); color: var(--ink); }
   .card h2, .phone h2 { margin: 0 0 12px; font-size: 17px; color: var(--ink); font-weight: 500; letter-spacing: 0; text-transform: none; }
   .kpi { font-size: 26px; font-weight: 500; color: var(--ink); }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--ink); font-weight: 500; font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; background: var(--panel-2); white-space: nowrap; }
-  tr:hover td { background: rgba(255, 255, 255, .025); }
+  tr:hover td { background: var(--hover); }
   .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 99px; background: var(--chip); color: var(--ink); font-size: 12.5px; margin: 1px 2px 1px 0; }
   .chip.brand { background: var(--brand-soft); color: var(--brand); font-weight: 500; }
   .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .muted { color: var(--muted); }
@@ -236,12 +250,12 @@
   @media (max-width: 620px) { .funnel-row { grid-template-columns: 90px 1fr 80px; } .grid > [style*="span 2"] { grid-column: auto !important; } }
   .bwrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
   @media (max-width: 900px) { .bwrap { grid-template-columns: minmax(0, 1fr); } }
-  .canvas-scroll { overflow: auto; max-height: 640px; border: 1px solid var(--grid); border-radius: var(--radius); background-color: var(--bg); background-image: radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1px); background-size: 20px 20px; }
+  .canvas-scroll { overflow: auto; max-height: 640px; border: 1px solid var(--grid); border-radius: var(--radius); background-color: var(--bg); background-image: radial-gradient(color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 1px); background-size: 20px 20px; }
   .canvas { position: relative; }
   .canvas svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
-  .canvas svg path { fill: none; stroke: rgba(255, 255, 255, .38); stroke-width: 1.6; }
+  .canvas svg path { fill: none; stroke: color-mix(in srgb, var(--ink) 40%, transparent); stroke-width: 1.6; }
   .canvas svg text { fill: var(--ink-2, #aaa); font-size: 11px; }
-  .jnode { position: absolute; width: 200px; height: 76px; background: var(--panel); border: 1px solid rgba(255, 255, 255, .16); border-radius: var(--radius); padding: 8px 10px; box-shadow: var(--shadow-sm); cursor: grab; touch-action: none; user-select: none; font-size: 12.5px; line-height: 1.35; }
+  .jnode { position: absolute; width: 200px; height: 76px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; box-shadow: var(--shadow-sm); cursor: grab; touch-action: none; user-select: none; font-size: 12.5px; line-height: 1.35; }
   .jnode.sel { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
   .jnode.err { border-color: var(--status-critical); }
   .jnode.target { outline: 2px dashed var(--brand); outline-offset: 2px; cursor: crosshair; }
@@ -250,7 +264,7 @@
   .jnode .port { z-index: 1; }
   .simlabel { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
   .jnode .t { font-weight: 500; display: flex; gap: 6px; align-items: center; }
-  .jnode .s { color: rgba(231, 227, 216, .66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jnode .s { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .jnode .tag { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--brand); }
   .jnode .port { position: absolute; bottom: -9px; width: 18px; height: 18px; padding: 0; border-radius: 50%; font-size: 9px; line-height: 18px; text-transform: none; letter-spacing: 0; box-shadow: none; }
   .jnode .port.on { background: var(--status-warning); }
@@ -312,14 +326,70 @@
 .hub details summary{color:var(--iv)}.hub label{color:var(--iv)}
 @media (prefers-reduced-motion: no-preference){.tier.just{animation:tierShine .9s ease-out}@keyframes tierShine{0%{transform:scale(.9);box-shadow:0 0 0 0 rgba(255,210,31,.8)}60%{transform:scale(1.06);box-shadow:0 0 0 10px rgba(255,210,31,0)}100%{transform:none}}}
 
+
+/* Navegación agrupada, menú compacto, favoritos y paleta de comandos */
+.navgroup{padding:12px 14px 4px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+nav#tabs [role=group]{display:flex;flex-direction:column;gap:2px}
+nav#favs{display:flex;flex-direction:column;gap:2px;padding:0 14px}nav#favs:empty{display:none}
+nav#favs button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;color:var(--ink);text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;padding:7px 14px;box-shadow:none}
+nav#favs button:hover{background:var(--hover)}nav#favs button svg{width:18px;height:18px;stroke:var(--brand)}
+.topbar .iconbtn{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none;padding:6px 10px;text-transform:none;letter-spacing:0;font-size:13px;display:inline-flex;gap:6px;align-items:center}
+.topbar .iconbtn:hover{background:var(--hover);filter:none;box-shadow:none}.topbar .iconbtn[aria-pressed=true]{color:var(--brand);border-color:var(--brand)}
+.topbar .iconbtn svg{width:18px;height:18px;stroke:currentColor;fill:none}
+@media (max-width:900px){#cmdBtn span,#cmdBtn kbd,#compactBtn{display:none}.topbar .iconbtn{padding:6px 8px}}
+.topbar kbd,.cmdk kbd{font:11px/1 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:2px 5px;color:var(--muted)}
+@media (min-width:901px){
+  body.nav-compact{--sidebar:76px}
+  body.nav-compact .sidebar .section,body.nav-compact .navgroup,body.nav-compact nav#tabs button span,body.nav-compact .sidebar .foot,body.nav-compact nav#favs{display:none}
+  body.nav-compact nav#tabs{padding:4px 10px}body.nav-compact nav#tabs button{justify-content:center;padding:10px}
+  body.nav-compact .brandbar img{width:48px;content:url(brand/ss1-icon.webp)}
+}
+.cmdk-back{position:fixed;inset:0;background:rgba(2,20,29,.55);z-index:90;display:grid;place-items:start center;padding-top:12vh}
+.cmdk-back[hidden]{display:none}
+.cmdk{width:min(640px,92vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.45);overflow:hidden}
+.cmdk input{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 16px;font-size:16px;background:transparent}
+.cmdk input:focus{box-shadow:none}
+.cmdk ul{list-style:none;margin:0;padding:6px;max-height:52vh;overflow:auto}
+.cmdk li{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:8px;cursor:pointer}
+.cmdk li[aria-selected=true]{background:var(--brand-soft);outline:1px solid color-mix(in srgb,var(--brand) 45%,transparent)}
+.cmdk li .k{margin-left:auto;font-size:12px;color:var(--muted)}.cmdk li svg{width:18px;height:18px;stroke:var(--brand);fill:none;flex:none}
+.cmdk .hint{padding:8px 14px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);display:flex;gap:12px;flex-wrap:wrap}
+/* Resumen ejecutivo */
+.exec{display:grid;grid-template-columns:minmax(220px,280px) 1fr;gap:16px;align-items:stretch}
+@media (max-width:900px){.exec{grid-template-columns:1fr}}
+.hs{display:grid;gap:8px;align-content:start}.hs .gauge{width:150px;height:150px;justify-self:center}
+.hs .grade{font-size:15px;font-weight:700;text-align:center}.hs .cap{font-size:12.5px;border-left:3px solid var(--status-critical);padding:4px 8px;background:var(--panel-2);border-radius:4px}
+.hcomp{list-style:none;margin:0;padding:0;display:grid;gap:6px}.hcomp li{display:grid;grid-template-columns:1fr 46px;gap:2px 8px;font-size:13px;align-items:center}
+.hcomp .bar{grid-column:1/-1;height:6px;border-radius:99px;background:var(--panel-2);overflow:hidden}.hcomp .bar>span{display:block;height:100%;border-radius:inherit;background:var(--brand)}
+.hcomp .na{color:var(--muted)}
+.ktiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px}
+.ktile{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;gap:3px;background:var(--panel-2);text-align:left;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:400;box-shadow:none;cursor:pointer}
+.ktile:hover{border-color:var(--brand);filter:none;box-shadow:none;background:var(--panel-2)}
+.ktile .kn{font-size:12.5px;color:var(--muted)}.ktile .kv{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.ktile .kd{font-size:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.delta.good{color:var(--ok)}.delta.badd{color:var(--bad)}.delta.flat{color:var(--muted)}
+.qstat{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0}.qstat button{display:inline-flex;gap:8px;align-items:center}
+.opp{border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:8px;padding:10px 12px;margin:8px 0;display:grid;gap:4px}
+.opp.P1{border-left-color:var(--status-critical)}.opp.P2{border-left-color:var(--status-serious)}
+.opp .meta{font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.status-chip{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;border:1px solid var(--line)}
+.status-chip.open,.status-chip.reopened{border-color:var(--status-serious);color:var(--status-serious)}.status-chip.investigating{border-color:var(--info);color:var(--info)}
+.status-chip.escalated{border-color:var(--status-critical);color:var(--status-critical)}.status-chip.resolved{border-color:var(--ok);color:var(--ok)}
+.pagetoc-wrap{margin:0 0 12px}.pagetoc-wrap>summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:6px}
+.kstate{font-size:12px}.kstate.blocked{color:var(--status-critical)}.kstate.insufficient_sample{color:var(--status-serious)}.kstate.measured{color:var(--ok)}
 </style>
 </head>
 <body>
 <a class="skip" href="#view" onclick="event.preventDefault(); const v = document.getElementById('view'); v.tabIndex = -1; v.focus();">Saltar al contenido</a>
+<div class="cmdk-back" id="cmdk" hidden><div class="cmdk" role="dialog" aria-modal="true" aria-label="Buscar en SS1 Control Tower">
+  <input id="cmdkIn" type="text" role="combobox" aria-expanded="true" aria-controls="cmdkList" aria-autocomplete="list" placeholder="Busca una pantalla, un jugador (ID) o una acción…" autocomplete="off">
+  <ul id="cmdkList" role="listbox" aria-label="Resultados"></ul>
+  <div class="hint"><span><kbd>↑</kbd> <kbd>↓</kbd> moverse</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> cerrar</span></div></div></div>
 <div class="layout">
   <aside class="sidebar" aria-label="Navegación principal">
     <button type="button" class="brandbar" id="homeLogo" aria-label="SS1 SyssoftOne · ir al inicio (Control Tower)" title="Ir al inicio"><img src="brand/ss1-logo.webp" alt="" width="170" height="80"></button>
-    <div class="section">CRM y gamificación</div>
+    <div class="section">CRM &amp; Control Tower 360°</div>
+    <nav id="favs" aria-label="Favoritos"></nav>
     <nav id="tabs" aria-label="Secciones del CRM"></nav>
     <div class="foot">Datos sintéticos de demostración. No son cifras reales. En la demo el rol se elige arriba y viaja en la URL; integrado, lo decide el admin de SS1 según los permisos del usuario.
       <button type="button" class="ghost" id="demoReset" hidden title="Borra los cambios guardados en este navegador y vuelve a los datos iniciales">Restablecer demo</button></div>
@@ -329,6 +399,10 @@
     <header class="topbar">
       <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir menú" aria-controls="tabs" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <h1 id="pageTitle">Control Tower</h1>
+      <button type="button" class="iconbtn" id="favBtn" aria-pressed="false" title="Agregar esta pantalla a favoritos"><svg viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg><span class="sr-only">Favorito</span></button>
+      <button type="button" class="iconbtn" id="cmdBtn" aria-haspopup="dialog" title="Buscar pantallas, jugadores y acciones"><svg viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Buscar</span> <kbd>Ctrl K</kbd></button>
+      <button type="button" class="iconbtn" id="themeBtn" aria-pressed="false" title="Cambiar entre modo oscuro y claro"><svg viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span class="sr-only">Modo claro</span></button>
+      <button type="button" class="iconbtn" id="compactBtn" aria-pressed="false" title="Menú compacto"><svg viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h16"/></svg><span class="sr-only">Menú compacto</span></button>
       <button type="button" class="ghost ctx-btn" id="ctxBtn" aria-expanded="false" aria-controls="ctxPanel" title="Marca, tenant y rol">Contexto ▾</button>
       <span class="chip brand synth" title="Todas las cifras son sintéticas de demostración">DEMO · datos sintéticos</span><span class="chip" id="mode" hidden>Demo en navegador</span>
       <div class="ctx-panel" id="ctxPanel"><label class="brandsel" title="Filtra jugadores, recorridos, rendimiento y Control Tower por marca">Marca <select id="brand"><option value="">Todas</option></select></label>
@@ -351,8 +425,12 @@
 <script>
 // pestaña → permiso requerido (null = visible para todos)
 const TABS = [
-  ['tower', 'Control Tower', null], ['profile', 'Perfil 360', 'players.read'], ['segments', 'Segmentos', 'segments.preview'], ['builder', 'Constructor', null],
-  ['approval', 'Aprobación', null], ['analytics', 'Analítica', 'analytics.read'], ['gamification', 'Gamificación', 'gamification.read'], ['loyalty', 'Fidelidad (móvil)', 'players.read'], ['content', 'Plantillas', 'content.read'], ['policies', 'Políticas por mercado', 'policy.read'], ['onsite', 'Contenido en sitio', 'onsite.read'], ['rg', 'Juego responsable', 'rg.monitor'], ['challenges', 'Retos y logros', 'gamification.read'], ['gifts', 'Regalos', 'gamification.read'], ['leaderboards', 'Clasificaciones', 'gamification.read'], ['contests', 'Concursos', 'gamification.read'], ['failures', 'Cola de fallas', 'failures.read'], ['integrations', 'Integraciones', 'integration.read'], ['copilot', 'Copiloto', 'copilot'], ['audit', 'Auditoría', 'audit.read'],
+  ['tower', 'Control Tower', null, 'Inicio'], ['actions', 'Centro de acciones', 'actions.read', 'Inicio'], ['kpis', 'Diccionario de KPIs', 'executive.read', 'Inicio'],
+  ['profile', 'Perfil 360', 'players.read', 'Jugadores'], ['segments', 'Segmentos', 'segments.preview', 'Jugadores'], ['loyalty', 'Fidelidad (móvil)', 'players.read', 'Jugadores'],
+  ['builder', 'Constructor', null, 'Campañas y recorridos'], ['approval', 'Aprobación', null, 'Campañas y recorridos'], ['content', 'Plantillas', 'content.read', 'Campañas y recorridos'], ['onsite', 'Contenido en sitio', 'onsite.read', 'Campañas y recorridos'], ['failures', 'Cola de fallas', 'failures.read', 'Campañas y recorridos'],
+  ['gamification', 'Gamificación', 'gamification.read', 'Gamificación'], ['challenges', 'Retos y logros', 'gamification.read', 'Gamificación'], ['gifts', 'Regalos', 'gamification.read', 'Gamificación'], ['leaderboards', 'Clasificaciones', 'gamification.read', 'Gamificación'], ['contests', 'Concursos', 'gamification.read', 'Gamificación'],
+  ['analytics', 'Analítica', 'analytics.read', 'Inteligencia'], ['copilot', 'Copiloto', 'copilot', 'Inteligencia'],
+  ['policies', 'Políticas por mercado', 'policy.read', 'Gobierno y cumplimiento'], ['rg', 'Juego responsable', 'rg.monitor', 'Gobierno y cumplimiento'], ['integrations', 'Integraciones', 'integration.read', 'Gobierno y cumplimiento'], ['audit', 'Auditoría', 'audit.read', 'Gobierno y cumplimiento'],
 ];
 let SESSION = { permissions: [], copilot_tools: [], copilot_ask: false };
 const can = (p) => p === null || (p === 'copilot' ? SESSION.copilot_tools.length > 0 : SESSION.permissions.includes(p));
@@ -456,6 +534,61 @@ const CFG_LABELS = {
   rg_share_max: ['Máx. restricciones JR (%)', 0.01], min_rg_cases: ['Mín. casos JR', 1], budget_warn: ['Presupuesto bonos: aviso (%)', 0.01],
   budget_serious: ['Presupuesto bonos: alta (%)', 0.01], min_clicks: ['Mín. clics de referencia', 1], min_registrations: ['Mín. registros', 1], spend_missing_days: ['Días sin reporte de inversión', 1],
 };
+
+// ── Inteligencia ejecutiva: formato de KPIs, Health Score, oportunidades y Centro de acciones ──
+const ACTQ = { status: '', overdue: false };
+const KPI_FMT = (k, v) => v === null || v === undefined ? 'Sin dato' : k.unit === 'money' ? moneyC(v) : k.unit === 'ratio' ? pct(v) : k.unit === 'ms' ? `${num(v, 1)} ms` : k.unit === 'days' ? `${int(v)} d` : int(v);
+const STATUS_L = { measured: 'Medido', insufficient_sample: 'Muestra insuficiente', blocked: 'Bloqueado: falta fuente' };
+const CONF_L = { high: 'Confianza alta', medium: 'Confianza media', low: 'Confianza baja' };
+const ACT_L = { open: 'Abierta', investigating: 'En investigación', escalated: 'Escalada', resolved: 'Resuelta', reopened: 'Reabierta' };
+const SEVA_L = { critical: 'Crítica', high: 'Alta', medium: 'Media', low: 'Baja', opportunity: 'Oportunidad' };
+const CAT_L = { revenue_reporting: 'Ingresos', operational_efficiency: 'Eficiencia operativa', marketing_efficiency: 'Eficiencia de marketing', customer_experience: 'Experiencia del cliente', product_performance: 'Producto', financial_reconciliation: 'Conciliación financiera', data_quality: 'Calidad de datos', compliance: 'Cumplimiento', risk_prevention: 'Prevención de riesgos' };
+const NEXT_STATES = { open: ['investigating', 'escalated', 'resolved'], investigating: ['escalated', 'resolved'], escalated: ['investigating', 'resolved'], resolved: ['reopened'], reopened: ['investigating', 'escalated', 'resolved'] };
+function deltaHtml(k) {
+  if (k.variance === null || k.variance === undefined) return '<span class="delta flat">sin comparación</span>';
+  const arrow = k.trend === 'up' ? '▲' : k.trend === 'down' ? '▼' : '▬';
+  const cls = k.favorable === null ? 'flat' : k.favorable ? 'good' : 'badd';
+  const verdict = k.favorable === null ? '' : k.favorable ? ' (favorable)' : ' (desfavorable)';
+  return `<span class="delta ${cls}" aria-label="Variación ${pct(k.variance)}${verdict} frente al período anterior">${arrow} ${pct(k.variance)}</span>`;
+}
+function gaugeSvg(score) {
+  const v = score ?? 0, r = 60, c = 2 * Math.PI * r, col = score === null ? 'var(--muted)' : v >= 85 ? 'var(--ok)' : v >= 70 ? 'var(--brand)' : v >= 50 ? 'var(--status-serious)' : 'var(--status-critical)';
+  return `<svg class="gauge" viewBox="0 0 150 150" role="img" aria-label="Business Health Score ${score === null ? 'sin datos' : v + ' de 100'}"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--panel-2)" stroke-width="14"/>
+    <circle cx="75" cy="75" r="${r}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 75 75)"/>
+    <text x="75" y="82" text-anchor="middle" font-size="36" font-weight="700" fill="var(--ink)">${score === null ? '—' : v}</text><text x="75" y="104" text-anchor="middle" font-size="12" fill="var(--muted)">de 100</text></svg>`;
+}
+function execSection(x) {
+  const h = x.health;
+  const comps = h.components.map((c) => `<li title="${esc(c.detail)}"><span>${esc(c.name)} <span class="muted">· ${c.weight} %</span></span><b class="${c.score === null ? 'na' : ''}">${c.score === null ? 'Sin datos' : c.score}</b>
+    <span class="bar"><span style="width:${c.score ?? 0}%"></span></span>${c.drivers.length ? `<span class="muted" style="grid-column:1/-1;font-size:12px">${esc(c.drivers.join(' · '))}</span>` : ''}</li>`).join('');
+  const tiles = x.headline.map((k) => `<button type="button" class="ktile" data-gotab="${esc(k.drilldown)}" title="${esc(k.definition)} · Fórmula: ${esc(k.formula)} · Fuente: ${esc(k.source)}">
+    <span class="kn">${esc(k.name)}</span><span class="kv">${KPI_FMT(k, k.current)}</span>
+    <span class="kd">${k.status === 'measured' ? deltaHtml(k) : `<span class="kstate ${k.status}">${STATUS_L[k.status]}</span>`}${k.target !== null && k.status === 'measured' ? `<span class="muted">obj. ${KPI_FMT(k, k.target)}${k.on_target === false ? ' · fuera' : k.on_target ? ' · dentro' : ''}</span>` : ''}</span>
+    <span class="muted" style="font-size:11.5px">${esc(k.owner)}${k.confidence ? ' · ' + CONF_L[k.confidence] : ''}</span></button>`).join('');
+  const top = x.opportunities.top.map((o) => `<div class="opp ${o.priority}"><div><b>${o.priority} · ${esc(o.problem)}</b></div><div class="meta"><span>${esc(CAT_L[o.category] ?? o.category)}</span><span>${esc(o.owner)}</span><span>${CONF_L[o.confidence]}</span></div>
+    <div><b>Acción:</b> ${esc(o.recommended_action)}</div>${can('actions.manage') ? `<div><button class="ghost" data-mkact="opportunity" data-ref="${esc(o.id)}">Convertir en acción</button></div>` : ''}</div>`).join('');
+  return `<section class="card" aria-labelledby="exec-h"><div class="perf-head"><h2 id="exec-h">Resumen ejecutivo · ${esc(x.focus.label)}</h2>
+      <span class="muted">${x.days} días (${esc(String(x.window.from).slice(0, 10))} → ${esc(String(x.window.to).slice(0, 10))}) frente a los ${x.days} anteriores · ${esc(x.currency)}${x.brand ? ' · marca ' + esc(x.brand) : ''} · ${ago(x.as_of)}</span></div>
+    <div class="exec"><div class="hs">${gaugeSvg(h.score)}<div class="grade">${esc(h.grade)}</div>
+        ${h.note ? `<p class="muted" style="font-size:12.5px;margin:0">${esc(h.note)}</p>` : ''}${(h.capped_by ?? []).map((c) => `<div class="cap">${esc(c)}</div>`).join('')}
+        <ul class="hcomp" aria-label="Componentes del Health Score">${comps}</ul>
+        <details class="tech"><summary>Cómo se calcula</summary><p>${esc(h.method)}</p>${h.excluded.length ? `<p>Sin datos: ${esc(h.excluded.join(', '))}.</p>` : ''}</details></div>
+      <div><div class="ktiles">${tiles}</div>
+        <div class="qstat">
+          ${can('alerts.read') ? `<button class="ghost" data-goto-h="alerts-h">${plural(x.alerts.open, 'alerta abierta', 'alertas abiertas')}${x.alerts.critical ? ` · ${plural(x.alerts.critical, 'crítica', 'críticas')}` : ''}</button>` : ''}
+          ${can('actions.read') ? `<button class="ghost" data-gotab="actions">${plural(x.actions.open, 'acción abierta', 'acciones abiertas')}${x.actions.overdue ? ` · ${plural(x.actions.overdue, 'vencida', 'vencidas')}` : ''}</button>` : ''}
+          <button class="ghost" data-gotab="kpis">${plural(x.opportunities.total, 'oportunidad', 'oportunidades')} · ${int(x.data_quality.blocked_kpis.length)} KPI sin fuente</button></div>
+        ${top ? `<h3 class="sub" style="margin-top:14px">Oportunidades prioritarias</h3>${top}` : ''}</div></div>
+    ${x.data_quality.blocked_kpis.length ? `<p class="muted" style="font-size:12.5px;margin:10px 0 0">Calidad de datos: sin fuente para ${esc(x.data_quality.blocked_kpis.join(', '))}. ${x.data_quality.insufficient.length ? `Muestra insuficiente: ${esc(x.data_quality.insufficient.join(', '))}.` : ''} Los valores faltantes se muestran como «Sin dato», nunca como cero.</p>` : ''}
+  </section><br>`;
+}
+async function makeAction(source, ref) {
+  try {
+    const r = await api('/actions', { method: 'POST', body: { source, ref } });
+    flash(r.created ? `Acción ${r.item.id} creada con SLA hasta ${new Date(r.item.sla_due).toLocaleString('es-CO')}. Queda en el Centro de acciones y en la auditoría.` : `Ya existe la acción ${r.item.id} para este origen; no se duplicó.`, 'ok');
+    show();
+  } catch (e) { flash(e.message, 'bad'); }
+}
 function alertsSection(a) {
   const open = a.alerts.filter((x) => !x.acknowledged), acked = a.alerts.filter((x) => x.acknowledged);
   const counts = Object.keys(SEV).map((k) => [k, open.filter((x) => x.severity === k).length]).filter(([, n]) => n);
@@ -463,7 +596,7 @@ function alertsSection(a) {
       <span class="sev ${x.severity}"><i aria-hidden="true"></i>${SEV[x.severity]}</span>
       <div><div class="t">${esc(x.title)}</div><div class="d">${esc(x.detail)} <span class="muted">· ${esc(x.window)}</span></div><div class="a"><b>Acción sugerida:</b> ${esc(x.action)}</div>
         ${x.acknowledged ? `<div class="d">Revisada por ${esc(x.acknowledged.by)} · ${ago(x.acknowledged.at)}${x.acknowledged.note ? ` · «${esc(x.acknowledged.note)}»` : ''}</div>` : ''}</div>
-      <div>${!x.acknowledged && can('alerts.ack') ? `<button class="ghost" data-ack="${esc(x.id)}" aria-label="Marcar revisada: ${esc(x.title)}">Marcar revisada</button>` : ''}</div></div>`;
+      <div class="row" style="margin:0;flex-direction:column;align-items:stretch;gap:6px">${!x.acknowledged && can('alerts.ack') ? `<button class="ghost" data-ack="${esc(x.id)}" aria-label="Marcar revisada: ${esc(x.title)}">Marcar revisada</button>` : ''}${can('actions.manage') ? `<button class="ghost" data-mkact="kpi_alert" data-ref="${esc(x.id)}" aria-label="Crear acción: ${esc(x.title)}">Crear acción</button>` : ''}</div></div>`;
   const cfg = a.config;
   return `<section aria-labelledby="alerts-h" class="card">
     <div class="perf-head"><h2 id="alerts-h">Alertas de KPI</h2>
@@ -582,6 +715,7 @@ const when = (iso) => new Date(iso).toLocaleString('es-CO', { day: 'numeric', mo
 const ago = (iso) => {
   const t = Date.parse(iso); if (Number.isNaN(t)) return '—';
   const m = Math.round((serverNow() - t) / 60000), exact = when(iso);
+  if (m < -1) { const f = -m; const r2 = f < 60 ? `en ${f} min` : f < 1440 ? `en ${Math.round(f / 60)} h` : `en ${Math.round(f / 1440)} ${Math.round(f / 1440) === 1 ? 'día' : 'días'}`; return `<time datetime="${esc(new Date(t).toISOString())}" title="${esc(exact)}">${esc(r2)}</time>`; }
   const rel = m < 1 ? 'hace un momento' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : m < 7 * 1440 ? `hace ${Math.round(m / 1440)} ${Math.round(m / 1440) === 1 ? 'día' : 'días'}` : exact;
   return `<time datetime="${esc(new Date(t).toISOString())}" title="${esc(exact)}">${esc(rel)}</time>`;
 };
@@ -592,7 +726,7 @@ let ROUTE = {};
 const ROUTE_KEY = 'ss1-crm-route-v1';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } } };
 /** la URL usa el nombre del menú (#/plantillas); las claves antiguas (#/content) siguen funcionando */
-const SLUG = { tower: 'control-tower', profile: 'perfil-360', segments: 'segmentos', builder: 'constructor', approval: 'aprobacion', analytics: 'analitica', gamification: 'gamificacion', loyalty: 'fidelidad', content: 'plantillas', policies: 'politicas', onsite: 'contenido-en-sitio', rg: 'juego-responsable', challenges: 'retos', gifts: 'regalos', leaderboards: 'clasificaciones', contests: 'concursos', failures: 'cola-de-fallas', integrations: 'integraciones', copilot: 'copiloto', audit: 'auditoria' };
+const SLUG = { tower: 'control-tower', actions: 'centro-de-acciones', kpis: 'diccionario-kpis', profile: 'perfil-360', segments: 'segmentos', builder: 'constructor', approval: 'aprobacion', analytics: 'analitica', gamification: 'gamificacion', loyalty: 'fidelidad', content: 'plantillas', policies: 'politicas', onsite: 'contenido-en-sitio', rg: 'juego-responsable', challenges: 'retos', gifts: 'regalos', leaderboards: 'clasificaciones', contests: 'concursos', failures: 'cola-de-fallas', integrations: 'integraciones', copilot: 'copiloto', audit: 'auditoria' };
 const UNSLUG = Object.fromEntries(Object.entries(SLUG).map(([k, v]) => [v, k]));
 function parseRoute() {
   const [rawTab, qs] = location.hash.replace(/^#\/?/, '').split('?');
@@ -657,7 +791,7 @@ if (EMBED.active) {
 function applyTheme(t) {
   if (!t || !t.brand) return;
   const r = document.documentElement.style;
-  r.setProperty('--brand', t.brand); r.setProperty('--brand-ink', t.brandInk); r.setProperty('--brand-soft', t.brandSoft); r.setProperty('--brand-grad', t.brandGrad);
+  r.setProperty('--brand', t.brand); r.setProperty('--brand-ink', t.brandInk); r.setProperty('--cta', t.brand); r.setProperty('--cta-ink', t.brandInk); r.setProperty('--brand-soft', t.brandSoft); r.setProperty('--brand-grad', t.brandGrad);
   if (t.logo) { const img = document.querySelector('.brandbar img'); if (img) img.src = t.logo; }
   if (t.note) console.warn(t.note);
 }
@@ -703,6 +837,11 @@ async function loadSession() {
 // Iconos de línea (estilo Tabler, como el admin de SS1)
 const ICON_PATHS = {
   tower: '<path d="M3 13h4v8H3zM10 9h4v12h-4zM17 4h4v17h-4z"/>',
+  actions: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  kpis: '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h6"/>',
+  leaderboards: '<path d="M8 21V11H3v10zM15 21V4h-6v17zM21 21v-7h-6v7z"/>',
+  gifts: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8c-2-4-6-4-6-1s6 1 6 1zM12 8c2-4 6-4 6-1s-6 1-6 1z"/>',
+  contests: '<circle cx="12" cy="9" r="6"/><path d="M9 14l-2 7 5-3 5 3-2-7"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
   segments: '<path d="M4 4h16l-6 8v6l-4 2v-8z"/>',
   builder: '<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M9 6h4a2 2 0 0 1 2 2v7"/>',
@@ -721,11 +860,87 @@ const ICON_PATHS = {
   audit: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k] ?? ''}</svg>`;
+const FAV_KEY = 'ss1-crm-favs-v1';
+const favs = () => { try { return JSON.parse(store.get(FAV_KEY) ?? '[]').filter((k) => TABS.some(([t]) => t === k)); } catch { return []; } };
 function renderTabs() {
-  $('#tabs').innerHTML = TABS.filter(([, , p]) => can(p)).map(([k, l]) => `<button type="button" aria-label="${esc(l)}"${k === current ? ' aria-current="page"' : ''} data-k="${k}">${icon(k)}<span>${l}</span></button>`).join('');
-  $('#tabs').querySelectorAll('button').forEach((b) => b.onclick = () => { current = b.dataset.k; flash(''); document.body.classList.remove('nav-open'); setRoute({ player: null }, true); renderTabs(); show(); window.scrollTo(0, 0); });
+  const allowed = TABS.filter(([, , p]) => can(p));
+  const groups = [...new Set(allowed.map((t) => t[3]))];
+  $('#tabs').innerHTML = groups.map((g, gi) => `<div role="group" aria-labelledby="ng-${gi}"><div class="navgroup" id="ng-${gi}">${esc(g)}</div>${allowed.filter((t) => t[3] === g).map(([k, l]) => `<button type="button" aria-label="${esc(l)}"${k === current ? ' aria-current="page"' : ''} data-k="${k}" title="${esc(l)}">${icon(k)}<span>${l}</span></button>`).join('')}</div>`).join('');
+  const go = (k) => { current = k; flash(''); document.body.classList.remove('nav-open'); setRoute({ player: null }, true); renderTabs(); show(); window.scrollTo(0, 0); };
+  $('#tabs').querySelectorAll('button[data-k]').forEach((b) => b.onclick = () => go(b.dataset.k));
+  const fv = favs().filter((k) => allowed.some(([t]) => t === k));
+  $('#favs').innerHTML = fv.length ? `<div class="navgroup">Favoritos</div>` + fv.map((k) => `<button type="button" data-fav="${k}">${icon(k)}<span>${esc(TABS.find(([t]) => t === k)[1])}</span></button>`).join('') : '';
+  $('#favs').querySelectorAll('[data-fav]').forEach((b) => b.onclick = () => go(b.dataset.fav));
+  const isFav = favs().includes(current);
+  $('#favBtn').setAttribute('aria-pressed', String(isFav)); $('#favBtn').title = isFav ? 'Quitar de favoritos' : 'Agregar esta pantalla a favoritos';
+  $('#favBtn').querySelector('svg').style.fill = isFav ? 'var(--brand)' : 'none';
   const t = TABS.find(([k]) => k === current);
-  if (t) { $('#pageTitle').textContent = t[1]; document.title = `${t[1]} · SS1 CRM y Fidelidad`; toParent({ type: 'ss1-crm:title', title: t[1], tab: current }); }
+  if (t) { $('#pageTitle').textContent = t[1]; document.title = `${t[1]} · SS1 CRM & Control Tower 360°`; toParent({ type: 'ss1-crm:title', title: t[1], tab: current }); }
+}
+window.__goTab = (k) => { if (TABS.some(([t, , p]) => t === k && can(p))) { current = k; flash(''); setRoute({ player: null }, true); renderTabs(); show(); window.scrollTo(0, 0); } };
+$('#favBtn').onclick = () => { const f = favs(); store.set(FAV_KEY, JSON.stringify(f.includes(current) ? f.filter((k) => k !== current) : [...f, current])); renderTabs(); flash(f.includes(current) ? 'Pantalla quitada de favoritos.' : 'Pantalla agregada a favoritos (menú lateral).', 'ok'); };
+// Tema: oscuro SS1 por defecto; claro a pedido o según el sistema. Se recuerda en este navegador.
+const THEME_KEY = 'ss1-crm-theme-v1';
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $('#themeBtn').setAttribute('aria-pressed', String(t === 'light'));
+  $('#themeBtn').title = t === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro';
+  $('#themeBtn').querySelector('.sr-only').textContent = t === 'light' ? 'Modo oscuro' : 'Modo claro';
+  store.set(THEME_KEY, t);
+  try { drawCharts(); } catch { /* sin gráficas en la vista */ }
+}
+setTheme(store.get(THEME_KEY) === 'light' ? 'light' : 'dark'); // identidad SS1: oscuro por defecto
+$('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+const COMPACT_KEY = 'ss1-crm-compact-v1';
+const setCompact = (on) => { document.body.classList.toggle('nav-compact', on); $('#compactBtn').setAttribute('aria-pressed', String(on)); $('#compactBtn').title = on ? 'Menú completo' : 'Menú compacto'; store.set(COMPACT_KEY, on ? '1' : '0'); };
+setCompact(store.get(COMPACT_KEY) === '1');
+$('#compactBtn').onclick = () => setCompact(!document.body.classList.contains('nav-compact'));
+
+// Paleta de comandos (Ctrl/⌘ K): pantallas permitidas, jugadores por ID y acciones rápidas
+const CMDK = { items: [], sel: 0, last: null, seq: 0 };
+function cmdkActions() {
+  return [
+    { label: document.documentElement.dataset.theme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro', hint: 'Tema', run: () => $('#themeBtn').click() },
+    { label: document.body.classList.contains('nav-compact') ? 'Menú completo' : 'Menú compacto', hint: 'Navegación', run: () => $('#compactBtn').click() },
+    { label: favs().includes(current) ? 'Quitar esta pantalla de favoritos' : 'Agregar esta pantalla a favoritos', hint: 'Favoritos', run: () => $('#favBtn').click() },
+    ...(can('actions.read') ? [{ label: 'Ver acciones vencidas', hint: 'Centro de acciones', run: () => { ACTQ.status = ''; ACTQ.overdue = true; window.__goTab('actions'); } }] : []),
+    ...(can('executive.read') ? [{ label: 'Exportar diccionario de KPIs (CSV)', hint: 'Diccionario de KPIs', run: () => downloadApi('/kpis/dictionary?format=csv', 'diccionario-kpis.csv') }] : []),
+  ];
+}
+const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+async function cmdkRender() {
+  const q = $('#cmdkIn').value.trim(), nq = norm(q), seq = ++CMDK.seq;
+  const tabs = TABS.filter(([, , p]) => can(p)).filter(([k, l, , g]) => !nq || norm(l).includes(nq) || norm(g).includes(nq) || k.includes(nq)).map(([k, l, , g]) => ({ label: l, hint: g, icon: k, run: () => window.__goTab(k) }));
+  const acts = cmdkActions().filter((a) => !nq || norm(a.label).includes(nq));
+  let players = [];
+  if (q.length >= 2 && can('players.read')) {
+    try { const r = await api('/players?limit=6&q=' + encodeURIComponent(q)); players = (r.items ?? r.players ?? r ?? []).slice(0, 6).map((p) => ({ label: `Jugador ${p.player_id}`, hint: 'Perfil 360', icon: 'profile', run: () => { current = 'profile'; setRoute({ player: p.player_id }, true); renderTabs(); show(); } })); } catch { /* sin permiso o sin resultados */ }
+  }
+  if (seq !== CMDK.seq) return;
+  CMDK.items = [...tabs, ...players, ...acts]; CMDK.sel = Math.min(CMDK.sel, Math.max(0, CMDK.items.length - 1));
+  $('#cmdkList').innerHTML = CMDK.items.length ? CMDK.items.map((it, i) => `<li role="option" id="cmdk-${i}" aria-selected="${i === CMDK.sel}" data-i="${i}">${it.icon ? icon(it.icon) : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-width="1.8"/></svg>'}<span>${esc(it.label)}</span><span class="k">${esc(it.hint)}</span></li>`).join('') : '<li role="option" aria-disabled="true" aria-selected="false">Sin resultados</li>';
+  $('#cmdkIn').setAttribute('aria-activedescendant', CMDK.items.length ? `cmdk-${CMDK.sel}` : '');
+  $('#cmdkList').querySelectorAll('[data-i]').forEach((li) => { li.onclick = () => cmdkRun(Number(li.dataset.i)); });
+}
+function cmdkOpen() { CMDK.last = document.activeElement; CMDK.sel = 0; $('#cmdk').hidden = false; $('#cmdkIn').value = ''; cmdkRender(); $('#cmdkIn').focus(); }
+function cmdkClose() { $('#cmdk').hidden = true; CMDK.last?.focus?.(); }
+function cmdkRun(i) { const it = CMDK.items[i]; if (!it) return; cmdkClose(); it.run(); }
+$('#cmdBtn').onclick = cmdkOpen;
+$('#cmdk').onclick = (e) => { if (e.target.id === 'cmdk') cmdkClose(); };
+$('#cmdkIn').oninput = () => { CMDK.sel = 0; cmdkRender(); };
+$('#cmdkIn').onkeydown = (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); CMDK.sel = (CMDK.sel + (e.key === 'ArrowDown' ? 1 : -1) + CMDK.items.length) % Math.max(1, CMDK.items.length); $('#cmdkList').querySelectorAll('[data-i]').forEach((li) => li.setAttribute('aria-selected', String(Number(li.dataset.i) === CMDK.sel))); $('#cmdkIn').setAttribute('aria-activedescendant', `cmdk-${CMDK.sel}`); $(`#cmdk-${CMDK.sel}`)?.scrollIntoView({ block: 'nearest' }); }
+  else if (e.key === 'Enter') { e.preventDefault(); cmdkRun(CMDK.sel); }
+  else if (e.key === 'Escape') { e.preventDefault(); cmdkClose(); }
+  else if (e.key === 'Tab') e.preventDefault(); // el foco queda en el diálogo
+};
+document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#cmdk').hidden ? cmdkOpen() : cmdkClose(); } });
+/** Descarga un CSV de la API con la sesión actual (funciona igual en la demo estática). */
+async function downloadApi(path, filename) {
+  const res = await fetch('/api' + path, { headers: apiHeaders() });
+  if (!res.ok) { flash('No se pudo exportar.', 'bad'); return; }
+  const blob = new Blob([await res.text()], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const syncMenu = () => { const open = document.body.classList.contains('nav-open'); $('#menuBtn').setAttribute('aria-expanded', String(open)); $('#menuBtn').setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú'); };
 new MutationObserver(syncMenu).observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -754,7 +969,7 @@ function pageToc(root) {
   if (hs.length < 7) return;
   const nav = document.createElement('nav'); nav.className = 'pagetoc'; nav.setAttribute('aria-label', 'En esta página');
   nav.innerHTML = hs.map((h, i) => { h.id ||= `blk-${i}`; return `<a href="#" data-goto-h="${h.id}">${esc((h.firstChild?.textContent ?? h.textContent).trim())}</a>`; }).join('');
-  root.prepend(nav);
+  const wrap = document.createElement('details'); wrap.className = 'pagetoc-wrap'; wrap.innerHTML = `<summary>En esta página (${hs.length} bloques)</summary>`; wrap.append(nav); root.prepend(wrap);
   nav.querySelectorAll('[data-goto-h]').forEach((a) => a.onclick = (e) => { e.preventDefault(); const h = document.getElementById(a.dataset.gotoH); h.tabIndex = -1; h.closest('.card, section')?.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); });
 }
 function nameTables(root) {
@@ -1009,6 +1224,54 @@ function bBindCanvas() {
 }
 
 const VIEWS = {
+  async actions() {
+    const qs = ACTQ.status ? '?status=' + ACTQ.status : '';
+    const [d, o] = await Promise.all([api('/actions' + qs), can('executive.read') ? api('/opportunities') : Promise.resolve({ items: [] })]);
+    const items = ACTQ.overdue ? d.items.filter((a) => a.overdue) : d.items;
+    const counts = Object.keys(ACT_L).map((k) => [k, d.items.filter((a) => a.status === k).length]);
+    const row = (a) => `<tr><td><b>${esc(a.title)}</b><div class="muted">${esc(a.id)} · ${esc(a.source.type === 'kpi_alert' ? 'Alerta de KPI' : 'Oportunidad')} · KPI ${esc(a.kpi)}</div></td>
+      <td>${esc(SEVA_L[a.severity] ?? a.severity)}</td><td><span class="status-chip ${a.status}">${esc(ACT_L[a.status])}</span>${a.overdue ? ' <span class="chip bad" title="SLA vencido">Vencida</span>' : ''}</td>
+      <td>${a.owner ? esc(a.owner) : '<span class="muted">Sin asignar</span>'}</td><td>${ago(a.sla_due)}</td>
+      <td class="num">${a.outcome.kpi_before === null ? '—' : num(a.outcome.kpi_before, 4)}${a.outcome.kpi_after !== null ? ` → ${num(a.outcome.kpi_after, 4)}` : ''}</td>
+      <td><button class="ghost" data-aopen="${esc(a.id)}" aria-expanded="false">Detalle</button></td></tr>
+      <tr hidden data-adet="${esc(a.id)}"><td colspan="7"><div class="frp">
+        <div><b>Qué ocurrió:</b> ${esc(a.what)}</div><div><b>Hipótesis / riesgo:</b> ${esc(a.hypothesis)}</div>
+        <div><b>Evidencia:</b><ul>${a.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div><div><b>Acción recomendada:</b> ${esc(a.recommended_action)}</div>
+        <div><b>Creada</b> ${ago(a.created_at)} por ${esc(a.created_by)} · <b>SLA</b> ${esc(new Date(a.sla_due).toLocaleString('es-CO'))}</div>
+        ${a.outcome.note ? `<div><b>Resultado medido:</b> ${esc(a.outcome.note)} (${a.outcome.measured_at ? ago(a.outcome.measured_at) : ''})</div>` : ''}
+        <details><summary>Historial (${a.history.length})</summary><ol>${a.history.map((h) => `<li>${ago(h.at)} · ${esc(h.by)} · ${h.from ? esc(ACT_L[h.from]) + ' → ' : ''}${esc(ACT_L[h.to])}${h.owner ? ' · responsable ' + esc(h.owner) : ''}${h.note ? ` · «${esc(h.note)}»` : ''}</li>`).join('')}</ol></details>
+        ${can('actions.manage') ? `<form class="mform" data-aform="${esc(a.id)}" aria-label="Gestionar ${esc(a.id)}">
+          <label>Nuevo estado <select name="to"><option value="">—</option>${NEXT_STATES[a.status].map((s) => `<option value="${s}">${esc(ACT_L[s])}</option>`).join('')}</select></label>
+          <label>Nota (obligatoria para escalar, resolver o reabrir) <input name="note" maxlength="500"></label>
+          <label>Responsable <input name="owner" maxlength="80" value="${esc(a.owner ?? '')}"></label>
+          <div><button type="submit">Guardar</button></div></form>` : ''}</div></td></tr>`;
+    const opps = o.items.filter((x) => !d.items.some((a) => a.source.type === 'opportunity' && a.source.ref === x.id && a.status !== 'resolved'));
+    return `<div class="card"><h2>Centro de acciones</h2>
+      <p class="muted">Cada alerta u oportunidad se convierte en una acción con responsable, SLA según severidad (crítica 4 h, alta 24 h, media 72 h, baja 7 d), estado, historial y resultado medido antes y después. Resolver, escalar o reabrir exige una nota. Todo queda en la auditoría.</p>
+      <div class="row" role="group" aria-label="Filtrar por estado"><button class="ghost" data-aflt="" aria-pressed="${!ACTQ.status && !ACTQ.overdue}">Todas (${int(d.items.length)})</button>${counts.map(([k, n]) => `<button class="ghost" data-aflt="${k}" aria-pressed="${ACTQ.status === k}">${esc(ACT_L[k])} (${int(n)})</button>`).join('')}<button class="ghost" data-aflt="overdue" aria-pressed="${ACTQ.overdue}">Vencidas (${int(d.items.filter((a) => a.overdue).length)})</button>
+        <button class="ghost" id="actCsv">Exportar CSV</button></div>
+      ${items.length ? `<div class="scroll"><table><tr><th>Acción</th><th>Severidad</th><th>Estado</th><th>Responsable</th><th>Vence</th><th class="num">KPI antes → después</th><th><span class="sr-only">Detalle</span></th></tr>${items.map(row).join('')}</table></div>`
+        : `<p class="muted">${d.items.length ? 'Ninguna acción con este filtro.' : 'Todavía no hay acciones. Créalas desde una alerta de KPI en el Control Tower o desde las oportunidades de abajo.'}</p>`}</div><br>
+    ${can('executive.read') ? `<div class="card"><h2>Oportunidades sin acción (${int(opps.length)})</h2><p class="muted">Priorizadas por severidad. El impacto estimado declara su supuesto; si no se puede estimar, se dice.</p>
+      ${opps.map((x) => `<div class="opp ${x.priority}"><div><b>${x.priority} · ${esc(x.problem)}</b></div>
+        <div class="meta"><span>${esc(CAT_L[x.category] ?? x.category)}</span><span>Responsable: ${esc(x.owner)}</span><span>${CONF_L[x.confidence]}</span><span>Esfuerzo ${esc({ low: 'bajo', medium: 'medio', high: 'alto' }[x.effort])}</span><span>KPI de éxito: ${esc(x.success_kpi)}</span></div>
+        <div><b>Evidencia:</b> ${esc(x.evidence.filter(Boolean).join(' · '))}</div><div><b>Impacto:</b> ${esc(x.impact.text)}${x.impact.assumption ? ` <span class="muted">Supuesto: ${esc(x.impact.assumption)}</span>` : ''}</div>
+        <div><b>Riesgo:</b> ${esc(x.risk)}</div><div><b>Acción recomendada:</b> ${esc(x.recommended_action)}</div>
+        ${can('actions.manage') ? `<div><button class="ghost" data-mkact="opportunity" data-ref="${esc(x.id)}">Convertir en acción</button></div>` : ''}</div>`).join('') || '<p class="muted">Sin oportunidades pendientes.</p>'}</div>` : ''}`;
+  },
+  async kpis() {
+    const d = await api('/kpis/dictionary?days=' + Math.max(7, perfDays));
+    const groups = [['measured', 'Medidos'], ['insufficient_sample', 'Muestra insuficiente'], ['blocked', 'Bloqueados: requieren integración']];
+    return `<div class="card"><h2>Diccionario de KPIs</h2>
+      <p class="muted">Una definición por indicador: fórmula, fuente, período, unidad, objetivo, valor actual, variación frente al período anterior de igual duración, tendencia, confianza según la muestra, responsable, pantalla de detalle y acción disponible. Moneda ${esc(d.currency)}; no se suman monedas sin conversión explícita. Definición financiera <b>${esc(d.finance_definition.version)}</b> (impuesto sobre GGR ${pct(d.finance_definition.gaming_tax_rate, 0)}), pendiente de validar con Finanzas.</p>
+      <div class="row"><button class="ghost" id="kpiCsv">Exportar CSV</button><span class="muted">${int(d.kpis.filter((k) => k.status === 'measured').length)} medidos · ${int(d.kpis.filter((k) => k.status === 'insufficient_sample').length)} con muestra insuficiente · ${int(d.kpis.filter((k) => k.status === 'blocked').length)} bloqueados · ${ago(d.as_of)}</span></div></div><br>
+    ${groups.map(([st, title]) => { const ks = d.kpis.filter((k) => k.status === st); return ks.length ? `<div class="card scroll"><h2>${title} (${ks.length})</h2><table>
+      <tr><th>KPI</th><th class="num">Actual</th><th class="num">Anterior</th><th>Variación</th><th class="num">Objetivo</th><th>Confianza</th><th>Responsable</th><th>Definición y fuente</th><th><span class="sr-only">Detalle</span></th></tr>
+      ${ks.map((k) => `<tr><td><b>${esc(k.name)}</b><div class="muted">${esc(k.id)} · ${esc(k.period)}</div></td><td class="num">${KPI_FMT(k, k.current)}</td><td class="num">${KPI_FMT(k, k.previous)}</td><td>${st === 'measured' ? deltaHtml(k) : `<span class="kstate ${k.status}">${STATUS_L[k.status]}</span>`}</td>
+        <td class="num">${k.target === null ? '—' : KPI_FMT(k, k.target)}${k.on_target === false ? ' <span class="chip warn">fuera</span>' : ''}</td><td>${k.confidence ? CONF_L[k.confidence] : '—'}${k.sample !== null ? `<div class="muted">n = ${int(k.sample)}</div>` : ''}</td><td>${esc(k.owner)}</td>
+        <td style="min-width:260px">${esc(k.definition)}<div class="muted"><b>Fórmula:</b> ${esc(k.formula)} · <b>Fuente:</b> ${esc(k.source)}${k.blocked_reason ? ` · <b>Bloqueo:</b> ${esc(k.blocked_reason)}` : ''}</div><div class="muted"><b>Acción:</b> ${esc(k.action)}</div></td>
+        <td>${TABS.some(([t, , p]) => t === k.drilldown && can(p)) ? `<button class="ghost" data-gotab="${esc(k.drilldown)}">Ver</button>` : ''}</td></tr>`).join('')}</table></div><br>` : ''; }).join('')}`;
+  },
   async tower() {
     const t = await api('/control-tower');
     let perf = '';
@@ -1017,9 +1280,10 @@ const VIEWS = {
       perf = perfSection({ ...pr, __payback: pb });
     }
     const alerts = can('alerts.read') ? alertsSection(await api('/kpi-alerts')) : '';
+    const exec = can('executive.read') ? execSection(await api('/executive/summary?days=' + Math.max(7, perfDays))) : '';
     const delivered = Object.entries(t.deliveries).filter(([k]) => k.endsWith(':accepted')).reduce((s, [, n]) => s + n, 0);
     const suppressed = Object.entries(t.deliveries).filter(([k]) => k.endsWith(':suppressed')).reduce((s, [, n]) => s + n, 0);
-    return `${alerts}${perf}
+    return `${exec}${alerts}${perf}
     <div class="row">${can('runtime.tick') ? '<button id="tick">Procesar esperas vencidas (+24 h)</button>' : ''}
       ${can('runtime.global_pause') ? `<button class="ghost" id="gpause">${t.global_pause ? 'Reanudar envíos' : 'Pausa general'}</button>` : ''}
       <span class="muted">Datos al ${ago(t.as_of)}</span></div>
@@ -1959,6 +2223,24 @@ async function towerRoute() {
   if ($('#ctroute')) { $('#ctroute').innerHTML = tasksHtml + distHtml; $('#ctroute').querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click()); }
 }
 const BIND = {
+  actions() {
+    document.querySelectorAll('[data-aflt]').forEach((b) => b.onclick = () => { const v = b.dataset.aflt; ACTQ.overdue = v === 'overdue'; ACTQ.status = v === 'overdue' ? '' : v; show(); });
+    document.querySelectorAll('[data-aopen]').forEach((b) => b.onclick = () => { const r = document.querySelector(`[data-adet="${CSS.escape(b.dataset.aopen)}"]`); r.hidden = !r.hidden; b.setAttribute('aria-expanded', String(!r.hidden)); });
+    document.querySelectorAll('[data-aform]').forEach((f) => f.onsubmit = async (e) => {
+      e.preventDefault();
+      const id = f.dataset.aform, fd = new FormData(f), to = fd.get('to'), note = String(fd.get('note') ?? '').trim(), owner = String(fd.get('owner') ?? '').trim();
+      try {
+        const cur = (await api('/actions')).items.find((a) => a.id === id);
+        if (owner && owner !== (cur?.owner ?? '')) await api(`/actions/${id}/assign`, { method: 'POST', body: { owner } });
+        if (to) await api(`/actions/${id}/transition`, { method: 'POST', body: { to, ...(note ? { note } : {}) } });
+        flash(`Acción ${id} actualizada. Queda en el historial y en la auditoría.`, 'ok'); show();
+      } catch (err) { flash(err.message, 'bad'); }
+    });
+    if ($('#actCsv')) $('#actCsv').onclick = () => downloadApi('/actions?format=csv', 'acciones.csv');
+    BIND.mkact();
+  },
+  kpis() { if ($('#kpiCsv')) $('#kpiCsv').onclick = () => downloadApi('/kpis/dictionary?format=csv&days=' + Math.max(7, perfDays), 'diccionario-kpis.csv'); },
+  mkact() { document.querySelectorAll('[data-mkact]').forEach((b) => b.onclick = () => makeAction(b.dataset.mkact, b.dataset.ref)); },
   contests() {
     const CODES = { duplicate_account: 'Cuenta duplicada', rules_breach: 'Incumple las bases', ineligible: 'No elegible', fraud_suspected: 'Sospecha de fraude', offensive_content: 'Contenido ofensivo' };
     document.querySelectorAll('[data-cna]').forEach((b) => b.onclick = async () => {
@@ -2092,6 +2374,8 @@ const BIND = {
   },
   tower() {
     towerRoute().catch(() => undefined);
+    BIND.mkact();
+    document.querySelectorAll('.qstat [data-goto-h]').forEach((b) => b.onclick = () => { const h = document.getElementById(b.dataset.gotoH); h?.closest('section')?.scrollIntoView({ block: 'start' }); });
     if ($('#perfDays')) $('#perfDays').onchange = () => { perfDays = Number($('#perfDays').value); show(); };
     drawCharts();
     BIND.towerCsv();
@@ -2410,8 +2694,10 @@ const BIND = {
   },
   loyalty() {
     const load = async () => {
+      const lpEl = $('#lp'); if (!lpEl) return;
       const [d, ib, hb] = await Promise.all([api('/players/' + encodeURIComponent($('#lp').value)), api('/players/' + encodeURIComponent($('#lp').value) + '/inbox'), api(`/onsite/serve/${encodeURIComponent($('#lp').value)}?placement=home_banner&request_id=widget-${encodeURIComponent($('#lp').value)}-${new Date().toISOString().slice(0, 10)}`).catch(() => null)]);
       const l = d.loyalty;
+      if (!lpEl.isConnected || !$('#lout')) return; // la pantalla cambió mientras cargaba
       $('#lout').innerHTML = `<div class="phone">
         <div class="row" style="justify-content:space-between"><span class="muted">RumbaWin · Temporada ${esc(l.season)}</span><button type="button" class="chip ${ib.unread ? 'brand' : ''}" onclick="document.getElementById('inbox').scrollIntoView({ behavior: 'smooth' })" aria-label="Bandeja: ${ib.unread} sin leer">🔔 ${ib.unread}</button></div>
         ${hb?.content ? `<div class="card" style="margin:8px 0;border-left:3px solid var(--brand)"><b>${esc(hb.content.title)}</b><div>${esc(hb.content.body)}</div>${hb.content.cta_label ? `<div class="muted">${esc(hb.content.cta_label)} →</div>` : ''}</div>` : ''}

@@ -54,6 +54,9 @@
       "name": "Rendimiento"
     },
     {
+      "name": "Inteligencia"
+    },
+    {
       "name": "Recompensas"
     },
     {
@@ -5702,6 +5705,425 @@
         "x-ss1-scope": null,
         "x-ss1-permission": [
           "alerts.ack"
+        ]
+      }
+    },
+    "/v1/executive/summary": {
+      "get": {
+        "tags": [
+          "Inteligencia"
+        ],
+        "summary": "Resumen ejecutivo por rol: Health Score, KPIs clave, alertas, oportunidades y acciones",
+        "operationId": "getExecutiveSummary",
+        "description": "Permiso de rol: `executive.read` (crm_analyst, approver, tenant_admin, auditor, rg_officer, support). Llaves de servicio: alcance `analytics:read`.",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "analytics:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "analytics:read",
+        "x-ss1-permission": [
+          "executive.read"
+        ]
+      }
+    },
+    "/v1/kpis/dictionary": {
+      "get": {
+        "tags": [
+          "Inteligencia"
+        ],
+        "summary": "Diccionario de KPIs con definición, fórmula, fuente, valor, variación, confianza y estado",
+        "operationId": "getKpisDictionary",
+        "description": "Permiso de rol: `executive.read` (crm_analyst, approver, tenant_admin, auditor, rg_officer, support). Llaves de servicio: alcance `analytics:read`.",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "analytics:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "analytics:read",
+        "x-ss1-permission": [
+          "executive.read"
+        ]
+      }
+    },
+    "/v1/opportunities": {
+      "get": {
+        "tags": [
+          "Inteligencia"
+        ],
+        "summary": "Oportunidades priorizadas con evidencia, impacto, confianza y acción",
+        "operationId": "getOpportunities",
+        "description": "Permiso de rol: `executive.read` (crm_analyst, approver, tenant_admin, auditor, rg_officer, support). Llaves de servicio: alcance `analytics:read`.",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "analytics:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "analytics:read",
+        "x-ss1-permission": [
+          "executive.read"
+        ]
+      }
+    },
+    "/v1/actions": {
+      "get": {
+        "tags": [
+          "Inteligencia"
+        ],
+        "summary": "Centro de acciones: tareas con responsable, SLA, estado y resultado",
+        "operationId": "getActions",
+        "description": "Permiso de rol: `actions.read` (crm_analyst, approver, tenant_admin, auditor, rg_officer, support). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "actions.read"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Inteligencia"
+        ],
+        "summary": "Crear una acción desde una alerta u oportunidad vigente (idempotente por origen)",
+        "operationId": "postActions",
+        "description": "Permiso de rol: `actions.manage` (crm_analyst, approver, tenant_admin, rg_officer, support). No disponible para llaves de servicio. Cuerpo: `{ source: kpi_alert|opportunity, ref }`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ source: kpi_alert|opportunity, ref }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "actions.manage"
+        ]
+      }
+    },
+    "/v1/actions/{action_id}/{op}": {
+      "post": {
+        "tags": [
+          "Inteligencia"
+        ],
+        "summary": "Cambiar el estado (con nota) o asignar responsable",
+        "operationId": "postActionsActionIdOp",
+        "description": "Permiso de rol: `actions.manage` (crm_analyst, approver, tenant_admin, rg_officer, support). No disponible para llaves de servicio. Cuerpo: `{ to, note } | { owner }`.",
+        "parameters": [
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "op",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "transition",
+                "assign"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ to, note } | { owner }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "actions.manage"
         ]
       }
     },

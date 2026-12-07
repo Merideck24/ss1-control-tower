@@ -177,6 +177,18 @@ export const CRM_ENDPOINTS = {
   getKpiAlerts: { method: 'GET', path: '/kpi-alerts', params: [] as const, query: [] as const } as Op<{  }>,
   /** Reconocer una alerta */
   postKpiAlertsAlertIdAck: { method: 'POST', path: '/kpi-alerts/{alert_id}/ack', params: ['alert_id'] as const, query: [] as const } as Op<{ alert_id: string }>,
+  /** Resumen ejecutivo por rol: Health Score, KPIs clave, alertas, oportunidades y acciones · alcance analytics:read */
+  getExecutiveSummary: { method: 'GET', path: '/executive/summary', params: [] as const, query: ['days', 'brand'] as const } as Op<{  }>,
+  /** Diccionario de KPIs con definición, fórmula, fuente, valor, variación, confianza y estado · alcance analytics:read */
+  getKpisDictionary: { method: 'GET', path: '/kpis/dictionary', params: [] as const, query: ['days', 'brand', 'format'] as const } as Op<{  }>,
+  /** Oportunidades priorizadas con evidencia, impacto, confianza y acción · alcance analytics:read */
+  getOpportunities: { method: 'GET', path: '/opportunities', params: [] as const, query: ['days', 'brand'] as const } as Op<{  }>,
+  /** Centro de acciones: tareas con responsable, SLA, estado y resultado */
+  getActions: { method: 'GET', path: '/actions', params: [] as const, query: ['status', 'owner', 'format'] as const } as Op<{  }>,
+  /** Crear una acción desde una alerta u oportunidad vigente (idempotente por origen) */
+  postActions: { method: 'POST', path: '/actions', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Cambiar el estado (con nota) o asignar responsable */
+  postActionsActionIdOp: { method: 'POST', path: '/actions/{action_id}/{op}', params: ['action_id', 'op'] as const, query: [] as const } as Op<{ action_id: string; op: 'transition' | 'assign' }>,
   /** Configurar umbrales de alertas */
   putKpiAlertsConfig: { method: 'PUT', path: '/kpi-alerts/config', params: [] as const, query: [] as const } as Op<{  }>,
   /** Catálogo, presupuestos y otorgamientos recientes · alcance journeys:read */

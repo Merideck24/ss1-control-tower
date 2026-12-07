@@ -133,6 +133,12 @@ export const CATALOG: Endpoint[] = [
   e('GET /performance/payback', 'Rendimiento', 'Payback por cohorte', 'performance.read', 'analytics:read', { query: ['weeks', 'brand'] }),
   e('GET /kpi-alerts', 'Rendimiento', 'Alertas de KPI', 'alerts.read', 'analytics:read'),
   e('POST /kpi-alerts/([\\w:.-]+)/ack', 'Rendimiento', 'Reconocer una alerta', 'alerts.ack', null, { params: ['alert_id'] }),
+  e('GET /executive/summary', 'Inteligencia', 'Resumen ejecutivo por rol: Health Score, KPIs clave, alertas, oportunidades y acciones', 'executive.read', 'analytics:read', { query: ['days', 'brand'] }),
+  e('GET /kpis/dictionary', 'Inteligencia', 'Diccionario de KPIs con definición, fórmula, fuente, valor, variación, confianza y estado', 'executive.read', 'analytics:read', { query: ['days', 'brand', 'format'] }),
+  e('GET /opportunities', 'Inteligencia', 'Oportunidades priorizadas con evidencia, impacto, confianza y acción', 'executive.read', 'analytics:read', { query: ['days', 'brand'] }),
+  e('GET /actions', 'Inteligencia', 'Centro de acciones: tareas con responsable, SLA, estado y resultado', 'actions.read', null, { query: ['status', 'owner', 'format'] }),
+  e('POST /actions', 'Inteligencia', 'Crear una acción desde una alerta u oportunidad vigente (idempotente por origen)', 'actions.manage', null, { body: '{ source: kpi_alert|opportunity, ref }' }),
+  e('POST /actions/([\\w-]+)/(transition|assign)', 'Inteligencia', 'Cambiar el estado (con nota) o asignar responsable', 'actions.manage', null, { params: ['action_id', 'op'], body: '{ to, note } | { owner }' }),
   e('PUT /kpi-alerts/config', 'Rendimiento', 'Configurar umbrales de alertas', 'alerts.configure', null),
   // Recompensas
   e('GET /rewards', 'Recompensas', 'Catálogo, presupuestos y otorgamientos recientes', null, 'journeys:read'),

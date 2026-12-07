@@ -4,6 +4,18 @@
 
 > **Alcance de la evaluación.** Todo lo de este informe es **autoevaluación**: pruebas automáticas, recorridos guiados en Chromium y revisión de accesibilidad con axe-core 4.10.2. No hubo sesiones con usuarios reales de SS1 (operadores de CRM, aprobadores, Compliance) ni acceso al PAM real: la credencial de SS1 no está disponible. Las conclusiones de UX son hipótesis a validar con tareas reales.
 
+## 0. Incremento Control Tower 360° (2026-12-07)
+
+| Verificación | Resultado |
+|---|---|
+| `npm test` con PostgreSQL 16 | **243/243** (sin base: 224 ✔, 19 omitidas) |
+| `npm run typecheck` | limpio |
+| E2E demo | **17/17** (empezó en 7/17: desborde móvil y contraste; corregido) |
+| E2E stack (web + worker + PostgreSQL) | **19/19** (empezó en 18/19: carrera en Fidelidad; corregido) |
+| axe `color-contrast` en todas las pestañas, temas oscuro y claro | 0 violaciones |
+
+Pruebas nuevas en `test/executive_actions.test.ts` (7): diccionario sin ceros inventados; Health Score (tope por JR, reconocimiento, renormalización, pesos = 100); oportunidades; ciclo de vida del Action Center (idempotencia, permisos, aislamiento por tenant, transiciones, notas, vencidas, auditoría, CSV); acción desde una oportunidad; vista por rol. Matriz completa y Product Readiness Score en [AUDITORIA_CRM_360.md](AUDITORIA_CRM_360.md).
+
 ## 1. Qué sirve qué
 
 | Pieza | Código | Cómo corre |

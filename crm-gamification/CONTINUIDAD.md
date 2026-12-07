@@ -1,6 +1,6 @@
 # Continuidad · SS1 Control Tower
 
-Estado para retomar el trabajo sin contexto previo. Última actualización: 2026-11-26 (cierre de la Fase 2, `5984751`). CI verde sobre ese commit: https://github.com/Merideck24/ss1-control-tower/actions/runs/45850715652 (196 pruebas y 28 de navegador). La ejecución local, con PostgreSQL 16, dio el mismo resultado; es evidencia aparte.
+Estado para retomar el trabajo sin contexto previo. Última actualización: 2026-12-07 (incremento **Control Tower 360°**: resumen ejecutivo, Health Score, diccionario de KPI, oportunidades, Action Center y sistema de diseño SS1; detalle y evidencia en [docs/AUDITORIA_CRM_360.md](docs/AUDITORIA_CRM_360.md)). Anterior: 2026-11-26 (cierre de la Fase 2, `5984751`). CI verde sobre ese commit: https://github.com/Merideck24/ss1-control-tower/actions/runs/45850715652 (196 pruebas y 28 de navegador). La ejecución local, con PostgreSQL 16, dio el mismo resultado; es evidencia aparte.
 
 ## Dónde está cada cosa
 
@@ -8,6 +8,8 @@ Estado para retomar el trabajo sin contexto previo. Última actualización: 2026
 |---|---|
 | Ver la demo | https://merideck24.github.io/ss1-control-tower/ (build estático de `main`, datos sintéticos) |
 | Correr el backend | `npm start` → http://localhost:3000 (auth de desarrollo). Con PostgreSQL: `npm run db:migrate`, luego `CRM_ROLE=web npm start` y `npm run worker` |
+| Auditoría 360°, matriz por módulo y Product Readiness Score | [docs/AUDITORIA_CRM_360.md](docs/AUDITORIA_CRM_360.md) |
+| Health Score, KPI, oportunidades y Action Center | `src/analytics/executive.ts`; API `GET /executive/summary`, `GET /kpis/dictionary`, `GET /opportunities`, `GET|POST /actions`, `POST /actions/:id/(transition|assign)` |
 | Saber qué está cerrado y qué falta | [docs/CIERRE_FASES_1_2.md](docs/CIERRE_FASES_1_2.md): matriz de cierre de las fases 1 y 2 |
 | Reprocesar fallas | Pantalla «Cola de fallas»; reglas en `src/channels/failures.ts` |
 | Pedir accesos a SS1 | [docs/SS1_SOLICITUD_INTEGRACION.html](docs/SS1_SOLICITUD_INTEGRACION.html) (solicitud formal SS1-CRM-INT-01, pendiente de envío) y el detalle en [docs/SS1_SOLICITUD_FASE2.md](docs/SS1_SOLICITUD_FASE2.md) |
@@ -26,11 +28,11 @@ Estado para retomar el trabajo sin contexto previo. Última actualización: 2026
 
 ```bash
 npm run typecheck
-DATABASE_URL=postgres://…/descartable npm test   # 196 pruebas; sin DATABASE_URL se omiten las 11 de PostgreSQL
+DATABASE_URL=postgres://…/descartable npm test   # 243 pruebas; sin DATABASE_URL se omiten las 19 de PostgreSQL
 npm run pam:contract                             # contrato PAM con fixtures sintéticos
 npm run openapi && npm run admin:client          # si cambian rutas del catálogo
 npm run build:static
-E2E_DATABASE_URL=postgres://…/postgres npm run e2e   # 27 pruebas de navegador (demo + web + worker + PostgreSQL)
+E2E_DATABASE_URL=postgres://…/postgres npm run e2e   # 36 pruebas de navegador (17 demo + 19 web + worker + PostgreSQL)
 ```
 
 Las pruebas de navegador están en `test/e2e/`: qué se trasladó y qué se recreó está en [test/e2e/README.md](test/e2e/README.md). CI corre las dos suites en cada push y pull request.
@@ -68,10 +70,12 @@ Los defectos de incrementos anteriores (16 hallazgos de UX, revisión externa y 
 
 1. **Prueba de contrato real.** Necesita, en una sola entrega: URL del entorno autorizado, credencial de solo lectura (por el gestor de secretos), filas reales anonimizadas y acceso a `GET /admin/auth/me`. La solicitud está en `docs/SS1_SOLICITUD_FASE2.md`, **pendiente de envío** por el canal del equipo. Con eso: `SS1_API_BASE=… SS1_API_TOKEN=… npm run pam:contract -- --live --out <ruta fuera del repo>`.
 2. **Cinco operadores** para las sesiones de usabilidad (0 de 5).
-3. Campos de jugador (email, idioma, zona horaria, afiliado y consentimiento) y la fuente de casos de soporte.
+3. Feed por juego (activa el componente «Portafolio» del Health Score), fuente de soporte (CSAT, SLA) y fuente de fraude: los 4 KPI marcados como bloqueados en el diccionario.
+4. Campos de jugador (email, idioma, zona horaria, afiliado y consentimiento) y la fuente de casos de soporte.
 
 ## Siguiente incremento (en orden)
 
+0. Persistir el Action Center en PostgreSQL con RLS (hoy en memoria) y crear los roles `executive`, `finance` y `marketing` en el servidor.
 1. Correr el contrato contra SS1 apenas lleguen los accesos y resolver o asignar cada discrepancia del informe.
 2. Hacer las cinco sesiones, corregir los problemas de interfaz prioritarios y repetir esas tareas.
 3. Persistir bonos con la reserva de presupuesto en la misma transacción y la bandeja in-app (`docs/DATABASE.md`). Los libros de XP y monedas ya son durables (migración 004).
@@ -85,4 +89,5 @@ Los defectos de incrementos anteriores (16 hallazgos de UX, revisión externa y 
 - El CRM nunca escribe en el PAM. Si falta un dato de juego responsable o está desactualizado, se bloquea el marketing.
 - Ningún secreto, credencial ni token en el repositorio, en logs ni en el contexto de la IA. Van como secretos del entorno.
 - Autor ≠ aprobador. Una versión publicada es inmutable; un cambio es una versión nueva que pasa otra vez por aprobación.
+- El Health Score nunca toma como cero un dato faltante. Una alerta crítica de juego responsable sin revisar limita la calificación a «Atención», y las oportunidades de JR nunca se optimizan por ROI.
 - La felicitación de nivel es marketing y respeta los topes del mercado (2 por día, 5 por semana). Si ya se cumplieron, se suprime con motivo y no se reenvía.

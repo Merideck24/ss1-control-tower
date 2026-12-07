@@ -15,6 +15,7 @@ import { profileView } from '../profile/projection.ts';
 import { journeyState } from '../profile/journeyState.ts';
 import { runSegment, validateRules, SEGMENT_FIELDS } from '../segments/segmentEngine.ts';
 import { DomainError, HOUR, toCsv } from '../shared/util.ts';
+import { ActionError, focusFor, type ActionSeverity, type ActionStatus } from '../analytics/executive.ts';
 import { DISQUALIFY_CODES } from '../gamification/contests.ts';
 import { ACTIVITY_EVENTS, challengeImpact } from '../analytics/gamImpact.ts';
 import { operatorTasks, playerRoute, ROUTE_STAGES } from '../gamification/route.ts';
@@ -98,6 +99,9 @@ export const PERMISSIONS: Record<string, Role[]> = {
   'alerts.read': ['crm_analyst', 'approver', 'tenant_admin', 'auditor', 'rg_officer'],
   'alerts.ack': ['crm_analyst', 'approver', 'tenant_admin', 'rg_officer'],
   'alerts.configure': ['tenant_admin'],
+  'executive.read': ['crm_analyst', 'approver', 'tenant_admin', 'auditor', 'rg_officer', 'support'],
+  'actions.read': ['crm_analyst', 'approver', 'tenant_admin', 'auditor', 'rg_officer', 'support'],
+  'actions.manage': ['crm_analyst', 'approver', 'tenant_admin', 'rg_officer', 'support'],
   'integration.sync': ['tenant_admin'],
   'gamification.read': ['crm_analyst', 'approver', 'tenant_admin', 'auditor', 'support'],
   'player.preferences': ['support', 'tenant_admin'],
@@ -1010,6 +1014,84 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       app.alertCenter.acknowledge(T, id, actor.id, at, req.body.note ? String(req.body.note).slice(0, 280) : undefined);
       app.audit.record(T, actor.id, 'kpi_alert.acknowledged', id, { note: req.body.note ?? null });
       return ok({ id, acknowledged: { by: actor.id, at } });
+    }
+    // ——— Resumen ejecutivo, diccionario de KPIs, oportunidades y Centro de acciones ———
+    if (r0 === 'GET /executive/summary' || r0 === 'GET /kpis/dictionary' || r0 === 'GET /opportunities') {
+      if (!can(actor, 'executive.read')) return forbid('executive.read');
+      const days = Math.min(180, Math.max(7, Number(req.query.get('days')) || 30));
+      const ex = app.executive(T, days, brand);
+      const focus = focusFor(actor.roles);
+      // soporte no ve cifras financieras ni de marketing: solo operación y cumplimiento
+      const finance = can(actor, 'performance.read');
+      const kpis = finance ? ex.kpis : ex.kpis.filter((k) => focus.kpis.includes(k.id));
+      if (r0 === 'GET /kpis/dictionary') {
+        if (req.query.get('format') === 'csv') return { status: 200, contentType: 'text/csv; charset=utf-8', filename: 'diccionario-kpis.csv', body: toCsv(['id', 'kpi', 'definicion', 'formula', 'fuente', 'periodo', 'unidad', 'objetivo', 'actual', 'anterior', 'variacion', 'tendencia', 'confianza', 'estado', 'motivo_bloqueo', 'responsable'],
+          kpis.map((k) => [k.id, k.name, k.definition, k.formula, k.source, k.period, k.unit, k.target, k.current, k.previous, k.variance, k.trend, k.confidence, k.status, k.blocked_reason ?? null, k.owner])) };
+        return ok({ as_of: ex.inputs.now.toISOString(), currency: ex.inputs.current.currency, days, finance_definition: ex.inputs.current.finance_definition, kpis });
+      }
+      const opps = finance ? ex.opportunities : ex.opportunities.filter((o) => ['operational_efficiency', 'compliance', 'data_quality', 'customer_experience'].includes(o.category));
+      if (r0 === 'GET /opportunities') return ok({ as_of: ex.inputs.now.toISOString(), days, items: opps });
+      const byId = new Map(ex.kpis.map((k) => [k.id, k]));
+      const order = new Map(focus.components.map((c, i) => [c, i]));
+      const health = { ...ex.health, components: ex.health.components.filter((c) => order.has(c.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!) };
+      const acts = app.actions.list(T, app.clock.now());
+      return ok({
+        as_of: ex.inputs.now.toISOString(), days, brand: brand ?? null, currency: ex.inputs.current.currency, window: ex.inputs.current.window,
+        focus: { role: focus.role, label: focus.label }, health: finance ? health : { ...health, score: null, grade: 'Sin datos', note: 'El puntaje global incluye finanzas y marketing, que tu rol no ve.' },
+        headline: focus.kpis.map((id) => byId.get(id)).filter((k) => k !== undefined),
+        alerts: { open: ex.inputs.alerts.filter((a) => !a.acknowledged).length, critical: ex.inputs.alerts.filter((a) => a.severity === 'critical' && !a.acknowledged).length },
+        opportunities: { total: opps.length, p1: opps.filter((o) => o.priority === 'P1').length, top: opps.slice(0, 3) },
+        actions: { open: acts.filter((a) => a.status !== 'resolved').length, overdue: acts.filter((a) => a.overdue).length, resolved: acts.filter((a) => a.status === 'resolved').length },
+        data_quality: { blocked_kpis: ex.kpis.filter((k) => k.status === 'blocked').map((k) => k.name), insufficient: ex.kpis.filter((k) => k.status === 'insufficient_sample').map((k) => k.name), ...ex.inputs.current.data_quality },
+      });
+    }
+    if (r0 === 'GET /actions') {
+      if (!can(actor, 'actions.read')) return forbid('actions.read');
+      const items = app.actions.list(T, app.clock.now(), { status: req.query.get('status') || undefined, owner: req.query.get('owner') || undefined });
+      if (req.query.get('format') === 'csv') return { status: 200, contentType: 'text/csv; charset=utf-8', filename: 'acciones.csv', body: toCsv(['id', 'titulo', 'severidad', 'kpi', 'estado', 'responsable', 'creada', 'vence_sla', 'vencida', 'kpi_antes', 'kpi_despues', 'resultado'],
+        items.map((a) => [a.id, a.title, a.severity, a.kpi, a.status, a.owner, a.created_at, a.sla_due, a.overdue ? 'si' : 'no', a.outcome.kpi_before, a.outcome.kpi_after, a.outcome.note])) };
+      return ok({ as_of: app.clock.now().toISOString(), items });
+    }
+    if (r0 === 'POST /actions') {
+      if (!can(actor, 'actions.manage')) return forbid('actions.manage');
+      // el contenido lo arma el servidor desde la alerta u oportunidad vigente: el cliente solo indica el origen
+      const type = String(req.body.source ?? ''), ref = String(req.body.ref ?? '');
+      const ex = app.executive(T, 30, brand);
+      const kpiValue = (id: string) => ex.kpis.find((k) => k.id === id)?.current ?? null;
+      const SEV: Record<string, ActionSeverity> = { critical: 'critical', serious: 'high', warning: 'medium' };
+      let draft;
+      if (type === 'kpi_alert') {
+        const a = ex.inputs.alerts.find((x) => x.id === ref);
+        if (!a) return { status: 404, body: { error: 'not_found', message: 'La alerta ya no está activa' } };
+        const o = ex.opportunities.find((x) => x.source.type === 'kpi_alert' && x.source.ref === ref);
+        draft = { source: { type: 'kpi_alert' as const, ref }, title: a.title, what: a.detail, severity: SEV[a.severity] ?? 'medium', kpi: o?.success_kpi ?? a.rule, hypothesis: o?.risk ?? 'Por investigar', evidence: [a.detail, `Ventana: ${a.window}`, `Umbral: ${a.threshold}`], recommended_action: a.action, owner: o?.owner ?? null, kpi_before: kpiValue(o?.success_kpi ?? '') };
+      } else if (type === 'opportunity') {
+        const o = ex.opportunities.find((x) => x.id === ref);
+        if (!o) return { status: 404, body: { error: 'not_found', message: 'La oportunidad ya no está vigente' } };
+        draft = { source: { type: 'opportunity' as const, ref }, title: o.problem, what: o.problem, severity: (o.priority === 'P1' ? 'high' : o.priority === 'P2' ? 'medium' : 'opportunity') as ActionSeverity, kpi: o.success_kpi, hypothesis: o.impact.assumption ?? o.impact.text, evidence: o.evidence, recommended_action: o.recommended_action, owner: o.owner, kpi_before: kpiValue(o.success_kpi) };
+      } else return { status: 422, body: { error: 'invalid_source', message: 'source debe ser kpi_alert u opportunity' } };
+      const { item, created } = app.actions.create(T, actor.id, app.clock.now(), draft);
+      if (created) app.audit.record(T, actor.id, 'action.created', item.id, { source: item.source, severity: item.severity });
+      return ok({ item, created }, created ? 201 : 200);
+    }
+    if ((r = m(/^POST \/actions\/([\w-]+)\/(transition|assign)$/))) {
+      if (!can(actor, 'actions.manage')) return forbid('actions.manage');
+      try {
+        const now = app.clock.now();
+        if (r[2] === 'assign') {
+          const item = app.actions.assign(T, r[1], actor.id, now, String(req.body.owner ?? ''));
+          app.audit.record(T, actor.id, 'action.assigned', item.id, { owner: item.owner });
+          return ok(item);
+        }
+        const cur = app.actions.get(T, r[1]);
+        const kpiNow = cur ? app.executive(T, 30, brand).kpis.find((k) => k.id === cur.kpi)?.current ?? null : null;
+        const item = app.actions.transition(T, r[1], actor.id, now, String(req.body.to ?? '') as ActionStatus, req.body.note === undefined ? undefined : String(req.body.note), kpiNow);
+        app.audit.record(T, actor.id, `action.${item.status}`, item.id, { note: req.body.note ?? null });
+        return ok(item);
+      } catch (e) {
+        if (e instanceof ActionError) return { status: e.code === 'not_found' ? 404 : 422, body: { error: e.code, message: e.message } };
+        throw e;
+      }
     }
     if (r0 === 'PUT /kpi-alerts/config') {
       if (!can(actor, 'alerts.configure')) return forbid('alerts.configure');

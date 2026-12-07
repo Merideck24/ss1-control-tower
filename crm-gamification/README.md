@@ -21,6 +21,7 @@ Módulo integrado al PAM, al servicio de bonos y al Control Tower de SS1. Implem
 | Persistencia | PostgreSQL con RLS: eventos, auditoría (una cadena por proceso), versiones de recorridos, instancias, recibos e historial de reprocesos. Web y worker separados; sobreviven a reinicios sin efectos duplicados ([docs/DATABASE.md](docs/DATABASE.md)) |
 | Recompensas | Catálogo aprobado, presupuesto con reserva, clave de idempotencia, resultado incierto conciliado antes de reenviar, conciliación con el servicio de bonos |
 | Fidelidad | Niveles por temporada, aviso único al cruzar el 50 % entre umbrales, libro append-only con reversos compensatorios, widget móvil |
+| Control Tower 360° (ejecutivo) | Resumen ejecutivo con Business Health Score de 7 componentes (pesos visibles; un componente sin datos se excluye y no se toma como 0; tope en «Atención» si hay una alerta crítica de juego responsable sin revisar), diccionario de 27 KPI con 13 atributos y estado medido / muestra insuficiente / bloqueado, motor de oportunidades P1–P3 con supuestos explícitos y Action Center (asignar, estados, SLA, vencidas, nota obligatoria, KPI al resolver, auditoría, CSV). Vista por rol decidida en el servidor ([docs/AUDITORIA_CRM_360.md](docs/AUDITORIA_CRM_360.md)) |
 | Adquisición y valor | En Control Tower: inversión, CTR, FTD %, CPA, costo por FTD, depósitos, GGR, NGR, retención D7/D30 y ROI por campaña, con embudo y enlace Marketing → CRM → Loyalty. Definiciones versionadas y visibles en el dashboard |
 | Tendencia, payback y alertas | Gráfica diaria de inversión frente a NGR, payback por cohorte semanal con curvas por campaña y alertas de KPI con severidad, acción sugerida, reconocimiento auditado y umbrales configurables |
 | Experimentos | Grupo de control estable por hash, reporte con denominador, ventana, costo, conversión observada e incremento estimado con IC 95 % |
@@ -30,7 +31,7 @@ Módulo integrado al PAM, al servicio de bonos y al Control Tower de SS1. Implem
 
 ## Diseño
 
-La interfaz sigue el diseño del panel de administración de SS1 (plantilla Vuexy sobre Vuetify, tema oscuro): menú lateral con el logo y los iconos de sección, barra superior flotante, tarjetas #111 sobre fondo negro, acento dorado `#D5A021` con texto negro en botones, tipografía Roboto y esquinas de 6 px. Los logos están en `public/brand/` y el build estático los incrusta.
+Sistema de diseño SS1: fondo `#062B3D`, CTA `#FFD21F` con texto `#062B3D`, acentos dorados `#F5B700`, texto `#F4F7E8`, teal `#087A78` y naranja `#FF7A1A`. Tema oscuro predeterminado y tema claro (`ss1-crm-theme-v1`). Menú lateral agrupado por área (Inicio, Jugadores, Campañas y recorridos, Gamificación, Inteligencia, Gobierno y cumplimiento), menú compacto, favoritos y búsqueda global con paleta de comandos (Ctrl/⌘ K) sobre pantallas, jugadores y acciones rápidas. El contraste pasa WCAG 2.2 AA (axe) en los dos temas, y a 390 px no hay desplazamiento horizontal. Tipografía Roboto incluida en el archivo. Los logos están en `public/brand/` y el build estático los incrusta. Capturas en `docs/screenshots/control-tower-360/`.
 
 ## Demo en línea
 

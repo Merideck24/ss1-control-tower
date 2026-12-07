@@ -19,6 +19,7 @@ export const PERM_SCOPES: Record<string, Scope[]> = {
   'analytics.read': ['analytics:read'],
   'performance.read': ['analytics:read'],
   'alerts.read': ['analytics:read'],
+  'executive.read': ['analytics:read'],
   'onsite.read': ['analytics:read'],
   'segments.preview': ['segments:read', 'analytics:read'],
   'gamification.read': ['journeys:read'],

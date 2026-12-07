@@ -1,6 +1,7 @@
 import { AuditLog } from './audit/audit.ts';
 import { PerformanceStore } from './analytics/performance.ts';
 import { KpiAlertCenter, evaluateKpiAlerts } from './analytics/kpiAlerts.ts';
+import { ActionCenter, healthScore, kpiDictionary, opportunities, type ExecutiveInputs } from './analytics/executive.ts';
 import { trainModels, type ModelBundle } from './analytics/models.ts';
 import { trainPersonas, type PersonaModel } from './analytics/personas.ts';
 import { nextBestAction } from './analytics/nba.ts';
@@ -76,6 +77,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   });
   const performance = new PerformanceStore();
   const alertCenter = new KpiAlertCenter();
+  const actions = new ActionCenter();
   const copilot = new CopilotTools({ registry, policy, profiles: () => [...new Set(tenants)].flatMap((t) => ingestor.all(t)), audit, clock, performance: (t, days) => performanceReport(t, days) });
   const tenants: string[] = [];
 
@@ -148,6 +150,44 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
     return alertCenter.withAcks(tenant, evaluateKpiAlerts({ store: performance, tenant, now: clock.now(), config: alertCenter.config(tenant), budgets }));
   }
 
+  /**
+   * Entradas del resumen ejecutivo: período actual y anterior de igual duración, totales operativos
+   * de depósitos y retiros (todos los jugadores), verificación, JR, latencia y entregas. Una moneda.
+   */
+  function executiveInputs(tenant: string, days: number, brand?: string): ExecutiveInputs {
+    const now = clock.now();
+    const current = performanceReport(tenant, days, brand);
+    const previous = performance.report(tenant, { to: new Date(now.getTime() - days * 86_400_000), days, ...(brand ? { brand } : {}) });
+    const to = now.getTime(), from = to - days * 86_400_000, from2 = from - days * 86_400_000;
+    const facts = performance.playerFacts(tenant).filter((f) => (!brand || f.brand_id === brand) && (!f.currency || f.currency === current.currency));
+    let dep = 0, depPrev = 0, wd = 0, wdPrev = 0, depN = 0, wdN = 0, ver = 0, reg = 0, verP = 0, regP = 0, rgR = 0;
+    for (const f of facts) {
+      for (const d of f.deposits.values()) { if (d.at > from && d.at <= to) { dep += d.amount; depN++; } else if (d.at > from2 && d.at <= from) depPrev += d.amount; }
+      for (const d of f.reversed.values()) { if (d.at > from && d.at <= to) dep -= d.amount; else if (d.at > from2 && d.at <= from) depPrev -= d.amount; }
+      for (const w of f.withdrawals) { if (w.at > from && w.at <= to) { wd += w.amount; wdN++; } else if (w.at > from2 && w.at <= from) wdPrev += w.amount; }
+      const verified = ingestor.get(tenant, f.player_id)?.kyc?.value === 'verified';
+      if (f.registered_at > from && f.registered_at <= to) { reg++; if (verified) ver++; if (f.rg_restricted) rgR++; } else if (f.registered_at > from2 && f.registered_at <= from) { regP++; if (verified) verP++; }
+    }
+    const receipts = channels.receipts(tenant).filter((r) => !brand || ingestor.get(tenant, r.player_id)?.brand_id === brand);
+    const lat = ingestor.latency(tenant);
+    return {
+      now, days, current, previous,
+      operations: { deposits_minor: dep, deposits_prev_minor: depPrev, withdrawals_minor: wd, withdrawals_prev_minor: wdPrev, deposit_count: depN, withdrawal_count: wdN, verified: ver, registered: reg, verified_prev: verP, registered_prev: regP, rg_restricted: rgR, rg_total: reg },
+      latency: { p95_ms: lat.p95_ms, n: lat.n, slo_p95_ms: 250 },
+      deliveries: { accepted: receipts.filter((r) => isSent(r.status)).length, failed: receipts.filter((r) => r.status === 'failed').length },
+      open_failures: failures.list(tenant, brand ? { brand } : {}).length,
+      dead_letters: ingestor.deadLetters().length,
+      last_spend: performance.lastSpendDates(tenant),
+      alerts: kpiAlerts(tenant),
+      cost_per_ftd_target_minor: alertCenter.config(tenant).cost_per_ftd_target_minor,
+    };
+  }
+  function executive(tenant: string, days: number, brand?: string) {
+    const inputs = executiveInputs(tenant, days, brand);
+    const kpis = kpiDictionary(inputs);
+    return { inputs, kpis, health: healthScore(kpis, inputs.alerts), opportunities: opportunities(inputs, kpis) };
+  }
+
   /** Modelos predictivos por tenant; se reentrenan cuando cambian los datos o cambia el día. */
   const modelCache = new Map<string, { key: string; bundle: ModelBundle }>();
   function models(tenant: string): ModelBundle {
@@ -202,7 +242,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   channels.onReceipt = (r) => { if (r.status === 'accepted' || r.status === 'failed') webhooks.emit(r.tenant_id, r.status === 'accepted' ? 'delivery.accepted' : 'delivery.failed', { player_id: r.player_id, channel: r.channel, template: r.template, status: r.status, reason: r.reason ?? null, at: r.at }); };
   const serviceKeys = new ServiceKeys({ audit, clock });
   const failures = new FailureQueue({ hub: channels, policy, registry, audit, clock, profile: (t, p) => ingestor.get(t, p) });
-  return { tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
+  return { tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, actions, executive, models, personas, nba, gamification, games, store };
 }
 
 /** Plantillas, política, catálogo, programa y los 5 primeros recorridos del piloto. */
