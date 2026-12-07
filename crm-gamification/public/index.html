@@ -377,6 +377,64 @@ nav#favs button:hover{background:var(--hover)}nav#favs button svg{width:18px;hei
 .status-chip.escalated{border-color:var(--status-critical);color:var(--status-critical)}.status-chip.resolved{border-color:var(--ok);color:var(--ok)}
 .pagetoc-wrap{margin:0 0 12px}.pagetoc-wrap>summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:6px}
 .kstate{font-size:12px}.kstate.blocked{color:var(--status-critical)}.kstate.insufficient_sample{color:var(--status-serious)}.kstate.measured{color:var(--ok)}
+  /* ── Del reporte a la acción ── */
+  .linkbtn { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font: inherit; text-align: left; }
+  .handoff { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-left: 4px solid var(--info); border-radius: 8px; background: var(--panel); }
+  .handoff .sp { flex: 1; }
+  .arrived { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .nextrec h2 { margin-bottom: 6px; } .rec { border-left: 4px solid var(--brand); padding: 4px 0 4px 12px; margin-bottom: 8px; }
+  .rec.insufficient_data { border-left-color: var(--warn); }
+  .recgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 18px; }
+  .recgrid h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 4px; }
+  .recgrid p, .recgrid ul { margin: 0 0 4px; } .recgrid ul { padding-left: 18px; }
+  .fudlg { max-width: min(560px, 94vw); width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); padding: 18px; }
+  .fudlg::backdrop { background: rgba(0, 0, 0, .55); }
+  .fudlg input, .fudlg select, .fudlg textarea { width: 100%; box-sizing: border-box; }
+  .fudlg label { display: block; margin-top: 10px; }
+  .ferr { color: var(--bad); min-height: 0; margin: 4px 0 0; font-size: 13px; } .ferr:empty { display: none; }
+  [aria-invalid="true"] { border-color: var(--bad) !important; box-shadow: 0 0 0 1px var(--bad); }
+  .req { color: var(--bad); }
+  .furesult:focus, .cwpreview:focus, .cwsaved:focus, .receipt:focus, .simres:focus { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .cw .cwnav { display: flex; flex-wrap: wrap; gap: 6px 14px; list-style: none; padding: 0; margin: 0 0 10px; }
+  .cw .cwnav li[aria-current] .linkbtn { font-weight: 700; color: var(--brand); } .cw .cwnav li.done .linkbtn::after { content: ' ✔'; color: var(--ok); }
+  .cw fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  .cw fieldset label { display: block; margin-top: 8px; }
+  .cwpreview { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .cwsaved { margin-top: 10px; padding: 8px 12px; border-left: 4px solid var(--ok); background: var(--panel-2); border-radius: 6px; color: var(--ink); }
+  .vbanner { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .blist ol { padding-left: 20px; max-height: 260px; overflow: auto; } .blist li { margin: 3px 0; } .blist [aria-current="true"] { font-weight: 700; }
+  .simcard { margin-top: 12px; background: var(--bg); }
+  .simsteps li { margin: 3px 0; }
+  .jnode.on-path rect, .jnode.on-path .jbody { outline: 3px solid var(--ok); outline-offset: 2px; }
+  .jnode.on-path::after { content: ''; }
+  .jnode.locate .jbody { outline: 3px dashed var(--brand); outline-offset: 3px; }
+  .p360q { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+  .p360q .q { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel-2); }
+  .p360q h3 { margin: 0 0 4px; font-size: 14px; } .p360q ul { margin: 0; padding-left: 18px; } .p360q p { margin: 4px 0; }
+  .tl { list-style: none; padding: 0; margin: 8px 0; } .tl li { border-left: 3px solid var(--line); padding: 4px 0 4px 10px; margin: 0 0 2px; }
+  .tl li.bad { border-left-color: var(--bad); } .tl summary { cursor: pointer; } .tl .tld { padding: 4px 0 6px; } .tl .tld p { margin: 2px 0; }
+  .tlk { display: inline-block; min-width: 92px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .tl-pam { border-left-color: var(--info) !important; } .tl-contacto { border-left-color: var(--brand) !important; } .tl-seguimiento { border-left-color: var(--warn) !important; } .tl-mision, .tl-recompensa { border-left-color: var(--ok) !important; }
+  .fbars { list-style: none; padding: 0; margin: 8px 0; } .fbars li { margin: 4px 0; }
+  .fbar { display: grid; grid-template-columns: minmax(120px, 1.2fr) 3fr auto; gap: 10px; align-items: center; width: 100%; background: none; border: 1px solid transparent; color: var(--ink); padding: 4px 6px; border-radius: 6px; text-align: left; cursor: pointer; font: inherit; }
+  .fbar:hover, .fbar:focus-visible { border-color: var(--line); background: var(--panel-2); }
+  .ftrack { position: relative; height: 14px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+  .ftrack .fp, .ftrack .fc, .fleg .sw { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+  .fp { background: color-mix(in srgb, var(--info) 45%, transparent); } .fc { background: var(--brand); }
+  .fleg .sw { position: static; display: inline-block; width: 12px; height: 12px; vertical-align: middle; }
+  .canjes { list-style: none; padding: 0; } .canjes li { margin: 6px 0; }
+  .receipt { margin: 6px 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; background: var(--panel-2); }
+  .receipt h3 { margin: 0 0 4px; font-size: 14px; } .receipt dl.defs { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; } .receipt dt { color: var(--muted); }
+  .confirm { margin: 8px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid currentColor; }
+  @media (max-width: 760px) { .fbar { grid-template-columns: 1fr; gap: 4px; } .handoff .sp { display: none; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .confirm.pop { animation: ss1pop .45s ease-out 1; }
+    .jnode.pulse .jbody { animation: ss1pulse .6s ease-out 1; }
+    .arrived { transition: outline-color .3s; }
+    .fc { transition: width .5s ease-out; }
+  }
+  @keyframes ss1pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes ss1pulse { 0% { box-shadow: 0 0 0 0 var(--ok); } 100% { box-shadow: 0 0 0 10px transparent; } }
 </style>
 </head>
 <body>
@@ -702,6 +760,7 @@ const dateL = (iso) => new Date(iso).toLocaleDateString('es-CO', { day: 'numeric
 const MOVE_LABEL = [[/^bet\.settled$/, 'Apuesta liquidada'], [/^bet\.rollback$/, 'Apuesta revertida'], [/^minigame:/, 'Premio de la ruleta'], [/^mission:/, 'Misión completada'], [/^tournament:/, 'Premio de torneo'], [/^store:/, 'Canje en la tienda'], [/^prediction:/, 'Predicción acertada'], [/^(reversal|reverse|compens)/, 'Ajuste']];
 const moveLabel = (r) => (MOVE_LABEL.find(([re]) => re.test(r)) ?? [null, 'Ajuste de puntos'])[1];
 const LAST_SPIN = {};
+let RECEIPT_OPEN = null; const REDEEM_KEYS = {};
 let SERVER_OFFSET = 0;
 /** hora del servidor (en la demo se puede adelantar): «¿ya cerró?» y «hace cuánto» se calculan con ella */
 const serverNow = () => Date.now() + SERVER_OFFSET;
@@ -809,7 +868,7 @@ function apiHeaders() {
     : { 'content-type': 'application/json', 'x-tenant-id': $('#tenant').value, 'x-roles': role, 'x-actor': role + '@ss1' };
 }
 async function api(path, opts = {}) {
-  const headers = apiHeaders();
+  const headers = { ...apiHeaders(), ...(opts.headers ?? {}) };
   // B3: la marca elegida viaja en toda consulta (los endpoints que no la usan la ignoran)
   if ((opts.method ?? 'GET') === 'GET' && $('#brand')?.value && !/[?&]brand=/.test(path) && path !== '/brands') path += (path.includes('?') ? '&' : '?') + 'brand=' + encodeURIComponent($('#brand').value);
   const res = await fetch('/api' + path, {
@@ -988,13 +1047,14 @@ function addCsvButtons(root) {
     h.appendChild(b);
   });
 }
+const REC_TABS = ['tower', 'kpis', 'analytics', 'gamification', 'failures'];
 async function show() {
   const v = $('#view');
   document.body.classList.remove('pdetail-open', 'ctx-open'); // al cambiar de vista no queda nada superpuesto
   try { clearTimeout(B.timer); } catch { /* B aún no existe en el primer render */ } // ni trabajo pendiente de la vista anterior
   try { if (current !== 'loyalty') rtStop(); } catch { /* aún sin tiempo real */ }
   v.innerHTML = '<p class="muted">Cargando…</p>';
-  try { v.innerHTML = await VIEWS[current](); BIND[current]?.(); addCsvButtons(v); nameTables(v); pageToc(v); v.querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => { if (b.dataset.lb) { LBQ.board = b.dataset.lb; LBQ.page = 1; } document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click(); }); }
+  try { const body = await VIEWS[current](); v.innerHTML = handoffBar() + (REC_TABS.includes(current) && can('executive.read') ? recBlock(current) : '') + body; BIND[current]?.(); bindHandoff(); loadRecs(v); addCsvButtons(v); nameTables(v); pageToc(v); v.querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => { if (b.dataset.lb) { LBQ.board = b.dataset.lb; LBQ.page = 1; } document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click(); }); }
   catch (e) { v.innerHTML = `<div class="card bad">Error: ${esc(e.message)}</div>`; }
 }
 
@@ -1121,7 +1181,7 @@ function bCanvas() {
     <svg width="${w}" height="${h}"><defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="rgba(255,255,255,.5)" stroke="none"/></marker></defs>${bEdges()}</svg>
     ${B.def.nodes.map((n) => { const p = L[n.id] ?? { x: 24, y: 24 }; const os = outs(n);
       const target = B.connecting && B.connecting.id !== n.id;
-      return `<div class="jnode${B.sel === n.id ? ' sel' : ''}${bad.has(n.id) ? ' err' : ''}${target ? ' target' : ''}" data-jn="${esc(n.id)}" style="left:${p.x}px;top:${p.y}px">
+      return `<div class="jnode${B.sel === n.id ? ' sel' : ''}${bad.has(n.id) ? ' err' : ''}${target ? ' target' : ''}${B.sim?.path?.includes(n.id) ? ' on-path' : ''}" data-jn="${esc(n.id)}" style="left:${p.x}px;top:${p.y}px">
         <button type="button" class="jbody" data-jsel="${esc(n.id)}" aria-pressed="${B.sel === n.id}" aria-label="${target ? 'Conectar aquí: ' : ''}${B.def.entry === n.id ? 'Inicio, ' : ''}${esc(NODE_LABEL[n.type])} ${esc(n.id)}: ${esc(nodeSummary(n))}${bad.has(n.id) ? ' (con errores)' : ''}">
         <span class="t"><span class="tag">${B.def.entry === n.id ? 'Inicio · ' : ''}${esc(NODE_LABEL[n.type])}</span></span><span class="t">${esc(n.id)}</span><span class="s">${esc(nodeSummary(n))}</span></button>
         ${os.map(([k, lab], i) => `<button class="port${B.connecting?.id === n.id && B.connecting.key === k ? ' on' : ''}" style="left:${portX(os, i) - 9}px" data-port="${esc(n.id)}" data-key="${k}" title="Conectar ${esc(lab || 'siguiente')}" aria-pressed="${B.connecting?.id === n.id && B.connecting.key === k}" aria-label="Conectar salida ${esc(lab || 'siguiente')} de ${esc(n.id)}">${lab ? esc(lab[0]) : '↓'}</button>`).join('')}</div>`; }).join('')}</div>`;
@@ -1157,7 +1217,8 @@ function bDraw() {
   if (!$('#bcanvas-wrap')) return;
   const a = document.activeElement;
   const keep = a && $('#bcanvas-wrap').contains(a) ? (a.dataset.jsel !== undefined ? `[data-jsel="${CSS.escape(a.dataset.jsel)}"]` : a.dataset.port !== undefined ? `[data-port="${CSS.escape(a.dataset.port)}"][data-key="${CSS.escape(a.dataset.key)}"]` : null) : null;
-  $('#bcanvas-wrap').innerHTML = bCanvas(); $('#binspector').innerHTML = bInspector(); $('#bissues').innerHTML = bIssues();
+  $('#bcanvas-wrap').innerHTML = bCanvas(); $('#binspector').innerHTML = bFlowHelp() + bInspector(); $('#bissues').innerHTML = bIssues();
+  if ($('#blistwrap') && !$('#blistwrap').contains(document.activeElement)) { $('#blistwrap').innerHTML = blistHtml(); blistBind(); }
   $('#bjson').value = JSON.stringify(B.def, null, 2);
   bBindCanvas();
   if (keep) document.querySelector(`#bcanvas-wrap ${keep}`)?.focus();
@@ -1223,33 +1284,46 @@ function bBindCanvas() {
   if ($('#bdel')) $('#bdel').onclick = () => removeNode(n.id);
 }
 
+const SRC_L = { kpi_alert: 'Alerta de KPI', opportunity: 'Oportunidad', player: 'Seguimiento de jugador', segment: 'Seguimiento de segmento', journey: 'Seguimiento de recorrido', report: 'Seguimiento de reporte', failure: 'Seguimiento de falla', event: 'Seguimiento de evento', manual: 'Seguimiento manual' };
+/** «Ver origen»: vuelve al jugador, recorrido, reporte o evento que originó la acción, con su contexto. */
+function originBtn(a) {
+  const c = a.context ?? {}; let o = null;
+  if (c.player_id && can('players.read')) o = { tab: 'profile', label: `jugador ${c.player_id}`, ctx: { player_id: c.player_id, event_id: c.event_id } };
+  else if (c.journey_id && can('journeys.simulate')) o = { tab: 'builder', label: `recorrido ${c.journey_id}`, ctx: { journey_id: c.journey_id, node_id: c.node_id } };
+  else if (c.return_tab && TABS.some(([k, , p]) => k === c.return_tab && can(p))) o = { tab: c.return_tab, label: tabLabel(c.return_tab), ctx: { days: c.days, filters: c.filters, segment: c.segment, mission: c.mission, recommendation_id: c.recommendation_id } };
+  else if (a.source.type === 'kpi_alert' || a.source.type === 'opportunity') o = { tab: 'tower', label: 'Control Tower', ctx: {} };
+  return o ? `<div><button type="button" class="ghost" data-aid="${esc(a.id)}" data-origin="${esc(JSON.stringify({ tab: o.tab, ctx: o.ctx }))}">Ver origen: ${esc(o.label)}</button></div>` : '';
+}
 const VIEWS = {
   async actions() {
     const qs = ACTQ.status ? '?status=' + ACTQ.status : '';
     const [d, o] = await Promise.all([api('/actions' + qs), can('executive.read') ? api('/opportunities') : Promise.resolve({ items: [] })]);
     const items = ACTQ.overdue ? d.items.filter((a) => a.overdue) : d.items;
     const counts = Object.keys(ACT_L).map((k) => [k, d.items.filter((a) => a.status === k).length]);
-    const row = (a) => `<tr><td><b>${esc(a.title)}</b><div class="muted">${esc(a.id)} · ${esc(a.source.type === 'kpi_alert' ? 'Alerta de KPI' : 'Oportunidad')} · KPI ${esc(a.kpi)}</div></td>
+    const row = (a) => `<tr data-arow="${esc(a.id)}"><td><b>${esc(a.title)}</b><div class="muted">${esc(a.id)} · ${esc(SRC_L[a.source.type] ?? a.source.type)}${a.context?.player_id ? ' · jugador ' + esc(a.context.player_id) : ''}${a.kpi ? ' · KPI ' + esc(a.kpi) : ''}</div></td>
       <td>${esc(SEVA_L[a.severity] ?? a.severity)}</td><td><span class="status-chip ${a.status}">${esc(ACT_L[a.status])}</span>${a.overdue ? ' <span class="chip bad" title="SLA vencido">Vencida</span>' : ''}</td>
-      <td>${a.owner ? esc(a.owner) : '<span class="muted">Sin asignar</span>'}</td><td>${ago(a.sla_due)}</td>
+      <td>${a.owner ? esc(a.owner) : '<span class="muted">Sin asignar</span>'}</td><td>${ago(a.due_at ?? a.sla_due)}</td>
       <td class="num">${a.outcome.kpi_before === null ? '—' : num(a.outcome.kpi_before, 4)}${a.outcome.kpi_after !== null ? ` → ${num(a.outcome.kpi_after, 4)}` : ''}</td>
       <td><button class="ghost" data-aopen="${esc(a.id)}" aria-expanded="false">Detalle</button></td></tr>
       <tr hidden data-adet="${esc(a.id)}"><td colspan="7"><div class="frp">
         <div><b>Qué ocurrió:</b> ${esc(a.what)}</div><div><b>Hipótesis / riesgo:</b> ${esc(a.hypothesis)}</div>
         <div><b>Evidencia:</b><ul>${a.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div><div><b>Acción recomendada:</b> ${esc(a.recommended_action)}</div>
         <div><b>Creada</b> ${ago(a.created_at)} por ${esc(a.created_by)} · <b>SLA</b> ${esc(new Date(a.sla_due).toLocaleString('es-CO'))}</div>
+        ${a.outcome.result ? `<div><b>Resultado registrado:</b> ${esc(a.outcome.result)}</div>` : ''}
+        ${originBtn(a)}
         ${a.outcome.note ? `<div><b>Resultado medido:</b> ${esc(a.outcome.note)} (${a.outcome.measured_at ? ago(a.outcome.measured_at) : ''})</div>` : ''}
         <details><summary>Historial (${a.history.length})</summary><ol>${a.history.map((h) => `<li>${ago(h.at)} · ${esc(h.by)} · ${h.from ? esc(ACT_L[h.from]) + ' → ' : ''}${esc(ACT_L[h.to])}${h.owner ? ' · responsable ' + esc(h.owner) : ''}${h.note ? ` · «${esc(h.note)}»` : ''}</li>`).join('')}</ol></details>
         ${can('actions.manage') ? `<form class="mform" data-aform="${esc(a.id)}" aria-label="Gestionar ${esc(a.id)}">
           <label>Nuevo estado <select name="to"><option value="">—</option>${NEXT_STATES[a.status].map((s) => `<option value="${s}">${esc(ACT_L[s])}</option>`).join('')}</select></label>
           <label>Nota (obligatoria para escalar, resolver o reabrir) <input name="note" maxlength="500"></label>
           <label>Responsable <input name="owner" maxlength="80" value="${esc(a.owner ?? '')}"></label>
+          <label>Resultado (al resolver) <input name="result" maxlength="500" placeholder="Ejemplo: Contactado; confirmó su correo"></label>
           <div><button type="submit">Guardar</button></div></form>` : ''}</div></td></tr>`;
     const opps = o.items.filter((x) => !d.items.some((a) => a.source.type === 'opportunity' && a.source.ref === x.id && a.status !== 'resolved'));
     return `<div class="card"><h2>Centro de acciones</h2>
       <p class="muted">Cada alerta u oportunidad se convierte en una acción con responsable, SLA según severidad (crítica 4 h, alta 24 h, media 72 h, baja 7 d), estado, historial y resultado medido antes y después. Resolver, escalar o reabrir exige una nota. Todo queda en la auditoría.</p>
       <div class="row" role="group" aria-label="Filtrar por estado"><button class="ghost" data-aflt="" aria-pressed="${!ACTQ.status && !ACTQ.overdue}">Todas (${int(d.items.length)})</button>${counts.map(([k, n]) => `<button class="ghost" data-aflt="${k}" aria-pressed="${ACTQ.status === k}">${esc(ACT_L[k])} (${int(n)})</button>`).join('')}<button class="ghost" data-aflt="overdue" aria-pressed="${ACTQ.overdue}">Vencidas (${int(d.items.filter((a) => a.overdue).length)})</button>
-        <button class="ghost" id="actCsv">Exportar CSV</button></div>
+        <button class="ghost" id="actCsv">Exportar CSV</button>${can('actions.manage') ? '<button type="button" id="fuNew">Nuevo seguimiento</button>' : ''}</div>
       ${items.length ? `<div class="scroll"><table><tr><th>Acción</th><th>Severidad</th><th>Estado</th><th>Responsable</th><th>Vence</th><th class="num">KPI antes → después</th><th><span class="sr-only">Detalle</span></th></tr>${items.map(row).join('')}</table></div>`
         : `<p class="muted">${d.items.length ? 'Ninguna acción con este filtro.' : 'Todavía no hay acciones. Créalas desde una alerta de KPI en el Control Tower o desde las oportunidades de abajo.'}</p>`}</div><br>
     ${can('executive.read') ? `<div class="card"><h2>Oportunidades sin acción (${int(opps.length)})</h2><p class="muted">Priorizadas por severidad. El impacto estimado declara su supuesto; si no se puede estimar, se dice.</p>
@@ -1357,6 +1431,12 @@ const VIEWS = {
     const players = await api('/players');
     if (can('journeys.draft')) { B.catalog ??= await api('/journeys/builder'); if (!B.def) { let saved = null; try { saved = JSON.parse(store.get(draftKey()) ?? 'null'); } catch { /* borrador ilegible */ } loadDraft(saved?.nodes ? saved : newDraft()); } }
     B.latest = latest;
+    if (can('journeys.draft')) {
+      const h = hereCtx();
+      if (h?.campaign) { if (h.campaign_id && CW?.id === h.campaign_id) { if (h.segment) CW.segment = h.segment; CW.step = 'audiencia'; } else if (!CW || CW.from_at !== h.at) CW = { ...cwNew(h.segment ?? null), from_at: h.at }; }
+      else if (!CW) { try { const live = JSON.parse(store.get(CW_KEY() + ':live') ?? 'null'); if (live?.id) CW = live; } catch { /* nada */ } }
+      if (h?.journey_id && latest.some((j) => j.id === h.journey_id) && B.def?.id !== h.journey_id) { loadDraft(latest.find((j) => j.id === h.journey_id)); B.sel = h.node_id ?? null; }
+    }
     const ov = await api('/journeys/overlap');
     const F = ov.frequency;
     const overlapCard = `<div class="card scroll"><h2>Solapamiento y frecuencia</h2>
@@ -1365,8 +1445,8 @@ const VIEWS = {
       ${ov.risks.length ? `<p class="warn">${ov.risks.map((r) => esc(r.message)).join('<br>')}</p>` : '<p class="ok">Sin colisiones: los recorridos que comparten disparador están en el mismo grupo.</p>'}
       ${F ? `<div class="row"><span class="chip">Máx. ${F.per_day} mensajes de marketing al día</span>${F.per_week ? `<span class="chip">${F.per_week} por semana</span>` : ''}${Object.entries(F.per_channel_day).map(([c, n]) => `<span class="chip">${esc(c)}: ${n}/día</span>`).join('')}</div>` : ''}
       <p class="muted">${esc(ov.note)} «Desplazadas»: instancias que cedieron ante una de mayor prioridad; «bloqueadas»: entradas rechazadas por otra en curso o por enfriamiento.</p></div><br>`;
-    return `${overlapCard}<div class="grid">${latest.map((j) => `
-      <div class="card"><h2>${esc(j.name)}</h2><div class="row">${statusChip(j.status)}<span class="chip">v${j.version}</span><span class="chip" title="${esc(j.trigger.event_type)}">disparador: ${esc(label(j.trigger.event_type))}</span>${j.overlap ? `<span class="chip brand">${esc(j.overlap.group)} · prioridad ${j.overlap.priority}</span>` : ''}</div>
+    return `${can('journeys.draft') && CW ? cwHtml() : ''}${overlapCard}<div class="grid">${latest.map((j) => `
+      <div class="card" data-jcard="${esc(j.id)}"><h2>${esc(j.name)}</h2><div class="row">${statusChip(j.status)}<span class="chip">v${j.version}</span><span class="chip" title="${esc(j.trigger.event_type)}">disparador: ${esc(label(j.trigger.event_type))}</span>${j.overlap ? `<span class="chip brand">${esc(j.overlap.group)} · prioridad ${j.overlap.priority}</span>` : ''}</div>
         <ol class="steps">${j.as_list.map((s) => `<li>${esc(s.replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ol><details class="tech"><summary>Ver detalle técnico</summary><pre>${esc(JSON.stringify(j.nodes, null, 2))}</pre></details>
         ${j.validation.length ? `<p class="bad">${j.validation.map(esc).join(', ')}</p>` : '<p class="ok">Grafo válido</p>'}
         <div class="row"><label class="simlabel">Jugador para simular <select data-simp="${esc(j.id)}" aria-label="Jugador para simular «${esc(j.name)}»">${players.slice(0, 40).map((p) => `<option>${esc(p.player_id)}</option>`).join('')}</select></label>
@@ -1377,6 +1457,7 @@ const VIEWS = {
           ${can('journeys.close') && ['published', 'paused'].includes(j.status) ? `<button class="ghost" data-close="${esc(j.id)}">Cerrar…</button>` : ''}</div>
         <div data-simout="${esc(j.id)}"></div><div data-runsout="${esc(j.id)}" role="region" aria-label="Seguimiento de «${esc(j.name)}»" hidden></div></div>`).join('')}</div>
       ${!can('journeys.draft') ? '<p class="muted">Tu rol puede consultar los recorridos pero no crear borradores.</p>' : `<br><div class="card" id="bcard"><h2>Constructor visual</h2>
+        ${versionBanner(latest)}${builderExtras(players)}
         <div class="row">
           <label>Identificador <input id="bid" value="${esc(B.def.id)}" size="16"></label>
           <label>Nombre <input id="bname" value="${esc(B.def.name)}" size="28"></label>
@@ -1389,6 +1470,8 @@ const VIEWS = {
           <label>Sale si ocurre <select id="bexit"><option value="">— ninguno —</option>${B.catalog.events.map((e) => `<option value="${esc(e)}"${(B.def.exit_on ?? [])[0] === e ? ' selected' : ''}>${esc(label(e))}</option>`).join('')}</select></label></div>
         <div class="row" style="margin:8px 0">${B.catalog.node_types.map((t) => `<button class="ghost" data-addn="${t.type}">+ ${esc(t.label)}</button>`).join('')}<button class="ghost" id="bauto">Ordenar</button><button class="ghost" id="bnew">Nuevo</button></div>
         <div class="bwrap"><div class="canvas-scroll" id="bcanvas-wrap"></div><div><div class="card inspector" id="binspector" style="background:var(--bg)"></div><div id="bissues"></div></div></div>
+        <div id="blistwrap">${blistHtml()}</div>
+        ${can('journeys.simulate') ? builderSim(players) : ''}
         <details style="margin-top:10px"><summary class="muted">Vista avanzada (JSON, solo lectura)</summary><textarea id="bjson" rows="10" readonly></textarea></details>
         <div class="row" style="margin-top:8px"><button id="savedraft">Guardar borrador</button><button class="ghost" id="submit">Enviar a aprobación</button></div><div id="draftout"></div></div>`}`;
   },
@@ -1411,8 +1494,8 @@ const VIEWS = {
     };
     MISSION_REWARDS = can('journeys.draft') ? await api('/rewards').then((r) => r.catalog).catch(() => []) : [];
     const sample = { id: `m_nueva_${new Date(serverNow()).toISOString().slice(5, 10).replace('-', '')}`, brand_id: 'rumbawin', name: 'Fin de semana deportivo', description: 'Liquida 3 apuestas de deportes', kind: 'count', event_type: 'bet.settled', product: 'sports', target: 3, reward: { xp: 150 }, starts_at: new Date().toISOString(), ends_at: new Date(serverNow() + 14 * 864e5).toISOString() };
-    return `<div class="card scroll"><h2>Misiones</h2><table><tr><th>Misión</th><th>Meta</th><th>Recompensa</th><th>Estado</th><th class="num">Participan</th><th class="num">Completan</th><th class="num">Tasa</th><th class="num">XP</th><th class="num">Costo bonos</th><th><span class="sr-only">Acciones</span></th></tr>
-      ${g.missions.map((m) => `<tr><td>${esc(m.name)}<br><span class="muted">${esc(m.description)}</span>${m.disputed ? `<br><span class="warn">${m.disputed} en revisión por reverso</span>` : ''}</td><td>${target(m)}</td><td>${reward(m)}</td><td><span class="chip ${m.status === 'active' ? 'brand' : ''}">${ST[m.status] ?? esc(m.status)}</span></td><td class="num">${int(m.participants)}</td><td class="num">${int(m.completions)}</td><td class="num">${pct(m.completion_rate, 0)}</td><td class="num">${int(m.xp_awarded)}</td><td class="num">${moneyC(m.reward_cost_minor)}</td><td class="num">${act(m)}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin misiones.</td></tr>'}</table>
+    return `${missionFunnel(g.missions)}<div class="card scroll"><h2>Misiones</h2><table><tr><th>Misión</th><th>Meta</th><th>Recompensa</th><th>Estado</th><th class="num">Participan</th><th class="num">Completan</th><th class="num">Tasa</th><th class="num">XP</th><th class="num">Costo bonos</th><th><span class="sr-only">Acciones</span></th></tr>
+      ${g.missions.map((m) => `<tr data-mrow="${esc(m.id)}"><td>${esc(m.name)}<br><span class="muted">${esc(m.description)}</span>${m.disputed ? `<br><span class="warn">${m.disputed} en revisión por reverso</span>` : ''}</td><td>${target(m)}</td><td>${reward(m)}</td><td><span class="chip ${m.status === 'active' ? 'brand' : ''}">${ST[m.status] ?? esc(m.status)}</span></td><td class="num">${int(m.participants)}</td><td class="num">${int(m.completions)}</td><td class="num">${pct(m.completion_rate, 0)}</td><td class="num">${int(m.xp_awarded)}</td><td class="num">${moneyC(m.reward_cost_minor)}</td><td class="num">${act(m)}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin misiones.</td></tr>'}</table>
       <p class="muted">No participan jugadores con la gamificación desactivada ni con restricción de juego responsable. Las misiones con bono requieren aprobación de otra persona y el bono pasa por política y presupuesto. Un reverso de depósito corrige el progreso; si la misión ya estaba completada queda en revisión.</p></div><br>
       ${can('journeys.draft') ? `<div class="card"><h2>Nueva misión</h2>${missionFormHtml(sample, MISSION_REWARDS)}
         <details class="tech"><summary>Editar como JSON (avanzado)</summary><textarea id="mdraft" rows="10" aria-label="Definición de la misión (JSON)">${esc(JSON.stringify(sample, null, 2))}</textarea>
@@ -2232,11 +2315,15 @@ const BIND = {
       try {
         const cur = (await api('/actions')).items.find((a) => a.id === id);
         if (owner && owner !== (cur?.owner ?? '')) await api(`/actions/${id}/assign`, { method: 'POST', body: { owner } });
-        if (to) await api(`/actions/${id}/transition`, { method: 'POST', body: { to, ...(note ? { note } : {}) } });
+        const result = String(fd.get('result') ?? '').trim();
+        if (to) await api(`/actions/${id}/transition`, { method: 'POST', body: { to, ...(note ? { note } : {}), ...(result ? { result } : {}) } });
         flash(`Acción ${id} actualizada. Queda en el historial y en la auditoría.`, 'ok'); show();
       } catch (err) { flash(err.message, 'bad'); }
     });
     if ($('#actCsv')) $('#actCsv').onclick = () => downloadApi('/actions?format=csv', 'acciones.csv');
+    if ($('#fuNew')) $('#fuNew').onclick = () => { const h = hereCtx(); openFollowup(h ? { player_id: h.player_id, segment: h.segment, days: h.days } : {}, {}); };
+    document.querySelectorAll('[data-origin]').forEach((b) => b.onclick = () => { const o = JSON.parse(b.dataset.origin); goWith(o.tab, o.ctx, { focus: b.dataset.aid }); });
+    const h = hereCtx(); if (h?.focus) { const b = document.querySelector(`[data-aopen="${CSS.escape(h.focus)}"]`); if (b && b.getAttribute('aria-expanded') === 'false') b.click(); }
     BIND.mkact();
   },
   kpis() { if ($('#kpiCsv')) $('#kpiCsv').onclick = () => downloadApi('/kpis/dictionary?format=csv&days=' + Math.max(7, perfDays), 'diccionario-kpis.csv'); },
@@ -2431,7 +2518,8 @@ const BIND = {
       if (!id) { $('#pq').focus(); return; }
       PROFILE.open = id;
       let d;
-      try { d = await api('/players/' + encodeURIComponent(id)); }
+      let fus = [];
+      try { [d, fus] = await Promise.all([api('/players/' + encodeURIComponent(id)), can('actions.read') ? api('/actions?player=' + encodeURIComponent(id)).then((r) => r.items).catch(() => []) : Promise.resolve([])]); }
       catch (e) {
         $('#pdetail').innerHTML = `${backBtn}<div class="notfound" role="alert"><h2 id="pdetail-h" tabindex="-1">No encontramos al jugador «${esc(id)}»</h2><p class="muted">${e.data?.error === 'not_found' || /not.?found|no existe/i.test(e.message) ? 'Revisa el identificador seudonimizado o elige uno de la lista. Solo aparecen jugadores del tenant y la marca seleccionados.' : esc(e.message)}</p></div>`;
         if ($('#pback')) $('#pback').onclick = closeDetail;
@@ -2451,7 +2539,9 @@ const BIND = {
         <div class="nextact ${na.kind === 'marketing' ? 'okb' : na.kind === 'servicio' ? 'warnb' : 'badb'}"><b>Próxima acción permitida:</b> ${esc(na.label)}${na.channel ? ` <span class="chip">${esc(label(na.channel))}</span>` : ''}<div class="muted">${esc(na.why)}</div></div>
         <ol class="jstages">${js.stages.map((x) => `<li${x.key === js.stage ? ' aria-current="step"' : ''}><span class="chip ${ST[x.status][0]}">${ST[x.status][1]}</span> <b>${esc(x.label)}</b> <span class="muted">${esc(x.detail)}</span></li>`).join('')}</ol>
         ${js.pending.length ? `<h3 class="sub">Pendientes</h3><ul class="jpending">${js.pending.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">Sin pendientes.</p>'}</section>` : '';
+      const ev = p360Events(d, fus);
       $('#pdetail').innerHTML = `${backBtn}<h2 id="pdetail-h" tabindex="-1">${esc(p.player_id)} · ${esc(p.brand_id)}</h2>
+        ${p360Header(d, fus, ev)}
         ${stateHtml}<section id="proute" aria-labelledby="proute-h"></section>
         <div class="scroll"><table class="psheet" aria-label="Datos del jugador">${f('Email', p.contact.email)}${f('KYC', p.kyc, true)}${f('Juego responsable', p.rg, true)}${f('País', p.country)}${f('Zona horaria', p.timezone)}
         ${Object.entries(p.consents).map(([k, v]) => f('Consentimiento ' + label(k), { ...v, value: v.value === true || v.value === 'granted' ? 'Otorgado' : v.value === false || v.value === 'revoked' ? 'Retirado' : v.value })).join('')}</table></div>
@@ -2480,8 +2570,10 @@ const BIND = {
         ${d.loyalty ? `<h2 style="margin-top:12px">Fidelidad</h2>${esc(d.loyalty.level)} · ${int(d.loyalty.points)} pts · ${int(d.loyalty.percent_to_next)} % hacia ${esc(d.loyalty.next_level ?? '—')}` : ''}
         <h2 style="margin-top:12px">Recompensas</h2>${d.grants.map((g) => `<span class="chip">${lbl(g.reward_id)} · ${lbl(g.status)}</span>`).join('') || '<span class="muted">—</span>'}
         <h2 style="margin-top:12px">Mensajes</h2>${d.receipts.map((r) => `<div>${esc(label(r.channel))} · ${lbl(r.template)} · <span class="${r.status === 'accepted' ? 'ok' : 'bad'}">${esc(label(r.status))}</span> <span class="muted">${r.reason ? lbl(r.reason) : ''}</span></div>`).join('') || '<span class="muted">—</span>'}
-        <h2 style="margin-top:12px">Línea de tiempo</h2><div class="scroll"><table aria-label="Línea de tiempo del jugador">${p.timeline.map((t) => `<tr><td class="muted">${when(t.occurred_at)}</td><td>${lbl(t.event_type)}</td><td class="muted">${esc(t.source)}</td></tr>`).join('')}</table></div>`;
+        <section id="ptl">${p360Timeline(ev, d.as_of)}</section>`;
       $('#pback').onclick = closeDetail;
+      const tlRender = () => { $('#ptl').innerHTML = p360Timeline(ev, d.as_of); p360Bind(d, ev, tlRender); };
+      p360Bind(d, ev, tlRender);
       reveal();
       // ruta del jugador (etapa con su definición y acciones proactivas verificadas contra la política)
       api(`/players/${encodeURIComponent(p.player_id)}/route`).then((r) => {
@@ -2508,7 +2600,9 @@ const BIND = {
     };
     $('#pdetail').onkeydown = (e) => { if (e.key === 'Escape' && document.body.classList.contains('pdetail-open')) closeDetail(); };
     renderList();
-    if (ROUTE.player) open(ROUTE.player);
+    TL_FILTER = 'all';
+    const hp = hereCtx()?.player_id;
+    if (hp || ROUTE.player) open(hp ?? ROUTE.player);
   },
   segments() {
     // formulario de reglas ↔ JSON: el formulario escribe en #rules y #excl, que siguen siendo la fuente de la vista previa
@@ -2522,6 +2616,9 @@ const BIND = {
       try { rbSetRule('rules', $('#rules').value.trim() ? JSON.parse($('#rules').value) : null); rbSetRule('excl', $('#excl').value.trim() ? JSON.parse($('#excl').value) : null); flash('JSON aplicado al formulario.', 'ok'); }
       catch { flash('El JSON no es válido: revisa comillas, comas y llaves.', 'bad'); }
     };
+    SEG_CUR = () => { try { const e = $('#excl')?.value.trim(); return { rules: JSON.parse($('#rules')?.value || '{"and":[]}'), ...(e ? { exclusions: JSON.parse(e) } : {}) }; } catch { return null; } };
+    const hs = hereCtx();
+    if (hs?.segment) { const sg = hs.segment.rules ? hs.segment : { rules: hs.segment }; $('#rules').value = JSON.stringify(sg.rules, null, 2); if (sg.exclusions) $('#excl').value = JSON.stringify(sg.exclusions); SEG_READY.then(() => { rbSetRule('rules', sg.rules); if (sg.exclusions) rbSetRule('excl', sg.exclusions); $('#prev').click(); }); }
     document.querySelectorAll('[data-use]').forEach((b) => b.onclick = () => {
       $('#rules').value = JSON.stringify(JSON.parse(b.dataset.use), null, 2); rbSetRule('rules', JSON.parse(b.dataset.use));
       $('#rules').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#prev').click();
@@ -2533,7 +2630,13 @@ const BIND = {
         try { rules = JSON.parse($('#rules').value || '{"and":[]}'); exclusions = excl ? JSON.parse(excl) : undefined; }
         catch { $('#segout').innerHTML = '<p class="bad">El JSON de las reglas no es válido. Usa el formulario o revisa comillas, comas y llaves.</p>'; return; }
         const r = await api('/segments/preview', { method: 'POST', body: { rules, exclusions } });
-        $('#segout').innerHTML = `<div class="grid" style="margin-top:10px"><div class="card"><h2>Tamaño</h2><div class="kpi">${r.size}</div></div><div class="card"><h2>Excluidos</h2><div class="kpi">${r.excluded}</div></div><div class="card"><h2>Universo</h2><div class="kpi">${r.universe}</div></div></div><p class="muted">Snapshot ${esc(r.snapshot_hash.slice(0, 12))}. La elegibilidad se revalida al ejecutar.</p>`;
+        $('#segout').innerHTML = `<div class="grid" style="margin-top:10px"><div class="card"><h2>Tamaño</h2><div class="kpi">${r.size}</div></div><div class="card"><h2>Excluidos</h2><div class="kpi">${r.excluded}</div></div><div class="card"><h2>Universo</h2><div class="kpi">${r.universe}</div></div></div><p class="muted">Snapshot ${esc(r.snapshot_hash.slice(0, 12))}. La elegibilidad se revalida al ejecutar.</p>
+          <div class="row">${can('journeys.draft') ? `<button type="button" id="segcw">${hereCtx()?.campaign_id ? 'Usar este segmento en la campaña' : 'Crear campaña con este segmento'}</button>` : '<span class="muted">Crear campañas: rol CRM o Administración.</span>'}${can('actions.manage') ? '<button type="button" class="ghost" id="segfu">Crear seguimiento del segmento</button>' : ''}</div>
+          ${recBlock('segments')}`;
+        const seg = SEG_CUR();
+        if ($('#segcw')) $('#segcw').onclick = () => { const h = hereCtx(); goWith('builder', { segment: seg, campaign: true, ...(h?.campaign_id ? { campaign_id: h.campaign_id } : {}) }, { segment: seg }); };
+        if ($('#segfu')) $('#segfu').onclick = () => openFollowup({ segment: seg, return_tab: 'segments' }, { title: `Revisar segmento de ${r.size} jugadores`, source: 'segment' });
+        loadRecs($('#segout'));
       } catch (e) { $('#segout').innerHTML = `<p class="bad">${esc(e.message)} ${esc(JSON.stringify(e.data?.errors ?? ''))}</p>`; }
     };
   },
@@ -2588,6 +2691,8 @@ const BIND = {
     $('#bauto').onclick = async () => { B.manual = false; await bReview(); };
     $('#bnew').onclick = () => { loadDraft(newDraft()); show(); };
     bDraw(); if (!Object.keys(B.def.layout).length || !B.issues.length) bReview();
+    builderUxBind(); cwBind();
+    if (B.sel && hereCtx()?.node_id) selectNode(B.sel, false);
     const body = () => { const { layout, ...rest } = B.def; return { ...rest, layout }; };
     $('#savedraft').onclick = async () => {
       try { const d = await api('/journeys', { method: 'POST', body: body() }); $('#draftout').innerHTML = `<p class="ok">Borrador ${esc(d.id)} v${d.version} guardado.</p>`; }
@@ -2693,6 +2798,7 @@ const BIND = {
     act('approve', 'approve'); act('publish', 'publish');
   },
   loyalty() {
+    RECEIPT_OPEN = null;
     const load = async () => {
       const lpEl = $('#lp'); if (!lpEl) return;
       const [d, ib, hb] = await Promise.all([api('/players/' + encodeURIComponent($('#lp').value)), api('/players/' + encodeURIComponent($('#lp').value) + '/inbox'), api(`/onsite/serve/${encodeURIComponent($('#lp').value)}?placement=home_banner&request_id=widget-${encodeURIComponent($('#lp').value)}-${new Date().toISOString().slice(0, 10)}`).catch(() => null)]);
@@ -2721,13 +2827,15 @@ const BIND = {
           const pctv = Math.min(100, Math.round(100 * m.value / m.target));
           return `<div style="margin-bottom:10px"><div><b>${esc(m.name)}</b> ${m.completed_at ? '<span class="chip brand">Completada</span>' : m.eligible ? '' : '<span class="chip">No disponible</span>'}</div><div class="muted">${esc(m.description)}</div>
             <div class="bar" role="progressbar" aria-valuenow="${pctv}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(m.name)}"><span style="width:${pctv}%"></span></div>
-            <div class="muted">${m.kind === 'sum' ? `${moneyC(m.value)} de ${moneyC(m.target)}` : `${int(m.value)} de ${int(m.target)}${m.kind === 'streak' ? ' días seguidos' : ''}`} · ${m.reward.xp ? `${int(m.reward.xp)} XP` : 'bono'}</div></div>`; }).join('') : '<p class="muted">Sin misiones activas.</p>'}
+            <div class="muted">${m.kind === 'sum' ? `${moneyC(m.value)} de ${moneyC(m.target)}` : `${int(m.value)} de ${int(m.target)}${m.kind === 'streak' ? ' días seguidos' : ''}`} · ${m.reward.xp ? `${int(m.reward.xp)} XP` : 'bono'}</div>
+            <div>${m.completed_at ? `✔ Completada · recompensa: <b>${esc(m.reward_status ? label(m.reward_status) : 'en proceso')}</b>` : !m.eligible ? 'No disponible para tu cuenta ahora.' : `Te falta <b>${m.kind === 'sum' ? moneyC(Math.max(0, m.target - m.value)) : int(Math.max(0, m.target - m.value)) + (m.kind === 'streak' ? ' días seguidos' : m.target - m.value === 1 ? ' evento' : ' eventos')}</b>${m.ends_at ? ` · termina el ${dateL(m.ends_at)}` : ''}`}</div></div>`; }).join('') : '<p class="muted">Sin misiones activas.</p>'}
         ${d.gamification.opt_out ? '' : `<h2>Torneos</h2>${d.gamification.tournaments.map((t) => `<div style="margin-bottom:6px"><b>${esc(t.name)}</b> ${t.status === 'finished' ? '<span class="chip">Cerrado</span>' : ''}<div class="muted">${t.rank ? `Puesto ${t.rank} de ${int(t.participants)} · ${int(t.score)} puntos` : 'Aún sin puntos'}</div></div>`).join('') || '<p class="muted">Sin torneos.</p>'}
         <h2>Mini-juegos</h2>${d.gamification.minigames.map((g) => { const last = LAST_SPIN[`${$('#lp').value}|${g.id}`]; return `<div class="row"><span>${esc(g.name)}</span><span class="chip">${g.spins_left ? `${plural(g.spins_left, 'tirada', 'tiradas')} hoy` : 'Sin tiradas hoy'}</span>${can('player.preferences') && g.spins_left > 0 ? `<button data-spin="${esc(g.id)}">Girar</button>` : ''}</div>
           <div role="status" aria-live="polite">${last ? `<div class="card spin-result ${last.win ? 'win' : ''}" style="margin:6px 0;border-left:3px solid ${last.win ? 'var(--brand)' : 'var(--border, #555)'}"><b>${esc(last.title)}</b><div>${esc(last.text)}</div><div class="muted" title="Compromiso publicado antes de girar: el resultado se puede verificar">Tirada n.º ${int(last.nonce)} · verificable</div></div>` : ''}</div>`; }).join('') || '<p class="muted">Sin mini-juegos.</p>'}`}
         ${d.gamification.opt_out ? '' : `<h2>Tienda</h2><div class="row"><span class="chip brand">${int(d.gamification.coins)} monedas</span></div>
           ${d.gamification.store.map((i) => `<div class="row"><span>${esc(i.name)}</span><span class="muted">${int(i.price_coins)} monedas · stock ${int(i.stock)}</span>${can('player.preferences') && i.stock > 0 && d.gamification.coins >= i.price_coins ? `<button class="ghost" data-redeem="${esc(i.id)}">Canjear</button>` : ''}</div>`).join('')}
-          ${d.gamification.redemptions.length ? `<div class="muted">Canjes: ${d.gamification.redemptions.map((r) => `${esc(d.gamification.store.find((i) => i.id === r.item_id)?.name ?? 'Artículo')} (${r.status === 'fulfilled' ? 'entregado' : 'reembolsado'})`).join(' · ')}</div>` : ''}
+          <div id="redeemok" role="status" aria-live="polite"></div>
+          <h3 class="sub" id="mycanjes">Mis canjes</h3>${d.gamification.redemptions.length ? `<ul class="canjes">${[...d.gamification.redemptions].reverse().map((r) => `<li><span>${esc(d.gamification.store.find((i) => i.id === r.item_id)?.name ?? 'Artículo')} · <span class="${r.status === 'fulfilled' ? 'ok' : 'warn'}">${r.status === 'fulfilled' ? 'Entregado' : 'Reembolsado'}</span> <span class="muted">${ago(r.at)}</span></span> <button type="button" class="ghost" data-receipt="${esc(r.request_id)}" aria-expanded="${RECEIPT_OPEN === r.request_id}">Ver recibo</button>${RECEIPT_OPEN === r.request_id ? receiptHtml(r, d.gamification.store) : ''}</li>`).join('')}</ul>` : '<p class="muted">Aún no has canjeado nada. Tus recibos aparecerán aquí.</p>'}
           <h2>Predicciones</h2>${d.gamification.predictions.map((x) => `<div style="margin-bottom:8px"><b>${esc(x.question)}</b><div class="muted">${Date.parse(x.closes_at) > serverNow() ? 'Cierra' : 'Cerró'} el ${new Date(x.closes_at).toLocaleString('es-CO', { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</div><div class="row" style="margin:4px 0 0">${x.my_pick ? `<span class="chip brand">Tu elección: ${esc(x.my_pick)}</span>` : x.status === 'open' && Date.parse(x.closes_at) > serverNow() && can('player.preferences') ? x.options.map((o) => `<button class="ghost" data-pick="${esc(x.id)}" data-opt="${esc(o)}">${esc(o)}</button>`).join('') : '<span class="muted">Sin elección</span>'}${x.status === 'resolved' ? `<span class="muted">Resultado: ${esc(x.resolved_option)}</span>` : ''}</div></div>`).join('') || '<p class="muted">Sin predicciones.</p>'}`}
         <h2>Logros</h2><div class="row">${d.gamification.badge_catalog.map((b) => { const got = d.gamification.badges.find((x) => x.id === b.id); return `<span class="chip ${got ? 'brand' : ''}" style="${got ? '' : 'opacity:.75;border-style:dashed'}" title="${esc(b.description)}">${esc(b.name)}</span>`; }).join('')}</div>
         <h2>Preferencias</h2><label><input type="checkbox" id="optin" ${d.gamification.opt_out ? '' : 'checked'} ${can('player.preferences') ? '' : 'disabled'}> Recibir avisos de progreso y misiones</label>
@@ -2739,9 +2847,21 @@ const BIND = {
       document.querySelectorAll('[data-ibread]').forEach((b) => b.onclick = async () => { try { await api(`/players/${pid}/inbox/${encodeURIComponent(b.dataset.ibread)}/read`, { method: 'POST' }); load(); } catch (e) { flash(e.message, 'bad'); } });
       document.querySelectorAll('[data-ibarch]').forEach((b) => b.onclick = async () => { try { await api(`/players/${pid}/inbox/${encodeURIComponent(b.dataset.ibarch)}/archive`, { method: 'POST' }); flash('Mensaje archivado.', 'ok'); load(); } catch (e) { flash(e.message, 'bad'); } });
       if ($('#ibreadall')) $('#ibreadall').onclick = async () => { try { const r = await api(`/players/${pid}/inbox/read-all`, { method: 'POST' }); flash(`${r.marked} mensajes marcados como leídos.`, 'ok'); load(); } catch (e) { flash(e.message, 'bad'); } };
+      document.querySelectorAll('[data-receipt]').forEach((b) => b.onclick = () => { RECEIPT_OPEN = RECEIPT_OPEN === b.dataset.receipt ? null : b.dataset.receipt; load().then(() => document.querySelector('#lout .receipt')?.focus()); });
       document.querySelectorAll('[data-redeem]').forEach((b) => b.onclick = async () => {
-        try { const r = await api('/gamification/store/redeem', { method: 'POST', body: { player_id: $('#lp').value, item_id: b.dataset.redeem, request_id: rid() } }); flash(r.status === 'fulfilled' ? 'Canje entregado.' : `Canje reembolsado: ${r.reason}`, r.status === 'fulfilled' ? 'ok' : 'warn'); load(); }
-        catch (e) { flash(e.message, 'bad'); }
+        // la misma clave en cada reintento del mismo clic: si la red falla y se reintenta, no se cobra dos veces
+        const key = REDEEM_KEYS[`${$('#lp').value}|${b.dataset.redeem}`] ??= rid();
+        b.disabled = true; b.textContent = 'Canjeando…';
+        try {
+          const r = await api('/gamification/store/redeem', { method: 'POST', body: { player_id: $('#lp').value, item_id: b.dataset.redeem, request_id: key } });
+          delete REDEEM_KEYS[`${$('#lp').value}|${b.dataset.redeem}`];
+          RECEIPT_OPEN = r.request_id ?? key;
+          await load();
+          // la confirmación solo aparece después de la respuesta registrada; sin animación si el sistema pide menos movimiento
+          const ok = r.status === 'fulfilled';
+          const box = $('#redeemok'); if (box) { box.innerHTML = `<div class="confirm ${ok ? 'ok' : 'warn'}${reduceMotion() ? '' : ' pop'}"><span aria-hidden="true">${ok ? '✔' : '↺'}</span> ${ok ? 'Canje confirmado y registrado.' : `Canje reembolsado: ${esc(label(String(r.reason ?? '').replace(/^suppressed:/, '')))}. Las monedas volvieron a tu saldo.`} Tu recibo está abajo, en «Mis canjes».</div>`; }
+          document.querySelector('#lout .receipt')?.scrollIntoView({ block: 'nearest' });
+        } catch (e) { b.disabled = false; b.textContent = 'Reintentar canje'; flash(`${e.message}. Puedes reintentar: no se cobrará dos veces.`, 'bad'); }
       });
       document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = async () => {
         try { await api(`/gamification/predictions/${b.dataset.pick}/pick`, { method: 'POST', body: { player_id: $('#lp').value, option: b.dataset.opt } }); flash(`Elección registrada: ${b.dataset.opt}. No se puede cambiar.`, 'ok'); load(); }
@@ -2778,6 +2898,7 @@ const BIND = {
     load();
   },
   gamification() {
+    document.querySelectorAll('[data-mgo]').forEach((b) => b.onclick = () => { const r = document.querySelector(`[data-mrow="${CSS.escape(b.dataset.mgo)}"]`); if (!r) return; document.querySelectorAll('.arrived').forEach((x) => x.classList.remove('arrived')); r.classList.add('arrived'); r.setAttribute('tabindex', '-1'); r.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); r.focus({ preventScroll: true }); });
     document.querySelectorAll('[data-mact]').forEach((b) => b.onclick = async () => {
       try { const m = await api(`/gamification/missions/${b.dataset.mid}/${b.dataset.mact}`, { method: 'POST' }); flash(m.status === 'pending_approval' ? 'Misión enviada a aprobación. La activa otra persona con rol Aprobador.' : m.status === 'active' ? 'Misión activa.' : 'Misión en pausa.', 'ok'); show(); }
       catch (e) { flash(e.message, 'bad'); }
@@ -2944,6 +3065,398 @@ if (!EMBED.active) {
 else {
   $('#view').innerHTML = '<p class="waiting">Esperando la sesión de admin.syssoft1.com…</p>';
   setTimeout(() => { if (!EMBED.session) $('#view').innerHTML = '<div class="card bad">No se recibió la sesión del admin. Abre el CRM desde admin.syssoft1.com con un usuario autorizado.</div>'; }, 8000);
+}
+
+// ═══════════════ Del reporte a la acción: contexto entre pantallas, seguimientos, recomendaciones y campañas ═══════════════
+const HKEY = 'ss1-crm-handoff-v1';
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let HANDOFF = (() => { try { return JSON.parse(sessionStorage.getItem(HKEY) ?? 'null'); } catch { return null; } })();
+const tabLabel = (k) => TABS.find(([t]) => t === k)?.[1] ?? k;
+/** Ir a otra pantalla llevando el jugador, segmento, período, filtros y la recomendación de origen. */
+function goWith(tab, ctx = {}, back = null) {
+  HANDOFF = { ...ctx, to: tab, from: { tab: current, label: tabLabel(current), back }, at: Date.now() };
+  try { sessionStorage.setItem(HKEY, JSON.stringify(HANDOFF)); } catch { /* sin almacenamiento: el contexto vive en memoria */ }
+  if (HANDOFF.days && typeof perfDays !== 'undefined' && [7, 14, 30, 60, 90, 180].includes(Number(HANDOFF.days))) perfDays = Number(HANDOFF.days);
+  window.__goTab(tab);
+}
+const hereCtx = () => (HANDOFF && HANDOFF.to === current ? HANDOFF : null);
+function clearHandoff() { HANDOFF = null; try { sessionStorage.removeItem(HKEY); } catch { /* nada */ } }
+function segText(s) {
+  if (!s) return '';
+  const one = (r) => r?.field ? `${label(r.field)} ${({ eq: '=', neq: '≠', gte: '≥', lte: '≤', gt: '>', lt: '<', in: 'en' })[r.op] ?? r.op} ${Array.isArray(r.value) ? r.value.join(', ') : label(String(r.value))}` : r?.and ? r.and.map(one).join(' y ') : r?.or ? r.or.map(one).join(' o ') : r?.not ? `no (${one(r.not)})` : '';
+  return one(s.rules ?? s) + (s.exclusions ? ` · excluye ${one(s.exclusions)}` : '');
+}
+function handoffBar() {
+  const h = hereCtx(); if (!h) return '';
+  const chips = [h.player_id && `Jugador <b>${esc(h.player_id)}</b>`, h.segment && `Segmento <b>${esc(segText(h.segment))}</b>`, h.days && `Período <b>${int(h.days)} días</b>`,
+    h.mission && `Misión <b>${esc(h.mission)}</b>`, h.journey_id && `Recorrido <b>${esc(h.journey_id)}</b>${h.node_id ? ` › paso <b>${esc(h.node_id)}</b>` : ''}`, h.channel && `Canal <b>${esc(label(h.channel))}</b>`,
+    ...Object.entries(h.filters ?? {}).map(([k, v]) => `${esc(k)} <b>${esc(v)}</b>`), h.recommendation_id && `Recomendación <b>${esc(h.recommendation_id)}</b>`].filter(Boolean);
+  return `<div class="handoff" role="region" aria-label="Contexto de origen"><span class="muted">Viene de</span> <b>${esc(h.from?.label ?? '')}</b>${chips.map((c) => `<span class="chip">${c}</span>`).join('')}
+    <span class="sp"></span>${h.from?.tab && h.from.tab !== current ? `<button type="button" class="ghost" id="hback">← Volver a ${esc(h.from.label)}</button>` : ''}<button type="button" class="ghost" id="hclear" aria-label="Quitar el contexto de origen">Quitar contexto</button></div>`;
+}
+function bindHandoff() {
+  if ($('#hback')) $('#hback').onclick = () => { const f = HANDOFF.from; const back = f.back ? { ...f.back } : null; clearHandoff(); if (back) { HANDOFF = { ...back, to: f.tab, from: { tab: current, label: tabLabel(current) } }; try { sessionStorage.setItem(HKEY, JSON.stringify(HANDOFF)); } catch { /* nada */ } } window.__goTab(f.tab); };
+  if ($('#hclear')) $('#hclear').onclick = () => { clearHandoff(); show(); };
+  // resalta el elemento al que se llegó (misión, recorrido, recomendación) para no buscarlo
+  const h = hereCtx(); if (!h) return;
+  const target = (h.mission && document.querySelector(`[data-mrow="${CSS.escape(h.mission)}"]`)) || (h.journey_id && document.querySelector(`[data-jcard="${CSS.escape(h.journey_id)}"]`)) || (h.focus && document.querySelector(`[data-arow="${CSS.escape(h.focus)}"]`)) || (h.recommendation_id && document.querySelector(`[data-recid="${CSS.escape(h.recommendation_id)}"]`));
+  if (target) { target.classList.add('arrived'); target.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true }); }
+}
+
+// ——— Seguimiento: campos indispensables primero, ejemplo, validación junto al campo, datos conservados ante error ———
+/** Responsable por defecto: quien crea el seguimiento (se puede cambiar). */
+const meLabel = () => EMBED.session?.user ? (EMBED.session.user.email ?? EMBED.session.user.name ?? `ss1:${EMBED.session.user.id}`) : `${$('#role').value}@ss1`;
+const OWNER_HINT = { support: 'soporte@rumbawin', crm_analyst: 'crm@rumbawin', tenant_admin: 'Operaciones', rg_officer: 'Juego responsable', approver: 'Casino manager' };
+function openFollowup(ctx = {}, draft = {}) {
+  if (!can('actions.manage')) { flash('Tu rol no puede crear seguimientos. Lo pueden hacer: CRM, Aprobador, Administración, Juego responsable o Soporte.', 'bad'); return; }
+  $('#fudlg')?.remove();
+  const due = new Date(serverNow() + (draft.due_days ?? 3) * 86_400_000).toISOString().slice(0, 10);
+  const ctxChips = [ctx.player_id && `Jugador ${esc(ctx.player_id)}`, ctx.segment && `Segmento ${esc(segText(ctx.segment))}`, ctx.days && `${int(ctx.days)} días`, ctx.journey_id && `Recorrido ${esc(ctx.journey_id)}${ctx.node_id ? ' › ' + esc(ctx.node_id) : ''}`, ctx.event_id && `Evento ${esc(ctx.event_id)}`, ctx.channel && `Canal ${esc(label(ctx.channel))}`, ctx.recommendation_id && `Recomendación ${esc(ctx.recommendation_id)}`].filter(Boolean);
+  const d = document.createElement('dialog'); d.id = 'fudlg'; d.className = 'fudlg'; d.setAttribute('aria-labelledby', 'fudlg-h');
+  d.dataset.key = `fu-${(crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2))}`; // misma clave en cada reintento: no duplica
+  d.innerHTML = `<form id="fuform" novalidate>
+    <h2 id="fudlg-h">Nuevo seguimiento</h2>
+    ${ctxChips.length ? `<div class="row" aria-label="Contexto que se guarda con el seguimiento">${ctxChips.map((c) => `<span class="chip brand">${c}</span>`).join('')}</div>` : ''}
+    <input type="hidden" name="player_id" value="${esc(ctx.player_id ?? '')}">
+    <label for="fu-title">Qué hay que hacer <span class="req" aria-hidden="true">*</span></label>
+    <input id="fu-title" name="title" required maxlength="140" value="${esc(draft.title ?? '')}" placeholder="Ejemplo: Llamar para confirmar el contacto" aria-describedby="fu-title-err">
+    <p class="ferr" id="fu-title-err" aria-live="polite"></p>
+    <label for="fu-owner">Responsable <span class="req" aria-hidden="true">*</span></label>
+    <input id="fu-owner" name="owner" required maxlength="80" list="fu-owners" value="${esc(draft.owner ?? meLabel())}" placeholder="Ejemplo: ${esc(OWNER_HINT[draft.owner_role] ?? 'soporte@rumbawin u Operaciones')}" aria-describedby="fu-owner-err">
+    <datalist id="fu-owners">${Object.values(OWNER_HINT).map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
+    <p class="ferr" id="fu-owner-err" aria-live="polite"></p>
+    <div class="row" style="align-items:flex-start">
+      <div><label for="fu-due">Vence</label><input id="fu-due" name="due_at" type="date" value="${due}" aria-describedby="fu-due-err"><p class="ferr" id="fu-due-err" aria-live="polite"></p></div>
+      <div><label for="fu-sev">Prioridad</label><select id="fu-sev" name="severity">${[['high', 'Alta'], ['medium', 'Media'], ['low', 'Baja']].map(([v, l]) => `<option value="${v}"${(draft.severity ?? 'medium') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
+    <details><summary>Más detalles (opcional)</summary><label for="fu-note">Nota</label><textarea id="fu-note" name="note" rows="3" maxlength="500"></textarea></details>
+    <p class="ferr" id="fu-player-err" aria-live="polite"></p><p class="ferr" id="fu-gen" role="alert"></p>
+    <div class="row"><button type="submit" id="fusave">Crear seguimiento</button><button type="button" class="ghost" id="fucancel">Cancelar</button></div></form>`;
+  document.body.appendChild(d);
+  const close = () => { d.close(); d.remove(); };
+  d.querySelector('#fucancel').onclick = close;
+  d.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+  d.querySelector('#fuform').onsubmit = async (e) => {
+    e.preventDefault();
+    const fm = new FormData(e.target);
+    ['title', 'owner', 'due', 'player', 'gen'].forEach((k) => { const el = d.querySelector(`#fu-${k}-err`) ?? d.querySelector('#fu-gen'); if (el) el.textContent = ''; });
+    d.querySelectorAll('[aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid'));
+    // validación local de lo indispensable (el servidor vuelve a validar)
+    const local = {};
+    if (String(fm.get('title')).trim().length < 4) local.title = 'Escribe qué hay que hacer (mínimo 4 caracteres). Ejemplo: «Llamar para confirmar el contacto».';
+    if (!String(fm.get('owner')).trim()) local.owner = 'Indica un responsable. Ejemplo: «soporte@rumbawin» u «Operaciones».';
+    const show422 = (fields) => {
+      const map = { title: 'title', owner: 'owner', due_at: 'due', player_id: 'player' };
+      let first = null;
+      for (const [k, msg] of Object.entries(fields)) { const id = map[k] ?? 'gen'; const el = d.querySelector(`#fu-${id}-err`) ?? d.querySelector('#fu-gen'); el.textContent = msg; const inp = d.querySelector(`#fu-${id === 'due' ? 'due' : id}`); if (inp) { inp.setAttribute('aria-invalid', 'true'); first ??= inp; } }
+      (first ?? d.querySelector('#fu-gen')).focus?.();
+    };
+    if (Object.keys(local).length) { show422(local); return; }
+    const btn = d.querySelector('#fusave'); btn.disabled = true; btn.textContent = 'Guardando…';
+    try {
+      const body = { kind: 'followup', source: draft.source ?? (ctx.player_id ? 'player' : ctx.report ? 'report' : ctx.journey_id ? 'journey' : ctx.segment ? 'segment' : 'manual'), ref: draft.ref, title: fm.get('title'), owner: fm.get('owner'), due_at: fm.get('due_at'), severity: fm.get('severity'), note: fm.get('note') || undefined, kpi: draft.kpi, context: { ...ctx, return_tab: ctx.return_tab ?? current } };
+      const r = await api('/actions', { method: 'POST', body, headers: { 'Idempotency-Key': d.dataset.key } });
+      const it = r.item;
+      d.innerHTML = `<div class="furesult" role="status" tabindex="-1"><h2 id="fudlg-h">${r.created ? 'Seguimiento creado' : 'Este seguimiento ya existía (no se duplicó)'}</h2>
+        <p><b>${esc(it.id)}</b> · ${esc(it.title)}</p><p class="muted">Responsable ${esc(it.owner)} · vence ${new Date(it.due_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · estado ${esc(ACT_L[it.status])}</p>
+        <div class="row">${can('actions.read') ? '<button type="button" id="fugo">Ver en el Centro de acciones</button>' : ''}<button type="button" class="ghost" id="fuback">Seguir en ${esc(tabLabel(current))}</button></div></div>`;
+      d.querySelector('.furesult').focus();
+      d.querySelector('#fuback').onclick = () => { close(); if (current === 'profile' || current === 'actions') show(); };
+      if (d.querySelector('#fugo')) d.querySelector('#fugo').onclick = () => { close(); goWith('actions', { ...ctx, focus: it.id }, { ...ctx }); };
+    } catch (err) {
+      btn.disabled = false; btn.textContent = 'Reintentar';
+      if (err.data?.fields) show422(err.data.fields);
+      else { d.querySelector('#fu-gen').textContent = `No se pudo guardar (${err.message}). Lo que escribiste sigue aquí: pulsa «Reintentar»; no se creará dos veces.`; }
+    }
+  };
+  d.showModal();
+  d.querySelector('#fu-title').focus();
+}
+
+// ——— «Siguiente acción recomendada» en cada reporte ———
+const REC_DAYS = (rep) => (rep === 'tower' || rep === 'kpis' ? perfDays : (hereCtx()?.days ?? 30));
+const recBlock = (report) => `<section class="card nextrec" data-report="${report}" aria-labelledby="rec-${report}-h"><h2 id="rec-${report}-h">Siguiente acción recomendada</h2><div class="recbody" aria-live="polite"><p class="muted">Calculando con el período y los filtros activos…</p></div></section><br>`;
+let REC_CACHE = {};
+function recHtml(x, i) {
+  const c = x.cta;
+  return `<article class="rec ${x.status}" data-recid="${esc(x.id)}">
+    ${x.status === 'insufficient_data' ? '<p class="warn"><b>Datos insuficientes.</b> La recomendación es verificar antes de actuar.</p>' : ''}
+    <div class="recgrid">
+      <div><h3>Hallazgo</h3><p>${esc(x.finding.text)}</p><p class="muted">${x.finding.change ? `${esc(x.finding.change)} · ` : ''}frente a ${esc(x.finding.reference)}</p></div>
+      <div><h3>Acción</h3><p>${esc(x.action.text)}</p><p class="muted">Quién: ${esc(x.action.who_label.join(', '))} · Dónde: ${esc(x.action.where.label)}</p></div>
+      <div><h3>Fundamento</h3>${x.basis.data.length ? `<ul>${x.basis.data.slice(0, 4).map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}${x.basis.limitations.length ? `<p class="muted"><b>Limitaciones:</b> ${x.basis.limitations.map(esc).join(' ')}</p>` : ''}</div>
+      <div><h3>Medición</h3><p>${esc(x.measure.kpi)} en ${plural(x.measure.horizon_days, 'día', 'días')}</p><p class="muted">${esc(x.measure.how)}</p></div>
+    </div>
+    <div class="row">${c.allowed ? `<button type="button" data-rec-go="${i}">${esc(c.label)}</button>` : `<button type="button" disabled aria-describedby="recwho-${i}">${esc(c.label)}</button><span class="muted" id="recwho-${i}">Tu rol no puede hacerlo. Lo puede hacer: ${esc(c.who_can.join(', '))}.</span>`}</div></article>`;
+}
+async function loadRecs(root = document) {
+  for (const el of root.querySelectorAll('.nextrec[data-report]')) {
+    const rep = el.dataset.report, box = el.querySelector('.recbody'); const days = REC_DAYS(rep);
+    const h = hereCtx();
+    const q = new URLSearchParams({ report: rep, days: String(days) });
+    for (const [k, v] of Object.entries(h?.filters ?? {})) q.set(k, v);
+    try {
+      const r = rep === 'segments' ? await api('/recommendations', { method: 'POST', body: { report: 'segments', segment: SEG_CUR(), days } }) : await api('/recommendations?' + q);
+      if (!el.isConnected) return;
+      REC_CACHE[rep] = r.items;
+      box.innerHTML = r.items.length ? recHtml(r.items[0], 0) + (r.items.length > 1 ? `<details><summary>Otras recomendaciones (${r.items.length - 1})</summary>${r.items.slice(1).map((x, i) => recHtml(x, i + 1)).join('')}</details>` : '') : '<p class="muted">Sin recomendación para estos filtros.</p>';
+      box.querySelectorAll('[data-rec-go]').forEach((b) => b.onclick = () => recGo(rep, Number(b.dataset.recGo)));
+    } catch (e) { if (el.isConnected) box.innerHTML = `<p class="muted">No se pudo calcular la recomendación: ${esc(e.message)}</p>`; }
+  }
+}
+async function recGo(rep, i) {
+  const x = REC_CACHE[rep][i], c = x.cta;
+  const back = { days: c.context.days, recommendation_id: x.id, filters: c.context.filters };
+  const ctx = { ...c.context, recommendation_id: x.id };
+  if (c.kind === 'open') goWith(c.tab, ctx, back);
+  else if (c.kind === 'followup') openFollowup({ ...ctx, report: rep, return_tab: current }, { ...c.draft, kpi: x.measure.kpi, source: 'report', ref: x.id });
+  else if (c.kind === 'campaign') goWith('builder', { ...ctx, segment: SEG_CUR(), campaign: true }, { ...back, segment: SEG_CUR() });
+  else if (c.kind === 'action_from') {
+    try { const r = await api('/actions', { method: 'POST', body: { source: c.source.type, ref: c.source.ref, context: ctx } }); flash(r.created ? `Acción ${r.item.id} creada.` : `Ya existía la acción ${r.item.id}; no se duplicó.`, 'ok'); goWith('actions', { ...ctx, focus: r.item.id }, back); }
+    catch (e) { flash(e.message, 'bad'); }
+  }
+}
+let SEG_CUR = () => null;
+
+// ——— Campaña por segmento: objetivo, audiencia, canal, mensaje, calendario y medición ———
+const CW_KEY = () => `ss1-crm-campaigns-v1:${EMBED.session?.tenantId ?? $('#tenant').value}`;
+const CW_STEPS = [['objetivo', 'Objetivo'], ['audiencia', 'Audiencia'], ['canal', 'Canal'], ['mensaje', 'Mensaje'], ['calendario', 'Calendario'], ['medicion', 'Medición']];
+const CW_GOALS = { activacion: ['Activar (primer depósito)', 'Tasa de primer depósito'], retencion: ['Retener', 'Retención D30'], reactivacion: ['Reactivar inactivos', 'Jugadores reactivados'], verificacion: ['Completar KYC', 'Tasa de verificación'] };
+let CW = null;
+const cwDrafts = () => { try { return JSON.parse(store.get(CW_KEY()) ?? '[]'); } catch { return []; } };
+function cwNew(segment) { const d = new Date(serverNow()); return { id: `cmp_${d.toISOString().slice(5, 10).replace('-', '')}_${Math.random().toString(36).slice(2, 6)}`, name: '', goal: 'reactivacion', segment, channel: 'inapp', template: (B.catalog?.templates.find((t) => t.purpose === 'marketing')?.key ?? ''), trigger: 'bet.settled', starts_at: d.toISOString().slice(0, 10), ends_at: new Date(d.getTime() + 14 * 86_400_000).toISOString().slice(0, 10), control: 10, horizon: 14, step: 'objetivo', saved: null }; }
+function cwHtml() {
+  if (!CW) return '';
+  const cat = B.catalog; const tpls = cat.templates.filter((t) => t.purpose === 'marketing');
+  const i = CW_STEPS.findIndex(([k]) => k === CW.step);
+  const sec = (k, title, body) => { const idx = CW_STEPS.findIndex(([x]) => x === k); const nxt = CW_STEPS[idx + 1]; return `<fieldset class="cwstep" data-step="${k}" ${CW.step === k ? '' : 'hidden'}><legend>${idx + 1}. ${title}</legend>${body}<p class="ferr" id="cw-${k}-err" aria-live="polite"></p>
+    <div class="row">${idx ? `<button type="button" class="ghost" data-cw-prev="${CW_STEPS[idx - 1][0]}">← ${CW_STEPS[idx - 1][1]}</button>` : ''}${nxt ? `<button type="button" data-cw-next="${nxt[0]}">Siguiente: ${nxt[1]} →</button>` : ''}</div></fieldset>`; };
+  return `<div class="card cw" id="cw" aria-labelledby="cw-h"><h2 id="cw-h">Campaña por segmento</h2>
+    <ol class="cwnav" aria-label="Pasos de la campaña">${CW_STEPS.map(([k, l], j) => `<li${k === CW.step ? ' aria-current="step"' : ''} class="${j < i ? 'done' : ''}"><button type="button" class="linkbtn" data-cw-to="${k}">${j + 1}. ${l}</button></li>`).join('')}</ol>
+    <form id="cwform" novalidate>
+    ${sec('objetivo', 'Objetivo', `<label for="cw-name">Nombre de la campaña <span class="req" aria-hidden="true">*</span></label><input id="cw-name" name="name" value="${esc(CW.name)}" maxlength="80" placeholder="Ejemplo: Reactivación de diciembre">
+      <label for="cw-goal">¿Qué quieres lograr?</label><select id="cw-goal" name="goal">${Object.entries(CW_GOALS).map(([k, [l]]) => `<option value="${k}"${CW.goal === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
+    ${sec('audiencia', 'Audiencia', `<div data-cw-audience>${CW.segment ? `<p><b>Segmento:</b> ${esc(segText(CW.segment))}</p>` : ''}</div>${CW.segment ? '' : '<p class="warn">Todavía no hay segmento.</p>'}
+      ${can('segments.preview') ? '<button type="button" class="ghost" id="cwseg">Elegir o editar el segmento en Segmentos</button>' : ''}`)}
+    ${sec('canal', 'Canal', `<label for="cw-ch">Canal</label><select id="cw-ch" name="channel">${cat.channels.map((c) => `<option value="${c}"${CW.channel === c ? ' selected' : ''}>${esc(label(c))}</option>`).join('')}</select><p class="muted">En la vista previa verás cuántos tienen consentimiento para este canal.</p>`)}
+    ${sec('mensaje', 'Mensaje', `<label for="cw-tpl">Plantilla <span class="req" aria-hidden="true">*</span></label><select id="cw-tpl" name="template"><option value="">— elige —</option>${tpls.map((t) => `<option value="${esc(t.key)}"${CW.template === t.key ? ' selected' : ''}>${esc(t.subject)}</option>`).join('')}</select><p class="muted">Solo plantillas promocionales; se editan en «Plantillas».</p>`)}
+    ${sec('calendario', 'Calendario', `<div class="row"><div><label for="cw-start">Desde</label><input id="cw-start" name="starts_at" type="date" value="${esc(CW.starts_at)}"></div><div><label for="cw-end">Hasta</label><input id="cw-end" name="ends_at" type="date" value="${esc(CW.ends_at)}"></div></div>
+      <label for="cw-trig">Entra cuando el jugador…</label><select id="cw-trig" name="trigger">${cat.events.map((e) => `<option value="${esc(e)}"${CW.trigger === e ? ' selected' : ''}>${esc(label(e))}</option>`).join('')}</select>
+      <p class="muted">El horario silencioso del mercado se respeta solo (el envío se difiere).</p>`)}
+    ${sec('medicion', 'Medición', `<label for="cw-ctrl">Grupo de control %</label><input id="cw-ctrl" name="control" type="number" min="0" max="50" value="${CW.control}"><label for="cw-h">Medir a los (días)</label><input id="cw-hz" name="horizon" type="number" min="1" max="90" value="${CW.horizon}">
+      <p class="muted">KPI de éxito: <b>${esc(CW_GOALS[CW.goal][1])}</b> frente al grupo de control.</p>`)}
+    </form>
+    <div class="row" style="margin-top:8px"><button type="button" id="cwprev">Vista previa</button><button type="button" class="ghost" id="cwsave">Guardar borrador</button><button type="button" class="ghost" id="cwclose">Cerrar</button></div>
+    <div id="cwout" aria-live="polite"></div>
+    ${cwDrafts().length ? `<details class="cwdrafts"><summary>Borradores de campaña (${cwDrafts().length})</summary><ul>${cwDrafts().map((x) => `<li>${esc(x.name || x.id)} <span class="muted">${esc(segText(x.segment))} · guardado ${ago(x.saved_at)}</span> <button type="button" class="ghost" data-cw-resume="${esc(x.id)}">Retomar</button></li>`).join('')}</ul></details>` : ''}</div><br>`;
+}
+function cwRead() { const f = $('#cwform'); if (!f) return; const fm = new FormData(f); for (const k of ['name', 'goal', 'channel', 'template', 'starts_at', 'ends_at', 'trigger']) if (fm.has(k)) CW[k] = String(fm.get(k)); CW.control = Number(fm.get('control') ?? CW.control); CW.horizon = Number(fm.get('horizon') ?? CW.horizon); }
+function cwJourney() {
+  const rules = CW.segment?.rules ?? CW.segment; const rule = CW.segment?.exclusions ? { and: [rules, { not: CW.segment.exclusions }] } : rules;
+  return { id: CW.id, name: CW.name || CW.id, purpose: 'marketing', trigger: { event_type: CW.trigger }, control_group_pct: CW.control, entry: 'audiencia', layout: {},
+    nodes: [{ id: 'audiencia', type: 'condition', rule, on_true: 'mensaje', on_false: 'fin' }, { id: 'mensaje', type: 'message', channel: CW.channel, template: CW.template, next: 'fin' }, { id: 'fin', type: 'exit' }] };
+}
+function cwErrors(fields) {
+  const where = { audience: 'audiencia', channel: 'canal', message: 'mensaje', schedule: 'calendario', name: 'objetivo' };
+  let first = null;
+  for (const [k, msg] of Object.entries(fields)) { const st = where[k] ?? 'objetivo'; const el = $(`#cw-${st}-err`); if (el) el.textContent = msg; first ??= st; }
+  if (first) { CW.step = first; cwStepShow(); }
+}
+function cwStepShow() { document.querySelectorAll('#cw .cwstep').forEach((f) => f.hidden = f.dataset.step !== CW.step); document.querySelectorAll('#cw .cwnav li').forEach((li, j) => { const k = CW_STEPS[j][0]; li.toggleAttribute('aria-current', k === CW.step); if (k === CW.step) li.setAttribute('aria-current', 'step'); }); $(`#cw [data-step="${CW.step}"] input, #cw [data-step="${CW.step}"] select, #cw [data-step="${CW.step}"] button`)?.focus(); store.set(CW_KEY() + ':live', JSON.stringify(CW)); }
+function cwBind() {
+  if (!$('#cw')) return;
+  const go = (k) => { cwRead(); if (k && CW.step === 'objetivo' && !CW.name.trim()) { $('#cw-objetivo-err').textContent = 'Ponle un nombre a la campaña. Ejemplo: «Reactivación de diciembre».'; $('#cw-name').setAttribute('aria-invalid', 'true'); $('#cw-name').focus(); return; } CW.step = k; cwStepShow(); };
+  document.querySelectorAll('[data-cw-next]').forEach((b) => b.onclick = () => go(b.dataset.cwNext));
+  document.querySelectorAll('[data-cw-prev],[data-cw-to]').forEach((b) => b.onclick = () => { cwRead(); CW.step = b.dataset.cwPrev ?? b.dataset.cwTo; cwStepShow(); });
+  $('#cwform').oninput = () => { cwRead(); store.set(CW_KEY() + ':live', JSON.stringify(CW)); };
+  if ($('#cwseg')) $('#cwseg').onclick = () => { cwRead(); goWith('segments', { segment: CW.segment, campaign_id: CW.id }, { campaign: true, segment: CW.segment }); };
+  $('#cwclose').onclick = () => { CW = null; store.del?.(CW_KEY() + ':live'); try { localStorage.removeItem(CW_KEY() + ':live'); } catch { /* nada */ } clearHandoff(); show(); };
+  $('#cwprev').onclick = async () => {
+    cwRead(); document.querySelectorAll('#cw .ferr').forEach((x) => x.textContent = '');
+    const local = {}; if (!CW.name.trim()) local.name = 'Ponle un nombre a la campaña. Ejemplo: «Reactivación de diciembre».';
+    if (Object.keys(local).length) { cwErrors(local); return; }
+    $('#cwout').innerHTML = '<p class="muted">Calculando la audiencia…</p>';
+    try {
+      const r = await api('/campaigns/preview', { method: 'POST', body: { segment: CW.segment ? (CW.segment.rules ? CW.segment : { rules: CW.segment }) : null, channel: CW.channel, template: CW.template, trigger: CW.trigger, starts_at: CW.starts_at, ends_at: CW.ends_at } });
+      const sr = Object.entries(r.delivery.suppress_reasons).map(([k, n]) => `<li>${lbl(k)}: <b>${int(n)}</b></li>`).join('');
+      $('#cwout').innerHTML = `<div class="cwpreview" tabindex="-1"><h3>Antes de activar</h3>
+        <div class="kpis"><div class="kpi-card"><div class="lbl">Audiencia estimada</div><div class="val">${int(r.audience.segment_size)}</div><div class="sub">de ${int(r.audience.universe)} jugadores</div></div>
+          <div class="kpi-card"><div class="lbl">Recibirían el mensaje hoy</div><div class="val">${int(r.delivery.allow)}</div><div class="sub">${int(r.delivery.defer_quiet_hours)} diferidos por horario silencioso</div></div>
+          <div class="kpi-card"><div class="lbl">Excluidos por política</div><div class="val">${int(r.delivery.suppress)}</div><div class="sub">${int(r.consent.without_consent)} sin consentimiento · ${int(r.consent.rg_restricted)} por juego responsable</div></div>
+          <div class="kpi-card"><div class="lbl">Excluidos por el segmento</div><div class="val">${int(r.audience.excluded_by_rules)}</div><div class="sub">exclusiones definidas</div></div></div>
+        ${sr ? `<details><summary>Motivos de exclusión</summary><ul>${sr}</ul></details>` : ''}
+        <p><b>Horario silencioso:</b> ${r.quiet_hours.map((q) => `${esc(q.market)} de ${q.start}:00 a ${q.end}:00`).join(' · ') || '—'}</p>
+        <p><b>Calendario:</b> ${esc(CW.starts_at)} → ${esc(CW.ends_at)}. <span class="muted">${esc(r.schedule.note)}</span></p>
+        ${r.conflicts.length ? `<div class="warn"><b>Posibles conflictos</b><ul>${r.conflicts.map((c) => `<li>${esc(c.text)}</li>`).join('')}</ul></div>` : '<p class="ok">Sin conflictos detectados con otros recorridos.</p>'}
+        <p class="muted">${esc(r.note)} Activar requiere enviar a aprobación: lo aprueba otra persona con rol Aprobador; nada se envía hasta que se publique.</p></div>`;
+      $('#cwout .cwpreview').focus();
+    } catch (e) { if (e.data?.fields) { $('#cwout').innerHTML = '<p class="bad" role="alert">Faltan datos: revisa los pasos marcados.</p>'; cwErrors(e.data.fields); } else $('#cwout').innerHTML = `<p class="bad" role="alert">No se pudo calcular: ${esc(e.message)}. Tus datos siguen en el formulario.</p>`; }
+  };
+  $('#cwsave').onclick = async () => {
+    cwRead(); if (!CW.name.trim()) { cwErrors({ name: 'Ponle un nombre a la campaña antes de guardarla.' }); return; }
+    const list = cwDrafts().filter((x) => x.id !== CW.id); list.unshift({ ...CW, saved_at: new Date(serverNow()).toISOString() }); store.set(CW_KEY(), JSON.stringify(list.slice(0, 20)));
+    let jr = null, jerr = null;
+    if (CW.segment && CW.template) { try { jr = await api('/journeys', { method: 'POST', body: cwJourney() }); } catch (e) { jerr = e; } }
+    $('#cwout').insertAdjacentHTML('afterbegin', `<div class="cwsaved ok" role="status" tabindex="-1"><b>Borrador guardado.</b> ${jr ? `Quedó como recorrido <b>${esc(jr.id)}</b> v${jr.version} (borrador): puedes abrirlo en el lienzo, simularlo y enviarlo a aprobación.` : jerr ? `La campaña se guardó en este navegador, pero el recorrido no: ${esc(jerr.message)}` : 'Completa el segmento y la plantilla para crear también el recorrido.'} Puedes retomarlo desde «Borradores de campaña».
+      ${jr ? '<div class="row"><button type="button" class="ghost" id="cwcanvas">Abrir en el lienzo</button></div>' : ''}</div>`);
+    $('#cwout .cwsaved').focus();
+    if ($('#cwcanvas')) $('#cwcanvas').onclick = () => { loadDraft({ ...cwJourney(), layout: {} }); CW = null; show().then(() => $('#bcard')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' })); };
+  };
+  document.querySelectorAll('[data-cw-resume]').forEach((b) => b.onclick = () => { CW = { ...cwDrafts().find((x) => x.id === b.dataset.cwResume) }; show(); });
+}
+
+// ——— Constructor: plantillas, lista accesible, simulación del borrador con el camino resaltado ———
+const JTPL = [
+  { k: 'bienvenida', name: 'Bienvenida con verificación', desc: 'Registro → espera 1 día → si no verificó, recordatorio', trigger: 'player.registered', build: (t) => ({ entry: 'espera', nodes: [{ id: 'espera', type: 'wait', duration_ms: 86_400_000, next: 'kyc' }, { id: 'kyc', type: 'condition', rule: { field: 'kyc', op: 'neq', value: 'verified' }, on_true: 'recordatorio', on_false: 'fin' }, { id: 'recordatorio', type: 'message', channel: 'email', template: t('verify_reminder', 'service'), next: 'fin' }, { id: 'fin', type: 'exit' }] }), purpose: 'service' },
+  { k: 'primer_deposito', name: 'Invitación al primer depósito', desc: 'Verificado → espera 2 días → si no depositó, mensaje in-app', trigger: 'player.verified', build: (t) => ({ entry: 'espera', nodes: [{ id: 'espera', type: 'wait', duration_ms: 2 * 86_400_000, next: 'sin_deposito' }, { id: 'sin_deposito', type: 'condition', rule: { field: 'stats.deposit_count', op: 'eq', value: 0 }, on_true: 'invitar', on_false: 'fin' }, { id: 'invitar', type: 'message', channel: 'inapp', template: t('', 'marketing'), next: 'fin' }, { id: 'fin', type: 'exit' }] }), purpose: 'marketing' },
+  { k: 'reactivacion', name: 'Reactivación', desc: 'Depósito → espera 14 días → si está en riesgo, mensaje', trigger: 'deposit.settled', build: (t) => ({ entry: 'espera', nodes: [{ id: 'espera', type: 'wait', duration_ms: 14 * 86_400_000, next: 'riesgo' }, { id: 'riesgo', type: 'condition', rule: { field: 'lifecycle', op: 'eq', value: 'en_riesgo' }, on_true: 'mensaje', on_false: 'fin' }, { id: 'mensaje', type: 'message', channel: 'inapp', template: t('', 'marketing'), next: 'fin' }, { id: 'fin', type: 'exit' }] }), purpose: 'marketing' },
+];
+function jtplApply(k) {
+  const tp = JTPL.find((x) => x.k === k); const cat = B.catalog;
+  const t = (want, purpose) => (cat.templates.find((x) => x.key === want) ?? cat.templates.find((x) => x.purpose === purpose) ?? cat.templates[0]).key;
+  const g = tp.build(t);
+  loadDraft({ id: `j_${k}_${new Date(serverNow()).toISOString().slice(5, 10).replace('-', '')}`, name: tp.name, purpose: tp.purpose, trigger: { event_type: tp.trigger }, control_group_pct: tp.purpose === 'marketing' ? 10 : 0, exit_on: [], layout: {}, ...g });
+  B.sim = null; show().then(() => { $('#bcard')?.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' }); flash(`Plantilla «${tp.name}» cargada: edítala en el lienzo o en la lista de pasos.`, 'ok'); });
+}
+const builderExtras = (players) => `<div class="row" id="btemplates" role="group" aria-label="Plantillas de recorrido"><span class="muted">Empezar desde una plantilla:</span>${JTPL.map((x) => `<button type="button" class="ghost" data-jtpl="${x.k}" title="${esc(x.desc)}">${esc(x.name)}</button>`).join('')}</div>`;
+const builderSim = (players) => `<div class="card simcard" id="bsim"><h2>Simular el borrador</h2><div class="row"><label for="bsimp">Jugador de prueba</label><select id="bsimp">${players.slice(0, 60).map((p) => `<option${B.simPlayer === p.player_id ? ' selected' : ''}>${esc(p.player_id)}</option>`).join('')}</select><button type="button" id="bsimdraft">Simular borrador</button>${B.sim ? '<button type="button" class="ghost" id="bsimclear">Quitar resaltado</button>' : ''}</div>
+  <p class="muted">Sin efectos: no se guarda, no se envía ni se otorga nada. El camino seguido se resalta en el lienzo.</p><div id="bsimout" aria-live="polite">${B.sim ? simOutHtml(B.sim) : ''}</div></div>`;
+function simOutHtml(r) {
+  if (r.status === 'blocked' || !r.publishable) {
+    const bl = r.blocking ?? [];
+    return `<div class="simres bad" role="alert"><b>${r.status === 'blocked' ? 'No se puede simular' : 'Se puede simular, pero no publicar'}:</b><ul>${bl.map((i) => `<li>${esc(i.message)} ${i.node ? `<button type="button" class="ghost" data-fixnode="${esc(i.node)}">Ir al paso ${esc(i.node)}</button>` : ''}</li>`).join('')}</ul></div>${r.trace?.length ? simTrace(r) : ''}`;
+  }
+  return simTrace(r);
+}
+const simTrace = (r) => `<div class="simres"><b>Camino seguido</b> <span class="muted">${esc(r.note ?? '')}</span><ol class="simsteps">${r.trace.map((t, i) => `<li data-simstep="${i}" style="--i:${i}"><button type="button" class="linkbtn" data-fixnode="${esc(t.node)}">${esc(t.node)}</button> — ${esc(t.explain)}</li>`).join('')}</ol><div>Resultado: <b>${lbl(r.status)}</b>${r.incentive ? ' · incluye un incentivo' : ''}</div></div>`;
+const blistHtml = () => `<details class="blist" ${B.listOpen ? 'open' : ''}><summary>Lista de pasos (teclado)</summary>
+  <label for="bfind">Buscar un paso</label><input id="bfind" type="search" placeholder="Ejemplo: mensaje, kyc, espera" value="${esc(B.find ?? '')}">
+  <ol id="blist">${B.def.nodes.filter((n) => !B.find || `${n.id} ${NODE_LABEL[n.type]} ${nodeSummary(n)}`.toLowerCase().includes(B.find.toLowerCase())).map((n) => `<li><button type="button" class="linkbtn" data-blsel="${esc(n.id)}" aria-current="${B.sel === n.id}">${B.def.entry === n.id ? 'Inicio · ' : ''}${esc(NODE_LABEL[n.type])} <b>${esc(n.id)}</b>: ${esc(nodeSummary(n))}${outs(n).map(([k, lab]) => { const to = getOut(n, k); return ` · ${lab ? esc(lab) + ' → ' : '→ '}${esc(to ?? 'sin conectar')}`; }).join('')}</button></li>`).join('')}</ol>
+  <p class="muted">Enter selecciona el paso y lo muestra en el inspector; ahí puedes cambiarlo y conectarlo sin usar el ratón.</p></details>`;
+function selectNode(id, focusInspector = true) {
+  B.sel = id; bDraw();
+  const el = document.querySelector(`#bcanvas [data-jn="${CSS.escape(id)}"]`);
+  if (el) { el.classList.add('locate'); el.scrollIntoView({ block: 'center', inline: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); setTimeout(() => el.classList.remove('locate'), 1600); }
+  if (focusInspector) ($('#binspector select, #binspector input') ?? el?.querySelector('button'))?.focus();
+}
+function blistBind() {
+  document.querySelectorAll('[data-blsel]').forEach((b) => b.onclick = () => selectNode(b.dataset.blsel));
+  if ($('#bfind')) $('#bfind').oninput = () => { B.find = $('#bfind').value; B.listOpen = true; const pos = $('#bfind').selectionStart; $('#blistwrap').innerHTML = blistHtml(); blistBind(); $('#bfind').focus(); $('#bfind').setSelectionRange(pos, pos); };
+  $('#blistwrap details')?.addEventListener('toggle', (e) => { B.listOpen = e.target.open; });
+}
+/** Inspector: qué recibe el paso, qué hace y qué puede pasar después (con la regla de cada rama). */
+function bFlowHelp() {
+  const n = B.sel && B.def.nodes.find((x) => x.id === B.sel); if (!n) return '';
+  const from = B.def.nodes.filter((x) => outs(x).some(([k]) => getOut(x, k) === n.id)).map((x) => { const k = outs(x).find(([kk]) => getOut(x, kk) === n.id); return `${x.id}${k?.[1] ? ` (si «${k[1]}»)` : ''}`; });
+  const recv = B.def.entry === n.id ? `Jugadores que disparan «${label(B.def.trigger.event_type)}»${B.def.control_group_pct ? ` (el ${B.def.control_group_pct} % va al grupo de control y no recibe nada)` : ''}` : from.length ? `Llegan desde ${from.join(', ')}` : 'Ningún paso llega aquí: este paso nunca se ejecuta.';
+  const rule = n.type === 'condition' ? segText(n.rule) : '';
+  const next = outs(n).map(([k, lab]) => { const to = getOut(n, k); const cond = n.type === 'condition' ? (k === 'on_true' ? `si se cumple «${rule}»` : `si no se cumple «${rule}»`) : lab ? `rama «${lab}»` : 'después'; return `<li>${esc(cond)} → <b>${esc(to ?? 'sin conectar')}</b></li>`; });
+  return `<div class="flowhelp"><h3 class="sub">Paso ${esc(n.id)}</h3><dl class="defs"><dt>Recibe</dt><dd>${esc(recv)}</dd><dt>Hace</dt><dd>${esc(NODE_LABEL[n.type])}: ${esc(nodeSummary(n))}</dd><dt>Después</dt><dd>${next.length ? `<ul>${next.join('')}</ul>` : 'Termina el recorrido.'}</dd></dl></div>`;
+}
+function builderUxBind() {
+  document.querySelectorAll('[data-jtpl]').forEach((b) => b.onclick = () => jtplApply(b.dataset.jtpl));
+  blistBind();
+  const fixBind = () => document.querySelectorAll('[data-fixnode]').forEach((b) => b.onclick = () => selectNode(b.dataset.fixnode));
+  fixBind();
+  if ($('#bsimclear')) $('#bsimclear').onclick = () => { B.sim = null; bDraw(); $('#bsimout').innerHTML = ''; $('#bsimclear').remove(); };
+  if ($('#bsimdraft')) $('#bsimdraft').onclick = async () => {
+    B.simPlayer = $('#bsimp').value; $('#bsimout').innerHTML = '<p class="muted">Simulando…</p>';
+    try {
+      const { layout, ...rest } = B.def;
+      const r = await api('/journeys/simulate-draft', { method: 'POST', body: { definition: rest, player_id: B.simPlayer } });
+      B.sim = r; $('#bsimout').innerHTML = simOutHtml(r); fixBind(); bDraw();
+      // el camino se recorre paso a paso en el lienzo (sin animación si el sistema pide menos movimiento)
+      const nodes = [...new Set(r.path)];
+      if (!reduceMotion()) nodes.forEach((id, i) => setTimeout(() => document.querySelector(`#bcanvas [data-jn="${CSS.escape(id)}"]`)?.classList.add('pulse'), 200 * i));
+      const blocking = r.blocking?.find((x) => x.node);
+      if (blocking) selectNode(blocking.node, false);
+      $('#bsimout .simres')?.setAttribute('tabindex', '-1'); $('#bsimout .simres')?.focus();
+    } catch (e) { $('#bsimout').innerHTML = `<p class="bad" role="alert">No se pudo simular: ${esc(e.message)}</p>`; }
+  };
+}
+const versionBanner = (latest) => {
+  const same = latest.filter((j) => j.id === B.def.id);
+  const pub = same.find((j) => ['published', 'paused'].includes(j.status));
+  return `<div class="vbanner" role="note"><span class="chip">Editando: <b>borrador</b></span>${pub ? `<span class="chip ok">Publicado: v${pub.version} (${esc(label(pub.status))})</span><span class="muted">Las instancias en curso siguen con v${pub.version}: guardar este borrador crea una versión nueva que no las cambia.</span>` : '<span class="muted">Este recorrido aún no tiene una versión publicada.</span>'}</div>`;
+};
+
+// ——— Jugador: recibo del canje ———
+function receiptHtml(r, items) {
+  const it = items.find((i) => i.id === r.item_id);
+  return `<div class="receipt" role="region" aria-label="Recibo del canje ${esc(r.request_id)}" tabindex="-1"><h3>Recibo del canje</h3>
+    <dl class="defs"><dt>Número</dt><dd><code>${esc(r.request_id.slice(0, 18))}</code></dd><dt>Artículo</dt><dd>${esc(it?.name ?? r.item_id)}</dd><dt>Monedas</dt><dd>${int(r.price)}</dd>
+    <dt>Estado</dt><dd><span class="${r.status === 'fulfilled' ? 'ok' : 'warn'}">${r.status === 'fulfilled' ? 'Entregado' : 'Reembolsado'}</span>${r.reason ? ` <span class="muted">· ${lbl(r.reason.replace(/^suppressed:/, '').split(',')[0])}${r.status === 'refunded' ? ': las monedas volvieron a tu saldo' : ''}</span>` : ''}</dd>
+    <dt>Fecha</dt><dd>${new Date(r.at).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</dd></dl>
+    <p class="muted">Consulta tus recibos en «Mis canjes». Si algo no cuadra, soporte lo ve con este número.</p></div>`;
+}
+
+// ——— Perfil 360 como espacio de trabajo: tres preguntas arriba y línea de tiempo unificada ———
+const TL_KINDS = { pam: 'Eventos PAM', campana: 'Campañas', contacto: 'Contactos', mision: 'Misiones', recompensa: 'Recompensas', seguimiento: 'Seguimientos' };
+let TL_FILTER = 'all';
+function p360Events(d, fus) {
+  const p = d.profile, g = d.gamification ?? {}, ev = [];
+  for (const t of p.timeline) ev.push({ id: t.event_id, at: t.occurred_at, kind: 'pam', title: label(t.event_type), source: `PAM · ${t.source}`, detail: `Evento ${t.event_type} (${t.event_id})` });
+  for (const r of d.receipts) ev.push({ id: r.idempotency_key, at: r.provider_at ?? r.at, kind: 'contacto', title: `${label(r.channel)} · ${label(r.template)}`, source: 'CRM · canales', status: r.status, bad: r.status === 'failed' || r.status === 'uncertain', detail: `${label(r.status)}${r.reason ? ' · ' + label(r.reason) : ''} · ${r.attempts} intento(s)${r.origin ? ' · origen ' + (r.origin.journey_id ?? r.origin.kind ?? '') : ''}`, ctx: { channel: r.channel } });
+  for (const i of d.journeys) ev.push({ id: i.instance_id, at: i.trace[0]?.at ?? d.as_of, kind: 'campana', title: `Recorrido ${i.journey_id} v${i.version}`, source: 'CRM · recorridos', status: i.status, detail: `${label(i.status)} · paso actual ${i.current} · ${i.arm === 'control' ? 'grupo de control (no recibe)' : 'tratamiento'}${i.wake_at ? ' · sigue ' + when(i.wake_at) : ''}`, ctx: { journey_id: i.journey_id, node_id: i.current } });
+  for (const m of g.missions ?? []) if (m.completed_at || m.value) ev.push({ id: `m:${m.id}`, at: m.completed_at ?? d.as_of, kind: 'mision', title: `${m.completed_at ? 'Completó' : 'Avanza en'} «${m.name}»`, source: 'Gamificación · misiones', detail: `${int(Math.min(m.value, m.target))} de ${int(m.target)}${m.reward_status ? ' · recompensa ' + label(m.reward_status) : ''}${m.completed_at ? '' : ' · en curso (fecha = última consulta)'}`, ctx: { mission: m.id } });
+  for (const r of g.redemptions ?? []) ev.push({ id: r.request_id, at: r.at, kind: 'recompensa', title: `Canje de ${int(r.price)} monedas`, source: 'Gamificación · tienda', status: r.status, bad: r.status === 'refunded', detail: `${r.status === 'fulfilled' ? 'Entregado' : 'Reembolsado'}${r.reason ? ' · ' + label(r.reason.replace(/^suppressed:/, '')) : ''} · recibo ${r.request_id.slice(0, 18)}` });
+  for (const x of d.grants) ev.push({ id: x.grant_id, at: x.created_at, kind: 'recompensa', title: `Recompensa ${label(x.reward_id)}`, source: 'CRM · bonos', status: x.status, bad: x.status === 'failed', detail: `${label(x.status)}${x.reason ? ' · ' + label(x.reason) : ''}` });
+  for (const a of fus) ev.push({ id: a.id, at: a.created_at, kind: 'seguimiento', title: a.title, source: 'CRM · Centro de acciones', status: a.status, bad: a.overdue, detail: `${ACT_L[a.status]} · responsable ${a.owner ?? 'sin asignar'} · vence ${when(a.due_at ?? a.sla_due)}${a.overdue ? ' · VENCIDA' : ''}${a.outcome?.result ? ' · resultado: ' + a.outcome.result : ''}`, ctx: { focus: a.id } });
+  return ev.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+}
+function p360Header(d, fus, ev) {
+  const p = d.profile, js = d.journey_state, na = js?.next_action, ex = d.eligibility_explanation;
+  const active = d.journeys.filter((i) => ['active', 'waiting', 'running'].includes(i.status));
+  const missing = [];
+  if (!p.rg?.value) missing.push('Falta el estado de juego responsable: no se envía marketing hasta que el PAM lo informe.');
+  if (!Object.keys(p.consents ?? {}).length) missing.push('No hay consentimientos registrados: solo se permiten mensajes de servicio.');
+  if (!p.contact?.email?.value) missing.push('Sin email registrado: el canal email no está disponible.');
+  if (!p.kyc?.value) missing.push('Falta el estado KYC.');
+  const allowCh = Object.entries(ex.marketing).filter(([, x]) => x.kind === 'allow').map(([c]) => label(c));
+  const rgBad = p.rg?.value && p.rg.value !== 'none';
+  const pendFu = fus.filter((a) => a.status !== 'resolved');
+  return `<div class="p360q" aria-label="Resumen del jugador">
+    <div class="q"><h3>¿Qué pasó?</h3>${ev.length ? `<ul>${ev.slice(0, 3).map((e) => `<li><b>${esc(e.title)}</b> <span class="muted">${ago(e.at)} · ${esc(e.source)}</span></li>`).join('')}</ul>` : '<p class="muted">Sin eventos registrados todavía.</p>'}</div>
+    <div class="q"><h3>¿En qué recorrido está?</h3>${active.length ? `<ul>${active.map((i) => `<li><b>${esc(i.journey_id)}</b> v${i.version} · ${esc(label(i.status))} en «${esc(i.current)}»${i.arm === 'control' ? ' <span class="chip">Grupo de control</span>' : ''}</li>`).join('')}</ul>` : '<p class="muted">Ningún recorrido activo ahora.</p>'}<p class="muted">Etapa: <b>${esc(js?.stages.find((x) => x.key === js.stage)?.label ?? '—')}</b></p></div>
+    <div class="q"><h3>¿Qué acción está permitida ahora?</h3>${na ? `<p><b>${esc(na.label)}</b>${na.channel ? ` <span class="chip">${esc(label(na.channel))}</span>` : ''}</p><p class="muted">${esc(na.why)}</p>` : '<p class="muted">Sin datos suficientes para decidir.</p>'}
+      <p class="${rgBad ? 'bad' : ''}"><b>Antes de cualquier marketing:</b> ${rgBad ? `restricción de juego responsable (${esc(label(p.rg.value))}): no se permite marketing ni incentivos.` : allowCh.length ? `canales permitidos: ${esc(allowCh.join(', '))}.` : 'ningún canal de marketing permitido ahora.'} Incentivos: ${esc(label(ex.incentive.kind))}.</p>
+      ${missing.length ? `<div class="warn"><b>Datos que faltan</b><ul>${missing.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
+      <div class="row">${can('actions.manage') ? '<button type="button" id="pfu">Crear seguimiento</button>' : '<span class="muted">Tu rol no crea seguimientos.</span>'}${pendFu.length ? `<button type="button" class="ghost" data-tlf="seguimiento">${plural(pendFu.length, 'seguimiento pendiente', 'seguimientos pendientes')}</button>` : ''}</div></div></div>`;
+}
+function p360Timeline(ev, asOf) {
+  const shown = TL_FILTER === 'all' ? ev : ev.filter((e) => e.kind === TL_FILTER);
+  const counts = Object.fromEntries(Object.keys(TL_KINDS).map((k) => [k, ev.filter((e) => e.kind === k).length]));
+  return `<h2 id="ptl-h" style="margin-top:12px">Línea de tiempo</h2><p class="muted">PAM, CRM y gamificación en un solo lugar · actualizado ${ago(asOf)}. Cada fila dice su fuente.</p>
+    <div class="row" role="group" aria-label="Filtrar la línea de tiempo"><button type="button" class="ghost" data-tlf="all" aria-pressed="${TL_FILTER === 'all'}">Todo (${int(ev.length)})</button>${Object.entries(TL_KINDS).map(([k, l]) => `<button type="button" class="ghost" data-tlf="${k}" aria-pressed="${TL_FILTER === k}"${counts[k] ? '' : ' disabled'}>${l} (${int(counts[k])})</button>`).join('')}</div>
+    ${shown.length ? `<ol class="tl" aria-labelledby="ptl-h">${shown.slice(0, 120).map((e) => `<li class="tl-${e.kind}${e.bad ? ' bad' : ''}" data-ev="${esc(e.id)}"><details><summary><span class="tlk">${esc(TL_KINDS[e.kind].replace(/s$/, '').replace(/Evento PAM/, 'PAM'))}</span> <b>${esc(e.title)}</b> <span class="muted">${when(e.at)} · ${esc(e.source)}</span></summary>
+      <div class="tld"><p>${esc(e.detail)}</p><div class="row">${e.kind === 'seguimiento' && can('actions.read') ? `<button type="button" class="ghost" data-tlgo="${esc(e.id)}">Abrir en el Centro de acciones</button>` : ''}${e.kind === 'campana' && can('journeys.simulate') ? `<button type="button" class="ghost" data-tljourney="${esc(e.id)}">Ver el recorrido</button>` : ''}${e.kind === 'mision' && can('gamification.read') ? `<button type="button" class="ghost" data-tlmission="${esc(e.id)}">Ver la misión</button>` : ''}${e.kind !== 'seguimiento' && can('actions.manage') ? `<button type="button" class="ghost" data-tlfu="${esc(e.id)}">Crear seguimiento de este evento</button>` : ''}</div></div></details></li>`).join('')}</ol>${shown.length > 120 ? `<p class="muted">Se muestran los 120 más recientes de ${int(shown.length)}.</p>` : ''}` : '<p class="muted">Sin eventos de este tipo.</p>'}`;
+}
+function p360Bind(d, ev, rerender) {
+  const pid = d.profile.player_id;
+  const byId = (id) => ev.find((e) => e.id === id);
+  if ($('#pfu')) $('#pfu').onclick = () => openFollowup({ player_id: pid, return_tab: 'profile' }, { owner_role: 'support' });
+  document.querySelectorAll('#pdetail [data-tlf]').forEach((b) => b.onclick = () => { TL_FILTER = b.dataset.tlf; rerender(); $('#ptl-h')?.scrollIntoView({ block: 'start' }); document.querySelector(`#pdetail [data-tlf="${TL_FILTER}"]`)?.focus(); });
+  document.querySelectorAll('#pdetail [data-tlfu]').forEach((b) => b.onclick = () => { const e = byId(b.dataset.tlfu); openFollowup({ player_id: pid, event_id: e.id, ...(e.ctx ?? {}), return_tab: 'profile' }, { title: `Revisar: ${e.title}`.slice(0, 140), source: 'event', ref: e.id, severity: e.bad ? 'high' : 'medium' }); });
+  document.querySelectorAll('#pdetail [data-tlgo]').forEach((b) => b.onclick = () => goWith('actions', { player_id: pid, focus: b.dataset.tlgo }, { player_id: pid }));
+  document.querySelectorAll('#pdetail [data-tljourney]').forEach((b) => b.onclick = () => { const e = byId(b.dataset.tljourney); goWith('builder', { player_id: pid, ...e.ctx }, { player_id: pid }); });
+  document.querySelectorAll('#pdetail [data-tlmission]').forEach((b) => b.onclick = () => { const e = byId(b.dataset.tlmission); goWith('gamification', { player_id: pid, ...e.ctx }, { player_id: pid }); });
+  const h = hereCtx(); if (h?.event_id) { const li = document.querySelector(`#pdetail [data-ev="${CSS.escape(h.event_id)}"]`); if (li) { li.querySelector('details').open = true; li.classList.add('arrived'); } }
+}
+
+// ——— Embudo de misiones: unidad, período, base de comparación y valores accesibles ———
+function missionFunnel(ms) {
+  const rows = ms.filter((m) => m.participants > 0);
+  if (!rows.length) return `<div class="card"><h2>Embudo de misiones</h2><p class="muted">Sin participantes todavía: el embudo aparece cuando alguna misión tenga progreso registrado.</p></div><br>`;
+  const P = rows.reduce((n, m) => n + m.participants, 0), C = rows.reduce((n, m) => n + m.completions, 0), avg = P ? C / P : null;
+  const max = Math.max(...rows.map((m) => m.participants));
+  return `<section class="card funnel" aria-labelledby="mf-h"><h2 id="mf-h">Embudo de misiones</h2>
+    <p class="muted">Unidad: jugadores · Período: desde el inicio de cada misión hasta hoy · Base de comparación: tasa media ponderada ${pct(avg, 0)} (${int(C)} de ${int(P)}). Pulsa una barra para ver la misión.</p>
+    <ul class="fbars" role="list">${rows.map((m) => { const r = m.completions / m.participants; const small = m.participants < 30;
+      return `<li><button type="button" class="fbar" data-mgo="${esc(m.id)}" aria-label="${esc(m.name)}: ${int(m.completions)} de ${int(m.participants)} completan (${pct(r, 0)})${small ? ', muestra pequeña' : ''}">
+        <span class="fname">${esc(m.name)}</span>
+        <span class="ftrack"><span class="fp" style="width:${(m.participants / max * 100).toFixed(1)}%"></span><span class="fc" style="width:${(m.completions / max * 100).toFixed(1)}%"></span></span>
+        <span class="fval">${int(m.completions)} / ${int(m.participants)} · <b class="${avg !== null && r < avg ? 'warn' : ''}">${pct(r, 0)}</b>${small ? ' <span class="muted">(n &lt; 30)</span>' : ''}</span></button></li>`; }).join('')}</ul>
+    <p class="muted fleg"><span class="sw fp"></span> participan <span class="sw fc"></span> completan · en ámbar, por debajo de la media. Con menos de 30 participantes la tasa no es concluyente.</p>
+    <details><summary>Ver los valores en tabla</summary><table><tr><th>Misión</th><th class="num">Participan</th><th class="num">Completan</th><th class="num">Tasa</th><th class="num">Diferencia con la media</th></tr>${rows.map((m) => `<tr><td>${esc(m.name)}</td><td class="num">${int(m.participants)}</td><td class="num">${int(m.completions)}</td><td class="num">${pct(m.completion_rate, 1)}</td><td class="num">${pp(m.completion_rate - avg)}</td></tr>`).join('')}</table></details></section><br>`;
 }
 </script>
 </body>

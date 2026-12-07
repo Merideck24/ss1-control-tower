@@ -123,8 +123,8 @@ const TASKS = [
     await c.tab('Control Tower');
     await c.click('#view button:has-text("Crear acción"), #view button:has-text("Convertir en acción")');
     await c.tab('Centro de acciones');
-    await c.click('#view [data-aopen]');
     const sel = '#view tr:not([hidden]) select[name=to]';
+    if (!(await c.has(sel))) await c.click('#view [data-aopen][aria-expanded="false"]'); // si ya llegó abierta, no se cierra
     if (!(await c.has(sel))) return c.block('No se encontró el formulario para cambiar el estado.');
     await c.select(sel, 'investigating'); await c.click('#view tr:not([hidden]) form button[type=submit]');
     if (!(await c.has(sel))) await c.click('#view [data-aopen]');
@@ -141,8 +141,10 @@ const TASKS = [
     await c.tab('Analítica');
     if (!(await c.has('#view .nextrec'))) { c.m.contexto = false; return c.block('El reporte no trae una siguiente acción recomendada.'); }
     await c.click('#view .nextrec [data-rec-go]');
-    c.m.contexto = await c.has('.handoff');
-    c.m.completada = c.m.contexto;
+    // el acceso directo abre otra pantalla con el contexto (barra .handoff) o el formulario de seguimiento con el contexto precargado
+    c.m.contexto = await c.has('.handoff') || await c.has('#fuform .chip');
+    if (await c.has('#fuform')) { await c.click('#fuform button[type=submit]'); c.m.completada = await c.has('.furesult'); }
+    else c.m.completada = c.m.contexto;
     if (!c.m.completada) c.block('El acceso directo no llevó el contexto.');
   }],
   // T7 · Jugador: de la misión asignada al recibo del canje
@@ -153,7 +155,7 @@ const TASKS = [
     const redeem = await c.has('#lout [data-redeem]');
     if (redeem) await c.click('#lout [data-redeem]');
     const receipt = await c.has('#lout [data-receipt], #lout :text("Recibo")');
-    if (receipt) await c.click('#lout [data-receipt]');
+    if (receipt && !(await c.has('.receipt'))) await c.click('#lout [data-receipt]'); // tras canjear el recibo ya se muestra
     c.m.completada = progress && redeem && receipt && await c.has('.receipt');
     c.m.contexto = true;
     if (!c.m.completada) c.block(`progreso:${progress} lo-que-falta:${missing} canje:${redeem} recibo:${receipt}`);
