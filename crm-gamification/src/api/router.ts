@@ -28,6 +28,7 @@ import { PERM_SCOPES } from '../integration/serviceKeys.ts';
 import { findEndpoint, SCOPES } from './catalog.ts';
 import { RECOGNITION_LADDER } from '../gamification/recognition.ts';
 import { BI_KPIS, parseFinancialCsv, periodReport, rankings, reconcile, type RankDim } from '../analytics/bi.ts';
+import { nextForFunnel, nextForPeriods, nextForRanking } from '../analytics/nextAction.ts';
 import { buildOpenApi, API_VERSION } from './openapi.ts';
 import { computeRfm, distribution, lifecycleOf, LIFECYCLE_LABELS, RFM_LABELS } from '../analytics/rfm.ts';
 import { ABUSE_RULES } from '../analytics/bonusAbuse.ts';
@@ -105,6 +106,8 @@ export const PERMISSIONS: Record<string, Role[]> = {
   'integration.sync': ['tenant_admin'],
   'gamification.read': ['crm_analyst', 'approver', 'tenant_admin', 'auditor', 'support'],
   'player.preferences': ['support', 'tenant_admin'],
+  // seguimientos operativos: los crea y resuelve quien opera; el auditor solo consulta (players.read)
+  'followups.write': ['crm_analyst', 'support', 'rg_officer', 'tenant_admin', 'approver'],
   'integration.read': ['crm_analyst', 'approver', 'tenant_admin'],
   'ingest.csv': ['tenant_admin'],
   'events.write': ['tenant_admin'],
@@ -1074,6 +1077,55 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         q.sources.map((s) => [s.name, s.channel, s.registrations, s.ftd, s.ftd_rate.toFixed(4), s.predicted_value_30d_minor === null ? null : s.predicted_value_30d_minor / 100, s.d7_active_rate === null ? null : s.d7_active_rate.toFixed(4), s.abuse_share.toFixed(4), s.rg_share.toFixed(4), s.spend_minor / 100, s.cost_per_ftd_minor === null ? null : s.cost_per_ftd_minor / 100, s.value_to_cpa === null ? null : s.value_to_cpa.toFixed(2), s.verdict, s.reasons.join('; ')])) };
       return ok({ days, ...q, note: 'Calidad temprana de los jugadores que trae cada fuente, comparada con el promedio del período. El valor previsto viene del modelo de valor a 30 días; «valor sobre CPA» < 1 indica que la fuente no se paga con lo previsto.' });
     }
+    // «Siguiente acción recomendada» de cada reporte, con el período y los filtros activos
+    if (r0 === 'GET /reports/next-action') {
+      if (!can(actor, 'analytics.read')) return forbid('analytics.read');
+      const rep = req.query.get('report') ?? '';
+      const days = Math.max(1, Math.min(400, Math.floor(Number(req.query.get('days'))) || 30));
+      const brand = req.query.get('brand') || undefined;
+      const to = app.clock.now().getTime(), from = to - days * 86_400_000;
+      const facts = app.performance.playerFacts(T);
+      let out;
+      if (rep === 'bi_period') {
+        const g = (['day', 'week', 'month'].includes(String(req.query.get('granularity'))) ? req.query.get('granularity') : 'day') as 'day';
+        out = nextForPeriods(periodReport(facts, { granularity: g, from, to, brand, taxRate: app.performance.financeDefinition(T).gaming_tax_rate }), { days, granularity: g, brand });
+      } else if (rep === 'bi_ranking') {
+        const dim = (['game', 'category', 'provider', 'site'].includes(String(req.query.get('dimension'))) ? req.query.get('dimension') : 'game') as RankDim;
+        out = nextForRanking({ dimension: dim, rows: rankings(facts, { dimension: dim, from, to, brand }).rows }, { days, brand });
+      } else if (rep === 'journey_funnel') {
+        const jid = String(req.query.get('journey') ?? '');
+        const def = app.registry.list(T).filter((j) => j.id === jid).at(-1);
+        if (!def) return { status: 404, body: { error: 'not_found', message: 'Recorrido inexistente.' } };
+        const inst = app.runtime.instances(T, { journey_id: jid }).filter((i) => Date.parse(i.trace[0]?.at ?? '') >= from);
+        const label = (n: { id: string; type: string; template?: string; channel?: string }) => n.type === 'message' ? `Mensaje ${n.channel ?? ''} «${n.template ?? ''}»`.trim() : n.type === 'wait' ? 'Espera' : n.type === 'condition' ? 'Condición' : n.type === 'grant_reward' ? 'Recompensa' : n.type === 'exit' ? 'Fin' : n.id;
+        const steps = [{ node: '__entry', label: 'Entrada', reached: inst.length }, ...def.nodes.map((n) => {
+          const hits = inst.flatMap((i) => i.trace.filter((t) => t.node === n.id));
+          return { node: n.id, label: label(n as never), reached: new Set(inst.filter((i) => i.trace.some((t) => t.node === n.id)).map((i) => i.instance_id)).size, failed: hits.filter((t) => t.outcome === 'failed').length, suppressed: hits.filter((t) => t.outcome === 'suppressed').length };
+        })];
+        out = { ...nextForFunnel({ journey_id: jid, name: def.name, steps }, { days }), steps };
+      } else return { status: 422, body: { error: 'invalid_report', message: 'report: bi_period, bi_ranking o journey_funnel.' } };
+      return ok({ ...out, context: { days, brand: brand ?? null, report: rep } });
+    }
+    // Seguimientos: responsable, vencimiento, estado y resultado, con el origen para volver al contexto
+    if (r0 === 'GET /followups') {
+      if (!can(actor, 'players.read')) return forbid('players.read');
+      const q = Object.fromEntries(['status', 'owner', 'player', 'origin'].map((k) => [k, req.query.get(k) || undefined]));
+      const w = can(actor, 'followups.write');
+      return ok({ items: app.followups.list(T, q).map((f) => app.followups.view(f, w)) });
+    }
+    if (r0 === 'POST /followups') {
+      if (!can(actor, 'followups.write')) return forbid('followups.write');
+      return ok(app.followups.view(app.followups.create(actor, req.body as never), true), 201);
+    }
+    if ((r = m(/^GET \/followups\/([\w-]+)$/))) {
+      if (!can(actor, 'players.read')) return forbid('players.read');
+      const f = app.followups.get(T, r[1]); if (!f) return { status: 404, body: { error: 'not_found', message: 'Seguimiento inexistente.' } };
+      return ok(app.followups.view(f, can(actor, 'followups.write')));
+    }
+    if ((r = m(/^POST \/followups\/([\w-]+)$/))) {
+      if (!can(actor, 'followups.write')) return forbid('followups.write');
+      return ok(app.followups.view(app.followups.update(actor, r[1], req.body as never), true));
+    }
     // Business Intelligence: catálogo de KPI, reporte por período, rankings explicables y conciliación con SS1
     if (r0 === 'GET /bi/kpis') {
       if (!can(actor, 'analytics.read')) return forbid('analytics.read');
@@ -1183,7 +1235,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
   } catch (e) {
     const err = e as DomainError;
     const status = ['forbidden', 'tenant_mismatch', 'segregation_of_duties', 'not_visible', 'not_participant'].includes(err.code) ? 403 : err.code === 'draw_not_authorized' ? 409 : ['reprocess_in_progress', 'not_reprocessable'].includes(err.code) ? 409 : err.code ? 422 : 500;
-    return { status, body: { error: err.code ?? 'internal_error', message: err.message } };
+    return { status, body: { error: err.code ?? 'internal_error', message: err.message, ...((e as { fields?: Record<string, string> }).fields ? { fields: (e as { fields: Record<string, string> }).fields } : {}) } };
   }
 }
 

@@ -57,6 +57,12 @@
       "name": "Logros"
     },
     {
+      "name": "Reportes"
+    },
+    {
+      "name": "Seguimientos"
+    },
+    {
       "name": "Business Intelligence"
     },
     {
@@ -5720,6 +5726,358 @@
         "x-ss1-scope": "analytics:read",
         "x-ss1-permission": [
           "analytics.read"
+        ]
+      }
+    },
+    "/v1/reports/next-action": {
+      "get": {
+        "tags": [
+          "Reportes"
+        ],
+        "summary": "«Siguiente acción recomendada»: hallazgo, acción, fundamento, acceso directo y medición, según el reporte, el período y los filtros",
+        "operationId": "getReportsNextAction",
+        "description": "Permiso de rol: `analytics.read` (crm_analyst, approver, tenant_admin, auditor). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "name": "report",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "journey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "analytics.read"
+        ]
+      }
+    },
+    "/v1/followups": {
+      "get": {
+        "tags": [
+          "Seguimientos"
+        ],
+        "summary": "Seguimientos (pendientes, por responsable, jugador u origen), con vencidos marcados y acciones según el rol",
+        "operationId": "getFollowups",
+        "description": "Permiso de rol: `players.read` (crm_analyst, approver, support, rg_officer, tenant_admin, auditor). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "players.read"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Seguimientos"
+        ],
+        "summary": "Crear un seguimiento con responsable, vencimiento y origen (idempotente por request_id)",
+        "operationId": "postFollowups",
+        "description": "Permiso de rol: `followups.write` (crm_analyst, support, rg_officer, tenant_admin, approver). No disponible para llaves de servicio. Cuerpo: `{ title, owner, due_at, player_id?, origin: { type, id, label, route, context }, request_id? }`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ title, owner, due_at, player_id?, origin: { type, id, label, route, context }, request_id? }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "followups.write"
+        ]
+      }
+    },
+    "/v1/followups/{followup_id}": {
+      "get": {
+        "tags": [
+          "Seguimientos"
+        ],
+        "summary": "Detalle de un seguimiento con su historial",
+        "operationId": "getFollowupsFollowupId",
+        "description": "Permiso de rol: `players.read` (crm_analyst, approver, support, rg_officer, tenant_admin, auditor). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "name": "followup_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "players.read"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Seguimientos"
+        ],
+        "summary": "Iniciar, resolver (con resultado), cancelar, reabrir, reasignar, reprogramar o anotar",
+        "operationId": "postFollowupsFollowupId",
+        "description": "Permiso de rol: `followups.write` (crm_analyst, support, rg_officer, tenant_admin, approver). No disponible para llaves de servicio. Cuerpo: `{ action, outcome?, owner?, due_at?, note? }`.",
+        "parameters": [
+          {
+            "name": "followup_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ action, outcome?, owner?, due_at?, note? }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "followups.write"
         ]
       }
     },

@@ -177,6 +177,16 @@ export const CRM_ENDPOINTS = {
   getAnalyticsSources: { method: 'GET', path: '/analytics/sources', params: [] as const, query: ['days', 'format'] as const } as Op<{  }>,
   /** Entregas por canal y bandeja · alcance analytics:read */
   getChannelsStatus: { method: 'GET', path: '/channels/status', params: [] as const, query: [] as const } as Op<{  }>,
+  /** «Siguiente acción recomendada»: hallazgo, acción, fundamento, acceso directo y medición, según el reporte, el período y los filtros */
+  getReportsNextAction: { method: 'GET', path: '/reports/next-action', params: [] as const, query: ['report', 'days', 'granularity', 'dimension', 'journey', 'brand'] as const } as Op<{  }>,
+  /** Seguimientos (pendientes, por responsable, jugador u origen), con vencidos marcados y acciones según el rol */
+  getFollowups: { method: 'GET', path: '/followups', params: [] as const, query: ['status', 'owner', 'player', 'origin'] as const } as Op<{  }>,
+  /** Crear un seguimiento con responsable, vencimiento y origen (idempotente por request_id) */
+  postFollowups: { method: 'POST', path: '/followups', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Detalle de un seguimiento con su historial */
+  getFollowupsFollowupId: { method: 'GET', path: '/followups/{followup_id}', params: ['followup_id'] as const, query: [] as const } as Op<{ followup_id: string }>,
+  /** Iniciar, resolver (con resultado), cancelar, reabrir, reasignar, reprogramar o anotar */
+  postFollowupsFollowupId: { method: 'POST', path: '/followups/{followup_id}', params: ['followup_id'] as const, query: [] as const } as Op<{ followup_id: string }>,
   /** Catálogo de KPI: fórmula, fuente, granularidad, moneda, zona horaria, corte y responsable */
   getBiKpis: { method: 'GET', path: '/bi/kpis', params: [] as const, query: [] as const } as Op<{  }>,
   /** Reporte diario, semanal o mensual (depósitos, retiros, apostado, GGR, RTP, bonos, NGR, activos, FTD); CSV con format=csv */

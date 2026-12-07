@@ -97,3 +97,21 @@ test('Preferencia antigua de gamificación: se guarda, la ve la otra réplica y 
   const C = await replica('web-c2');
   try { assert.equal(C.app.loyalty.isOptedOut(T, 'g1'), true, 'tras reiniciar'); } finally { await C.b.stop(); }
 });
+
+test('Seguimientos: la otra réplica los ve, sobreviven al reinicio y el reintento no duplica', { skip }, async () => {
+  const A = await replica('web-a3'), B = await replica('web-b3');
+  const actor = { id: 'ana@ss1', tenant_id: T };
+  let id = '';
+  try {
+    const body = { request_id: 'fu-rq-1', title: 'Revisar la entrega de la misión', owner: 'ops@ss1', due_at: '2026-12-10', origin: { type: 'report', id: 'bi:report', label: 'BI', route: 'business-intelligence', context: { days: '30' } } };
+    id = A.app.followups.create(actor, body as never).id;
+    await A.b.flush(); await B.b.tick();
+    assert.ok(B.app.followups.get(T, id), 'B lo ve');
+    assert.equal(B.app.followups.create(actor, body as never).id, id, 'reintento en la otra réplica: no duplica');
+    B.app.followups.update(actor, id, { action: 'resolve', outcome: 'Canal reenviado' });
+    await B.b.flush(); await A.b.tick();
+    assert.equal(A.app.followups.get(T, id)!.status, 'done', 'A ve la resolución');
+  } finally { await A.b.stop(); await B.b.stop(); }
+  const C = await replica('web-c3');
+  try { assert.equal(C.app.followups.get(T, id)?.outcome, 'Canal reenviado', 'tras reiniciar'); } finally { await C.b.stop(); }
+});

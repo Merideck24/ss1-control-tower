@@ -41,6 +41,14 @@
     --brand: #FFD21F; --brand-ink: #062B3D; --brand-soft: rgba(255, 210, 31, .14); --brand-grad: linear-gradient(72.47deg, #FFD21F 22.16%, #F5B700 76.47%);
     --chip: #0B3A50; --grid: #123F55; --info: #7FD1C7;
   }
+  .funnel { margin: 8px 0; } .funnel-t td, .funnel-t th { padding: 4px 8px; } .fbar { display: inline-block; height: 8px; width: var(--w); max-width: 120px; background: var(--brand); border-radius: 4px; margin-right: 6px; vertical-align: middle; transition: width .4s ease; }
+  .linkish { background: none; border: 0; color: var(--brand); text-decoration: underline; padding: 0; cursor: pointer; font: inherit; }
+  @media (prefers-reduced-motion: reduce) { .fbar, .nextaction, .sim-step { transition: none !important; animation: none !important; } }
+  .nextaction { border: 1px solid var(--brand); border-radius: var(--radius); padding: 10px 14px; margin: 12px 0; background: var(--brand-soft); } .nextaction h3 { margin: 0 0 6px; font-size: 15px; }
+  .na-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 8px; } .na-grid dt { font-weight: 700; } .na-grid dd { margin: 0; } .na-thin { border-style: dashed; }
+  @media (max-width: 600px) { .na-grid { grid-template-columns: 1fr; } }
+  .ferr { color: var(--bad); font-size: 13px; } [aria-invalid="true"] { outline: 2px solid var(--bad); }
+  .plainlist { list-style: none; padding: 0; margin: 0; } .fu-item { margin: 0 0 8px; } .fu-overdue { border-left: 3px solid var(--bad); } .fu-focus { outline: 2px solid var(--brand); } button.active { background: var(--brand-soft); }
   * { box-sizing: border-box; }
   html, body { background: var(--bg); }
   body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
@@ -359,7 +367,7 @@
 // pestaña → permiso requerido (null = visible para todos)
 const TABS = [
   ['tower', 'Control Tower', null], ['profile', 'Perfil 360', 'players.read'], ['segments', 'Segmentos', 'segments.preview'], ['builder', 'Constructor', null],
-  ['approval', 'Aprobación', null], ['analytics', 'Analítica', 'analytics.read'], ['gamification', 'Gamificación', 'gamification.read'], ['loyalty', 'Fidelidad (móvil)', 'players.read'], ['content', 'Plantillas', 'content.read'], ['policies', 'Políticas por mercado', 'policy.read'], ['onsite', 'Contenido en sitio', 'onsite.read'], ['rg', 'Juego responsable', 'rg.monitor'], ['challenges', 'Retos y logros', 'gamification.read'], ['gifts', 'Regalos', 'gamification.read'], ['leaderboards', 'Clasificaciones', 'gamification.read'], ['contests', 'Concursos', 'gamification.read'], ['season', 'Temporada', 'gamification.read'], ['bi', 'Business Intelligence', 'analytics.read'], ['failures', 'Cola de fallas', 'failures.read'], ['integrations', 'Integraciones', 'integration.read'], ['copilot', 'Copiloto', 'copilot'], ['audit', 'Auditoría', 'audit.read'],
+  ['approval', 'Aprobación', null], ['analytics', 'Analítica', 'analytics.read'], ['gamification', 'Gamificación', 'gamification.read'], ['loyalty', 'Fidelidad (móvil)', 'players.read'], ['content', 'Plantillas', 'content.read'], ['policies', 'Políticas por mercado', 'policy.read'], ['onsite', 'Contenido en sitio', 'onsite.read'], ['rg', 'Juego responsable', 'rg.monitor'], ['challenges', 'Retos y logros', 'gamification.read'], ['gifts', 'Regalos', 'gamification.read'], ['leaderboards', 'Clasificaciones', 'gamification.read'], ['contests', 'Concursos', 'gamification.read'], ['season', 'Temporada', 'gamification.read'], ['bi', 'Business Intelligence', 'analytics.read'], ['followups', 'Seguimientos', 'players.read'], ['failures', 'Cola de fallas', 'failures.read'], ['integrations', 'Integraciones', 'integration.read'], ['copilot', 'Copiloto', 'copilot'], ['audit', 'Auditoría', 'audit.read'],
 ];
 let SESSION = { permissions: [], copilot_tools: [], copilot_ask: false };
 const can = (p) => p === null || (p === 'copilot' ? SESSION.copilot_tools.length > 0 : SESSION.permissions.includes(p));
@@ -601,28 +609,112 @@ let ROUTE = {};
 const ROUTE_KEY = 'ss1-crm-route-v1';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } } };
 /** la URL usa el nombre del menú (#/plantillas); las claves antiguas (#/content) siguen funcionando */
-const SLUG = { tower: 'control-tower', profile: 'perfil-360', segments: 'segmentos', builder: 'constructor', approval: 'aprobacion', analytics: 'analitica', gamification: 'gamificacion', loyalty: 'fidelidad', content: 'plantillas', policies: 'politicas', onsite: 'contenido-en-sitio', rg: 'juego-responsable', challenges: 'retos', gifts: 'regalos', leaderboards: 'clasificaciones', contests: 'concursos', season: 'temporada', bi: 'business-intelligence', failures: 'cola-de-fallas', integrations: 'integraciones', copilot: 'copiloto', audit: 'auditoria' };
+const SLUG = { tower: 'control-tower', profile: 'perfil-360', segments: 'segmentos', builder: 'constructor', approval: 'aprobacion', analytics: 'analitica', gamification: 'gamificacion', loyalty: 'fidelidad', content: 'plantillas', policies: 'politicas', onsite: 'contenido-en-sitio', rg: 'juego-responsable', challenges: 'retos', gifts: 'regalos', leaderboards: 'clasificaciones', contests: 'concursos', season: 'temporada', bi: 'business-intelligence', followups: 'seguimientos', failures: 'cola-de-fallas', integrations: 'integraciones', copilot: 'copiloto', audit: 'auditoria' };
 const UNSLUG = Object.fromEntries(Object.entries(SLUG).map(([k, v]) => [v, k]));
 function parseRoute() {
   const [rawTab, qs] = location.hash.replace(/^#\/?/, '').split('?');
   const tab = UNSLUG[rawTab] ?? rawTab;
   const q = new URLSearchParams(qs ?? '');
-  return { tab: tab || null, role: q.get('rol'), tenant: q.get('tenant'), brand: q.get('marca'), player: q.get('jugador') };
+  // contexto que viaja entre pantallas (segmento, período, dimensión, seguimiento, origen): sobrevive a la recarga
+  const ctx = Object.fromEntries([...q].filter(([k]) => !['rol', 'tenant', 'marca', 'jugador'].includes(k)));
+  return { tab: tab || null, role: q.get('rol'), tenant: q.get('tenant'), brand: q.get('marca'), player: q.get('jugador'), ctx };
 }
 function routeHash(r) {
   const q = new URLSearchParams();
   for (const [k, v] of [['rol', r.role], ['tenant', r.tenant], ['marca', r.brand], ['jugador', r.player]]) if (v) q.set(k, v);
+  for (const [k, v] of Object.entries(r.ctx ?? {})) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
   return `#/${SLUG[r.tab] ?? r.tab}${String(q) ? '?' + q : ''}`;
 }
 /** Escribe la ruta actual en la URL. `push` crea una entrada de historial (cambio de pantalla). */
 function setRoute(patch = {}, push = false) {
   const own = !EMBED.active; // embebido: el admin decide la sesión y el rol
+  const prevCtx = ROUTE.tab === current ? ROUTE.ctx : undefined;
   ROUTE = { tab: current, role: own ? $('#role').value : null, tenant: own ? $('#tenant').value : null, brand: $('#brand').value || null, player: patch.player !== undefined ? patch.player : ROUTE.tab === current ? ROUTE.player : null };
+  ROUTE.ctx = patch.ctx !== undefined ? patch.ctx : (prevCtx ?? {});
   const h = routeHash(ROUTE);
   if (h !== location.hash) history[push && own ? 'pushState' : 'replaceState'](null, '', h);
   if (own) store.set(ROUTE_KEY, h);
   ctxSummary();
 }
+// ---------- Seguimientos: formulario reutilizable (perfil, reporte, falla) ----------
+const FU_STATUS = { open: ['', 'Abierto'], in_progress: ['brand', 'En curso'], done: ['ok', 'Resuelto'], cancelled: ['muted', 'Cancelado'] };
+const FU_ORIGIN = { player: 'Jugador', campaign: 'Campaña', journey: 'Recorrido', event: 'Evento', report: 'Reporte', failure: 'Falla', segment: 'Segmento' };
+const isoIn = (days) => new Date(serverNow() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+const myActor = () => (EMBED.active ? 'yo' : `${$('#role').value}@ss1`);
+/** Formulario de seguimiento: primero lo indispensable (qué, quién, para cuándo); el origen llega precargado. */
+function fuFormHtml(pre) {
+  return `<form id="fuform" class="mform" aria-label="Nuevo seguimiento" novalidate>
+    <input type="hidden" name="origin" value="${esc(JSON.stringify(pre.origin))}"><input type="hidden" name="player_id" value="${esc(pre.player_id ?? '')}"><input type="hidden" name="request_id" value="${esc((crypto.randomUUID ? crypto.randomUUID() : String(Math.random())))}">
+    <p class="muted">Origen: <b>${esc(FU_ORIGIN[pre.origin.type] ?? pre.origin.type)}</b> · ${esc(pre.origin.label)}</p>
+    <div class="row"><label>Qué hay que hacer <input name="title" required size="40" value="${esc(pre.title ?? '')}" placeholder="p. ej. Llamar por el depósito revertido" aria-describedby="fue-title"></label><span class="ferr" id="fue-title" role="alert"></span></div>
+    <div class="row"><label>Responsable <input name="owner" required size="22" value="${esc(pre.owner ?? myActor())}" placeholder="p. ej. soporte@ss1" aria-describedby="fue-owner"></label><span class="ferr" id="fue-owner" role="alert"></span>
+      <label>Vence el <input name="due_at" type="date" required value="${esc(pre.due_at ?? isoIn(2))}" aria-describedby="fue-due_at"></label><span class="ferr" id="fue-due_at" role="alert"></span></div>
+    <div class="row"><button type="submit">Crear seguimiento</button><button type="button" class="ghost" id="fucancel">Cancelar</button></div><div id="fuout" role="status"></div></form>`;
+}
+/** Conecta el formulario: valida junto a cada campo, conserva lo escrito ante un error y, al guardar, muestra el registro y sus acciones. */
+function fuBind(onDone) {
+  const f = $('#fuform'); if (!f) return;
+  $('#fucancel').onclick = () => { f.remove(); onDone?.(null); };
+  f.onsubmit = async (ev) => {
+    ev.preventDefault(); const d = new FormData(f);
+    for (const k of ['title', 'owner', 'due_at']) { $(`#fue-${k}`).textContent = ''; f.elements[k].removeAttribute('aria-invalid'); }
+    try {
+      const r = await api('/followups', { method: 'POST', body: { title: d.get('title'), owner: d.get('owner'), due_at: d.get('due_at'), player_id: d.get('player_id') || undefined, request_id: d.get('request_id'), origin: JSON.parse(String(d.get('origin'))) } });
+      f.outerHTML = `<div class="card fu-created" role="status"><b>Seguimiento creado:</b> ${esc(r.title)} · responsable ${esc(r.owner)} · vence el ${esc(r.due_at)} <span class="chip">${esc(FU_STATUS[r.status][1])}</span>
+        <div class="row"><button type="button" class="ghost" data-fu-goto="${esc(r.id)}">Ver en Seguimientos</button>${r.actions.includes('start') ? `<button type="button" class="ghost" data-fu-quick="start" data-fid="${esc(r.id)}">Empezar ahora</button>` : ''}</div></div>`;
+      document.querySelectorAll('[data-fu-goto]').forEach((b) => b.onclick = () => goTo('followups', { seguimiento: b.dataset.fuGoto }));
+      document.querySelectorAll('[data-fu-quick]').forEach((b) => b.onclick = async () => { await api(`/followups/${b.dataset.fid}`, { method: 'POST', body: { action: 'start' } }); flash('Seguimiento en curso.', 'ok'); goTo('followups', { seguimiento: b.dataset.fid }); });
+      onDone?.(r);
+    } catch (e) {
+      const fields = e.data?.fields ?? {};
+      for (const [k, msg] of Object.entries(fields)) { const el = $(`#fue-${k}`); if (el) { el.textContent = msg; f.elements[k]?.setAttribute('aria-invalid', 'true'); } }
+      if (!Object.keys(fields).length) $('#fuout').innerHTML = `<p class="bad">${esc(e.message)}</p>`;
+      f.querySelector('[aria-invalid="true"]')?.focus();
+    }
+  };
+  f.elements.title.focus();
+}
+
+// ---------- «Siguiente acción recomendada» (cada reporte) ----------
+const ROLE_LABEL = { crm_analyst: 'Analista CRM', approver: 'Aprobador', support: 'Soporte', rg_officer: 'Juego responsable', tenant_admin: 'Admin de tenant', auditor: 'Auditor' };
+const NA_TAB = { tower: 'Control Tower', bi: 'Business Intelligence', analytics: 'Analítica', builder: 'Constructor' };
+/** Bloque visible con hallazgo, acción, fundamento, acceso directo y medición. `origin` se guarda en el seguimiento. */
+const NA_SCOPE = { bi_period: 'período', bi_ranking: 'ranking', journey_funnel: 'embudo del recorrido', tower: 'torre de control' };
+function nextActionHtml(na, key, level = 3) {
+  if (!na) return '';
+  const h = `h${level}`;
+  const go = TABS.some(([k]) => k === na.link.tab);
+  return `<section class="nextaction${na.sufficient ? '' : ' na-thin'}" data-nextaction="${esc(key)}" aria-labelledby="na-h-${esc(key)}">
+    <${h} id="na-h-${esc(key)}">Siguiente acción recomendada <span class="muted">· ${esc(NA_SCOPE[key] ?? NA_SCOPE[na.report] ?? na.report)}</span></${h}>
+    <dl class="na-grid">
+      <dt>Hallazgo</dt><dd><b>${esc(na.finding.what)}</b><br><span class="muted">Referencia: ${esc(na.finding.reference)}</span></dd>
+      <dt>Acción</dt><dd>${esc(na.action.label)}<br><span class="muted">Quién: ${esc(na.action.who.map((r) => ROLE_LABEL[r] ?? r).join(', '))} · Dónde: ${esc(na.action.screen)}</span></dd>
+      <dt>Fundamento</dt><dd>${esc(na.basis.data)}${na.basis.limitations.length ? `<ul class="muted">${na.basis.limitations.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</dd>
+      <dt>Medición</dt><dd>Revisar <b>${esc(na.measure.kpi)}</b> en ${int(na.measure.horizon_days)} días. <span class="muted">${esc(na.measure.how_to_return)}</span></dd>
+    </dl>
+    <div class="row">${go ? `<button type="button" data-na-go="${esc(key)}">${esc(na.link.label)}</button>` : `<span class="muted">Tu rol no tiene acceso a ${esc(NA_TAB[na.link.tab] ?? na.link.tab)}.</span>`}${can('followups.write') ? `<button type="button" class="ghost" data-na-fu="${esc(key)}">Crear seguimiento</button>` : ''}</div>
+    <div data-na-slot="${esc(key)}"></div></section>`;
+}
+const NA = {};
+let TOWER_NA = null;
+/** Conecta un bloque: el acceso directo abre el destino con el contexto; el seguimiento guarda este reporte como origen. */
+function nextActionBind(key, na, origin) {
+  NA[key] = na;
+  const go = document.querySelector(`[data-na-go="${key}"]`); if (go) go.onclick = () => goTo(na.link.tab, { ...na.link.ctx, desde: origin.route });
+  const fu = document.querySelector(`[data-na-fu="${key}"]`); if (fu) fu.onclick = () => {
+    const slot = document.querySelector(`[data-na-slot="${key}"]`);
+    slot.innerHTML = fuFormHtml({ title: na.followup?.title ?? na.action.label, owner: na.followup?.owner ? `${na.followup.owner}@ss1` : undefined, due_at: na.followup ? isoIn(na.followup.due_days) : undefined, origin });
+    fuBind();
+  };
+}
+
+/** Ir a una pantalla conservando el contexto (jugador, segmento, período, origen…). Crea una entrada de historial. */
+function goTo(tab, ctx = {}) {
+  const { jugador, ...rest } = ctx;
+  current = tab; flash('');
+  setRoute({ player: jugador ?? null, ctx: rest }, true); renderTabs(); show(); window.scrollTo(0, 0);
+}
+const CTX = () => ROUTE.ctx ?? {};
 function applyRoute(r) {
   const has = (sel, v) => v && [...$(sel).options].some((o) => o.value === v);
   if (!EMBED.active && has('#role', r.role)) $('#role').value = r.role;
@@ -732,7 +824,7 @@ const ICON_PATHS = {
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k] ?? ''}</svg>`;
 function renderTabs() {
   $('#tabs').innerHTML = TABS.filter(([, , p]) => can(p)).map(([k, l]) => `<button type="button" aria-label="${esc(l)}"${k === current ? ' aria-current="page"' : ''} data-k="${k}">${icon(k)}<span>${l}</span></button>`).join('');
-  $('#tabs').querySelectorAll('button').forEach((b) => b.onclick = () => { current = b.dataset.k; flash(''); document.body.classList.remove('nav-open'); setRoute({ player: null }, true); renderTabs(); show(); window.scrollTo(0, 0); });
+  $('#tabs').querySelectorAll('button').forEach((b) => b.onclick = () => { current = b.dataset.k; flash(''); document.body.classList.remove('nav-open'); setRoute({ player: null, ctx: {} }, true); renderTabs(); show(); window.scrollTo(0, 0); });
   const t = TABS.find(([k]) => k === current);
   if (t) { $('#pageTitle').textContent = t[1]; document.title = `${t[1]} · SS1 CRM y Fidelidad`; toParent({ type: 'ss1-crm:title', title: t[1], tab: current }); }
 }
@@ -1028,7 +1120,10 @@ const VIEWS = {
     const alerts = can('alerts.read') ? alertsSection(await api('/kpi-alerts')) : '';
     const delivered = Object.entries(t.deliveries).filter(([k]) => k.endsWith(':accepted')).reduce((s, [, n]) => s + n, 0);
     const suppressed = Object.entries(t.deliveries).filter(([k]) => k.endsWith(':suppressed')).reduce((s, [, n]) => s + n, 0);
-    return `${alerts}${perf}
+    // siguiente acción del período (30 días), con acceso directo y seguimiento
+    TOWER_NA = can('analytics.read') ? await api('/reports/next-action?report=bi_period&days=30&granularity=day').catch(() => null) : null;
+    const naTower = TOWER_NA ? `<div class="card">${nextActionHtml(TOWER_NA, 'tower', 2)}</div><br>` : '';
+    return `${naTower}${alerts}${perf}
     <div class="row">${can('runtime.tick') ? '<button id="tick">Procesar esperas vencidas (+24 h)</button>' : ''}
       ${can('runtime.global_pause') ? `<button class="ghost" id="gpause">${t.global_pause ? 'Reanudar envíos' : 'Pausa general'}</button>` : ''}
       <span class="muted">Datos al ${ago(t.as_of)}</span></div>
@@ -1520,9 +1615,28 @@ const VIEWS = {
       <div class="row"><label>Abre <input name="opens" type="date" required value="${new Date(serverNow()).toISOString().slice(0, 10)}"></label><label>Cierra <input name="closes" type="date" required value="${new Date(serverNow() + 7 * 864e5).toISOString().slice(0, 10)}"></label></div>
       <div class="row"><button type="submit">Guardar borrador</button></div><div id="cnnewout" role="status"></div></form></div>` : ''}`;
   },
+  async followups() {
+    const C = { ...CTX(), ...(ROUTE.player ? { jugador: ROUTE.player } : {}) }; const st = C.estado ?? 'pending'; const mine = C.mios === '1';
+    const q = new URLSearchParams({ ...(st !== 'all' ? { status: st } : {}), ...(mine ? { owner: myActor() } : {}), ...(C.jugador ? { player: C.jugador } : {}) });
+    const d = await api('/followups?' + q);
+    const focus = C.seguimiento;
+    const filt = (v, l) => `<button type="button" class="ghost${st === v ? ' active' : ''}" data-fu-st="${v}" aria-pressed="${st === v}">${l}</button>`;
+    return `<div class="card"><h2>Seguimientos</h2><p class="muted">Cada seguimiento tiene responsable, vencimiento, estado y resultado, y vuelve a la pantalla donde se originó con su contexto.</p>
+      <div class="row" role="group" aria-label="Filtrar seguimientos">${filt('pending', 'Pendientes')}${filt('done', 'Resueltos')}${filt('cancelled', 'Cancelados')}${filt('all', 'Todos')}<label class="chk"><input type="checkbox" id="fumine"${mine ? ' checked' : ''}> Solo los míos (${esc(myActor())})</label></div>
+      <ul id="fulist" class="plainlist" aria-label="Seguimientos">${d.items.map((f) => `<li class="card fu-item${f.overdue ? ' fu-overdue' : ''}${focus === f.id ? ' fu-focus' : ''}" id="fu-${esc(f.id)}" tabindex="-1">
+        <div class="row"><b>${esc(f.title)}</b><span class="chip ${FU_STATUS[f.status][0]}">${esc(FU_STATUS[f.status][1])}</span>${f.overdue ? '<span class="chip bad">Vencido</span>' : ''}</div>
+        <div class="muted">Responsable <b>${esc(f.owner)}</b> · vence el ${esc(f.due_at)} · origen: <a href="#" data-fu-origin="${esc(f.id)}">${esc(FU_ORIGIN[f.origin.type] ?? f.origin.type)} · ${esc(f.origin.label)}</a>${f.player_id ? ` · jugador <a href="#" data-fu-player="${esc(f.player_id)}">${esc(f.player_id)}</a>` : ''}</div>
+        ${f.outcome ? `<p><b>Resultado:</b> ${esc(f.outcome)}</p>` : ''}
+        ${f.actions.length ? `<div class="row">${f.actions.includes('start') ? `<button type="button" class="ghost" data-fu-act="start" data-fid="${esc(f.id)}">Empezar</button>` : ''}${f.actions.includes('resolve') ? `<label>Resultado <input data-fu-out="${esc(f.id)}" size="30" placeholder="qué se hizo y qué se logró"></label><button type="button" data-fu-act="resolve" data-fid="${esc(f.id)}">Resolver</button>` : ''}${f.actions.includes('reopen') ? `<button type="button" class="ghost" data-fu-act="reopen" data-fid="${esc(f.id)}">Reabrir</button>` : ''}${f.actions.includes('cancel') ? `<button type="button" class="ghost" data-fu-act="cancel" data-fid="${esc(f.id)}">Cancelar…</button>` : ''}</div>` : ''}
+        <details><summary>Historial</summary><ol class="muted">${f.history.map((h) => `<li>${esc(dateL(h.at))} · ${esc(h.by)} · ${esc(h.action)}${h.note ? ': ' + esc(h.note) : ''}</li>`).join('')}</ol></details></li>`).join('') || '<li class="muted">No hay seguimientos con este filtro. Créalos desde Perfil 360, un reporte o la cola de fallas.</li>'}</ul></div>`;
+  },
   async bi() {
+    // contexto que llega por la URL (desde una recomendación, un seguimiento o un enlace compartido)
+    const C = CTX(); if (C.days) BIQ.days = Number(C.days); if (C.granularity) BIQ.g = C.granularity; if (C.dimension) BIQ.dim = C.dimension;
     const F = BIQ; const q = new URLSearchParams({ granularity: F.g, days: String(F.days), ...(F.brand ? { brand: F.brand } : {}) });
-    const [k, rep, rk] = await Promise.all([api('/bi/kpis'), api('/bi/report?' + q), api(`/bi/rankings?dimension=${F.dim}&days=${F.days}${F.brand ? '&brand=' + encodeURIComponent(F.brand) : ''}`)]);
+    const [k, rep, rk, naP, naR] = await Promise.all([api('/bi/kpis'), api('/bi/report?' + q), api(`/bi/rankings?dimension=${F.dim}&days=${F.days}${F.brand ? '&brand=' + encodeURIComponent(F.brand) : ''}`),
+      api(`/reports/next-action?report=bi_period&days=${F.days}&granularity=${F.g}`).catch(() => null), api(`/reports/next-action?report=bi_ranking&days=${F.days}&dimension=${F.dim}`).catch(() => null)]);
+    BIQ.na = { period: naP, ranking: naR };
     const sel = (id, v, opts) => `<select id="${id}">${opts.map(([val, l]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     const TAG = { potencial: 'brand', emergente: 'ok', 'atípico': 'warn', 'muestra insuficiente': '' };
     const DIM = { game: 'Juego', category: 'Categoría', provider: 'Proveedor', site: 'Site (marca)' };
@@ -1530,12 +1644,13 @@ const VIEWS = {
     return `<div class="card"><h2>Business Intelligence</h2><p class="muted">${esc(k.data_source)} Los períodos se cierran a medianoche de Bogotá. Las cifras no se publican como conciliadas hasta que la conciliación con el reporte financiero de SS1 dé cero diferencias.</p>
       <div class="row"><label>Período ${sel('big', F.g, [['day', 'Diario'], ['week', 'Semanal'], ['month', 'Mensual']])}</label><label>Últimos ${sel('bid', F.days, [[7, '7 días'], [30, '30 días'], [90, '90 días']])}</label><label>Ranking por ${sel('bidim', F.dim, Object.entries(DIM))}</label></div>
       <div class="grid"><div><div class="kpi">${moneyC(tot.dep)}</div><div class="muted">depósitos netos de reversos</div></div><div><div class="kpi">${moneyC(tot.ggr)}</div><div class="muted">GGR</div></div><div><div class="kpi">${tot.to ? pct(tot.w / tot.to) : '—'}</div><div class="muted">RTP</div></div><div><div class="kpi">${moneyC(tot.bon)}</div><div class="muted">costo de bonos</div></div><div><div class="kpi">${moneyC(tot.ngr)}</div><div class="muted">NGR</div></div></div>
-      <p><span class="chip warn">Sin conciliar</span> <span class="muted">Concilia abajo con el reporte Financial Transactions.</span></p></div><br>
+      <p><span class="chip warn">Sin conciliar</span> <span class="muted">Concilia abajo con el reporte Financial Transactions.</span></p>${nextActionHtml(naP, 'bi_period')}</div><br>
     <div class="card scroll"><h2>Reporte ${esc({ day: 'diario', week: 'semanal', month: 'mensual' }[F.g])}</h2><table><caption class="sr-only">Reporte por período</caption><tr><th>Período</th><th class="num">Depósitos</th><th class="num">Retiros</th><th class="num">Apostado</th><th class="num">GGR</th><th class="num">RTP</th><th class="num">Bonos</th><th class="num">NGR</th><th class="num">Activos</th><th class="num">FTD</th><th class="num">Registros</th></tr>
       ${rep.rows.slice(-31).reverse().map((r) => `<tr><td>${esc(r.period)}${r.currency !== 'COP' ? ' · ' + esc(r.currency) : ''}</td><td class="num">${moneyC(r.deposits, r.currency)}</td><td class="num">${moneyC(r.withdrawals, r.currency)}</td><td class="num">${moneyC(r.turnover, r.currency)}</td><td class="num">${moneyC(r.ggr, r.currency)}</td><td class="num">${r.rtp === null ? '—' : pct(r.rtp)}</td><td class="num">${moneyC(r.bonus_cost, r.currency)}</td><td class="num">${moneyC(r.ngr, r.currency)}</td><td class="num">${int(r.active_players)}</td><td class="num">${int(r.ftd)}</td><td class="num">${int(r.registrations)}</td></tr>`).join('') || '<tr><td colspan="11" class="muted">Sin datos en el período.</td></tr>'}</table></div><br>
     <div class="card scroll"><h2>Ranking por ${esc(DIM[F.dim].toLowerCase())}</h2><p class="muted">${esc(rk.rules.normalization)} Mínimo de muestra: ${int(rk.rules.min_players)} jugadores y ${int(rk.rules.min_bets)} apuestas. ${esc(rk.rules.atypical)}</p>
       <table><caption class="sr-only">Ranking</caption><tr><th>${esc(DIM[F.dim])}</th><th class="num">Jugadores</th><th class="num">GGR</th><th class="num">GGR por jugador</th><th class="num">RTP</th><th class="num">Adquisición</th><th class="num">Retención</th><th class="num">Crecimiento</th><th>Lectura</th></tr>
       ${rk.rows.map((r) => `<tr><td>${esc(r.key)}</td><td class="num">${int(r.players)}</td><td class="num">${moneyC(r.ggr)}</td><td class="num">${moneyC(r.ggr_per_player)}</td><td class="num">${r.rtp === null ? '—' : pct(r.rtp)}</td><td class="num">${pct(r.acquisition_pct)}</td><td class="num">${r.retention_pct === null ? '—' : pct(r.retention_pct)}</td><td class="num">${r.growth_pct === null ? '—' : pct(r.growth_pct)}</td><td>${r.tags.map((t) => `<span class="chip ${TAG[t] ?? ''}">${esc(t)}</span>`).join(' ')}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Sin apuestas con este dato en el período.</td></tr>'}</table>
+      ${nextActionHtml(naR, 'bi_ranking')}
       <details><summary>Cómo se calcula cada lectura</summary><dl class="defs">${['acquisition', 'retention', 'growth', 'hidden_potential', 'emerging', 'exclusions'].map((x) => `<dt>${esc(x)}</dt><dd>${esc(rk.rules[x])}</dd>`).join('')}</dl></details></div><br>
     <div class="card scroll"><h2>Definiciones de KPI</h2><table><caption class="sr-only">Catálogo de KPI</caption><tr><th>KPI</th><th>Fórmula</th><th>Fuente</th><th>Responsable</th><th>Estado</th></tr>${k.kpis.map((x) => `<tr><td>${esc(x.label)}</td><td>${esc(x.formula)}</td><td class="muted">${esc(x.source)}</td><td>${esc(x.owner)}</td><td><span class="chip ${x.status === 'aprobada' ? 'ok' : 'warn'}">${x.status === 'aprobada' ? 'Aprobada' : 'Propuesta: falta aprobación de Finanzas'}</span></td></tr>`).join('')}</table>
       <p class="muted">Zona horaria ${esc(k.kpis[0].timezone)} · corte: ${esc(k.kpis[0].cutoff)} · moneda: ${esc(k.kpis[0].currency)}.</p></div><br>
@@ -2093,8 +2208,28 @@ function gamForms(tours, games, rewards) {
   return recon + tform + sform + pform + wform + verify;
 }
 const BIND = {
+  followups() {
+    const C = { ...CTX(), ...(ROUTE.player ? { jugador: ROUTE.player } : {}) };
+    document.querySelectorAll('[data-fu-st]').forEach((b) => b.onclick = () => goTo('followups', { ...C, estado: b.dataset.fuSt, seguimiento: undefined }));
+    if ($('#fumine')) $('#fumine').onchange = () => goTo('followups', { ...C, mios: $('#fumine').checked ? '1' : undefined });
+    const items = {}; // origen por id para volver
+    document.querySelectorAll('[data-fu-origin]').forEach((a) => a.onclick = async (e) => { e.preventDefault(); const f = items[a.dataset.fuOrigin] ??= await api(`/followups/${a.dataset.fuOrigin}`); const tab = UNSLUG[f.origin.route] ?? f.origin.route; if (TABS.some(([k]) => k === tab)) goTo(tab, { ...f.origin.context, desde_seguimiento: f.id }); else flash('La pantalla de origen no está disponible para tu rol.', 'warn'); });
+    document.querySelectorAll('[data-fu-player]').forEach((a) => a.onclick = (e) => { e.preventDefault(); goTo('profile', { jugador: a.dataset.fuPlayer }); });
+    document.querySelectorAll('[data-fu-act]').forEach((b) => b.onclick = async () => {
+      const id = b.dataset.fid, act = b.dataset.fuAct; const body = { action: act };
+      if (act === 'resolve') body.outcome = document.querySelector(`[data-fu-out="${id}"]`)?.value;
+      if (act === 'cancel') { const n = prompt('Motivo de la cancelación (al menos 5 caracteres):'); if (n === null) return; body.note = n; }
+      try { await api(`/followups/${id}`, { method: 'POST', body }); flash({ start: 'Seguimiento en curso.', resolve: 'Seguimiento resuelto.', reopen: 'Seguimiento reabierto.', cancel: 'Seguimiento cancelado.' }[act], 'ok'); show(); }
+      catch (e) { flash(e.data?.fields ? Object.values(e.data.fields).join(' ') : e.message, 'bad'); document.querySelector(`[data-fu-out="${id}"]`)?.focus(); }
+    });
+    if (C.seguimiento) $(`#fu-${C.seguimiento}`)?.focus();
+  },
   bi() {
-    for (const [id, k] of [['#big', 'g'], ['#bid', 'days'], ['#bidim', 'dim']]) if ($(id)) $(id).onchange = () => { BIQ[k] = k === 'days' ? Number($(id).value) : $(id).value; show(); };
+    // los filtros viajan en la URL: la recomendación, el seguimiento y la recarga los conservan
+    for (const [id, k] of [['#big', 'g'], ['#bid', 'days'], ['#bidim', 'dim']]) if ($(id)) $(id).onchange = () => { BIQ[k] = k === 'days' ? Number($(id).value) : $(id).value; setRoute({ ctx: { days: String(BIQ.days), granularity: BIQ.g, dimension: BIQ.dim } }); show(); };
+    const ctx = { days: String(BIQ.days), granularity: BIQ.g, dimension: BIQ.dim };
+    if (BIQ.na?.period) nextActionBind('bi_period', BIQ.na.period, { type: 'report', id: `bi:period:${BIQ.g}:${BIQ.days}`, label: `BI · reporte ${BIQ.g === 'day' ? 'diario' : BIQ.g === 'week' ? 'semanal' : 'mensual'} · ${BIQ.days} días`, route: 'business-intelligence', context: ctx });
+    if (BIQ.na?.ranking) nextActionBind('bi_ranking', BIQ.na.ranking, { type: 'report', id: `bi:ranking:${BIQ.dim}:${BIQ.days}`, label: `BI · ranking por ${BIQ.dim} · ${BIQ.days} días`, route: 'business-intelligence', context: ctx });
     if ($('#bircf')) $('#bircf').onsubmit = async (ev) => {
       ev.preventDefault(); const d = new FormData($('#bircf'));
       try {
@@ -2245,6 +2380,7 @@ const BIND = {
     if (FQ.open) openFailure(FQ.open, false);
   },
   tower() {
+    if (TOWER_NA) nextActionBind('tower', TOWER_NA, { type: 'report', id: 'tower:bi_period:30', label: 'Control Tower · últimos 30 días', route: 'control-tower', context: { days: '30' } });
     towerRoute().catch(() => undefined);
     if ($('#perfDays')) $('#perfDays').onchange = () => { perfDays = Number($('#perfDays').value); show(); };
     drawCharts();
@@ -2322,6 +2458,7 @@ const BIND = {
         <ol class="jstages">${js.stages.map((x) => `<li${x.key === js.stage ? ' aria-current="step"' : ''}><span class="chip ${ST[x.status][0]}">${ST[x.status][1]}</span> <b>${esc(x.label)}</b> <span class="muted">${esc(x.detail)}</span></li>`).join('')}</ol>
         ${js.pending.length ? `<h3 class="sub">Pendientes</h3><ul class="jpending">${js.pending.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">Sin pendientes.</p>'}</section>` : '';
       $('#pdetail').innerHTML = `${backBtn}<h2 id="pdetail-h" tabindex="-1">${esc(p.player_id)} · ${esc(p.brand_id)}</h2>
+        ${can('followups.write') ? `<div class="row"><button type="button" class="ghost" data-fu-new>Crear seguimiento</button><button type="button" class="ghost" data-fu-list>Seguimientos de este jugador</button></div><div id="fuslot"></div>` : ''}
         ${stateHtml}<section id="proute" aria-labelledby="proute-h"></section><section id="pdna" aria-labelledby="pdna-h"></section>
         <div class="scroll"><table class="psheet" aria-label="Datos del jugador">${f('Email', p.contact.email)}${f('KYC', p.kyc, true)}${f('Juego responsable', p.rg, true)}${f('País', p.country)}${f('Zona horaria', p.timezone)}
         ${Object.entries(p.consents).map(([k, v]) => f('Consentimiento ' + label(k), { ...v, value: v.value === true || v.value === 'granted' ? 'Otorgado' : v.value === false || v.value === 'revoked' ? 'Retirado' : v.value })).join('')}</table></div>
@@ -2352,6 +2489,9 @@ const BIND = {
         <h2 style="margin-top:12px">Mensajes</h2>${d.receipts.map((r) => `<div>${esc(label(r.channel))} · ${lbl(r.template)} · <span class="${r.status === 'accepted' ? 'ok' : 'bad'}">${esc(label(r.status))}</span> <span class="muted">${r.reason ? lbl(r.reason) : ''}</span></div>`).join('') || '<span class="muted">—</span>'}
         <h2 style="margin-top:12px">Línea de tiempo</h2><div class="scroll"><table aria-label="Línea de tiempo del jugador">${p.timeline.map((t) => `<tr><td class="muted">${when(t.occurred_at)}</td><td>${lbl(t.event_type)}</td><td class="muted">${esc(t.source)}</td></tr>`).join('')}</table></div>`;
       $('#pback').onclick = closeDetail;
+      // seguimiento desde el perfil: el jugador y el origen llegan precargados
+      if ($('[data-fu-new]')) $('[data-fu-new]').onclick = () => { $('#fuslot').innerHTML = fuFormHtml({ player_id: id, origin: { type: 'player', id, label: `Perfil 360 de ${id}`, route: 'perfil-360', context: { jugador: id } } }); fuBind(); };
+      if ($('[data-fu-list]')) $('[data-fu-list]').onclick = () => goTo('followups', { jugador: id, estado: 'all' });
       reveal();
       // ruta del jugador (etapa con su definición y acciones proactivas verificadas contra la política)
       api(`/players/${encodeURIComponent(p.player_id)}/route`).then((r) => {
@@ -2454,8 +2594,12 @@ const BIND = {
       const out = document.querySelector(`[data-runsout="${b.dataset.runs}"]`);
       if (!out.hidden) { out.hidden = true; b.setAttribute('aria-expanded', 'false'); return; }
       try {
-        const r = await api(`/journeys/${b.dataset.runs}/runs`);
-        out.innerHTML = `<div class="simres"><b>Seguimiento</b> <span class="muted">al ${esc(when(r.as_of))}</span>
+        const [r, na] = await Promise.all([api(`/journeys/${b.dataset.runs}/runs`), api(`/reports/next-action?report=journey_funnel&journey=${encodeURIComponent(b.dataset.runs)}&days=30`).catch(() => null)]);
+        const top = na?.steps?.[0]?.reached || 0;
+        // embudo por paso (30 días): barra + valor en texto; un clic abre el paso en el lienzo
+        const funnel = na?.steps ? `<figure class="funnel" aria-labelledby="fn-${esc(b.dataset.runs)}"><figcaption id="fn-${esc(b.dataset.runs)}"><b>Embudo por paso</b> <span class="muted">instancias que llegaron a cada paso · últimos 30 días · base: entradas (${int(top)})</span></figcaption>
+          <table class="funnel-t"><caption class="sr-only">Embudo por paso</caption><tr><th>Paso</th><th class="num">Llegaron</th><th class="num">% de la entrada</th><th class="num">Fallas</th><th class="num">Supresiones</th></tr>${na.steps.map((s, i) => `<tr><th scope="row"><button type="button" class="linkish" data-fn-node="${esc(s.node)}" data-fn-j="${esc(b.dataset.runs)}">${esc(s.label)}</button></th><td class="num">${int(s.reached)}</td><td class="num"><span class="fbar" style="--w:${top ? Math.round((s.reached / top) * 100) : 0}%" aria-hidden="true"></span>${top ? pct(s.reached / top, 0) : '—'}</td><td class="num${s.failed ? ' bad' : ''}">${int(s.failed ?? 0)}</td><td class="num">${int(s.suppressed ?? 0)}</td></tr>`).join('')}</table></figure>` : '';
+        out.innerHTML = `<div class="simres">${funnel}${nextActionHtml(na, `fn-${b.dataset.runs}`)}<b>Seguimiento</b> <span class="muted">al ${esc(when(r.as_of))}</span>
           <div class="row">${r.versions.map((v) => `<span class="chip">v${v.version}: ${esc(label(v.status))}</span>`).join('')}</div>
           <div>Instancias: <b>${int(r.total)}</b></div><div class="row">${kv(r.by_status)}</div>
           <div>Por versión</div><div class="row">${Object.entries(r.by_version).map(([k, n]) => `<span class="chip">${esc(k)}: <b>${int(n)}</b></span>`).join('') || '<span class="muted">—</span>'}</div>
@@ -2463,6 +2607,8 @@ const BIND = {
           <div>Supresiones por motivo</div><div class="row">${Object.keys(r.suppression_reasons).length ? kv(r.suppression_reasons) : '<span class="muted">ninguna</span>'}</div>
           <div class="${r.failures ? 'bad' : 'ok'}">${r.failures ? `${int(r.failures)} fallas de entrega` : 'Sin fallas de entrega'}</div></div>`;
         out.hidden = false; b.setAttribute('aria-expanded', 'true');
+        if (na) nextActionBind(`fn-${b.dataset.runs}`, na, { type: 'journey', id: b.dataset.runs, label: `Embudo del recorrido ${b.dataset.runs} · 30 días`, route: 'constructor', context: { recorrido: b.dataset.runs, days: '30' } });
+        out.querySelectorAll('[data-fn-node]').forEach((x) => x.onclick = () => goTo('builder', { recorrido: x.dataset.fnJ, nodo: x.dataset.fnNode, days: '30' }));
       } catch (e) { flash(e.message, 'bad'); }
     });
     if (!$('#savedraft')) return;
