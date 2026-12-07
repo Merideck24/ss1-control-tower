@@ -83,7 +83,7 @@ export class FollowUpService {
   get(tenant: string, id: string) { return this.#items.get(`${tenant}::${id}`); }
   list(tenant: string, q: { status?: string; owner?: string; player?: string; origin?: string } = {}) {
     return [...this.#items.values()].filter((f) => f.tenant_id === tenant
-      && (!q.status || (q.status === 'pending' ? f.status === 'open' || f.status === 'in_progress' : f.status === q.status))
+      && (!q.status || q.status === 'all' || (q.status === 'pending' ? f.status === 'open' || f.status === 'in_progress' : f.status === q.status))
       && (!q.owner || f.owner === q.owner) && (!q.player || f.player_id === q.player) && (!q.origin || `${f.origin.type}:${f.origin.id}` === q.origin))
       .sort((a, b) => a.due_at.localeCompare(b.due_at) || a.created_at.localeCompare(b.created_at));
   }

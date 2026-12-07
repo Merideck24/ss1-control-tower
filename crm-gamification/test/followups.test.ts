@@ -45,3 +45,13 @@ test('Seguimiento: estados, resultado obligatorio al resolver, vencidos y pendie
   assert.equal(((await call(app, 'GET', '/followups', 'crm_analyst', {}, 'status=pending')).body as { items: unknown[] }).items.length, 1);
   assert.ok(app.audit.list(T).some((x) => x.action === 'followup.resolve'));
 });
+
+test('Filtro «Todos»: status=all devuelve todos los estados', async () => {
+  const { app } = setup();
+  const a = { id: 'x@ss1', tenant_id: T };
+  const o = { type: 'report' as const, id: 'bi', label: 'BI', route: 'bi', context: {} };
+  const f1 = app.followups.create(a, { title: 'Revisar caída', owner: 'x@ss1', due_at: '2026-12-20', origin: o });
+  app.followups.create(a, { title: 'Otro pendiente', owner: 'x@ss1', due_at: '2026-12-21', origin: o });
+  app.followups.update(a, f1.id, { action: 'resolve', outcome: 'Revisado y documentado' });
+  assert.equal(app.followups.list(T, { status: 'all' }).length, 2);
+});
