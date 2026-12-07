@@ -1,5 +1,35 @@
 # Changelog · SS1 CRM & Control Tower
 
+## 2026-12-07 · Del reporte a la acción (interfaz, recorridos y reportes)
+
+Detalle, métricas antes/después y brechas en [docs/usabilidad/MEJORA_UX.md](docs/usabilidad/MEJORA_UX.md).
+
+### Nuevo
+- **Siguiente acción recomendada** en Control Tower, KPIs, Analítica, Gamificación, Cola de fallas y Segmentos. Tiene cinco partes: hallazgo con referencia, acción (quién y dónde), fundamento y limitaciones, acceso directo según permisos, y medición. Con datos insuficientes recomienda verificar la fuente o ampliar el período (`GET|POST /recommendations`).
+- **Seguimientos con contexto**: desde el Perfil 360, un evento, un segmento o un reporte. Tienen responsable, vencimiento, prioridad, resultado registrado y «Ver origen». Validan junto al campo, conservan los datos ante un error y un reintento no los duplica (`Idempotency-Key`). `GET /actions?player=&source=`.
+- **Campaña por segmento**: asistente de 6 pasos con borrador que se retoma. La vista previa sin efectos muestra audiencia, consentimientos, juego responsable, horario silencioso, calendario y conflictos (`POST /campaigns/preview`).
+- **Constructor**:
+  - plantillas;
+  - lista de pasos por teclado con búsqueda;
+  - inspector Recibe / Hace / Después;
+  - simulación del borrador con el camino resaltado y explicado, y «Ir al paso» del bloque que bloquea (`POST /journeys/simulate-draft`);
+  - aviso borrador / versión publicada.
+- **Perfil 360**: cabecera «¿Qué pasó? · ¿En qué recorrido está? · ¿Qué acción está permitida ahora?», restricciones antes del marketing, datos faltantes explicados, y línea de tiempo unificada (PAM, CRM y gamificación) filtrable, con acción por evento.
+- **Embudo de misiones** con unidad, período, base de comparación, tabla de valores y acceso a la misión.
+- **Jugador**: «Te falta…» por misión y «Mis canjes» con recibo. La confirmación aparece solo tras la respuesta registrada y respeta `prefers-reduced-motion`.
+- **Contexto entre pantallas**: barra «Viene de…» con «Volver».
+- Pruebas: e2e `demo/flujos_ux` (6), `demo/a11y_ux` (4) y `stack/flujos_ux` (2); `test/followups_recommendations.test.ts` (7). Scripts `scripts/ux-tasks.cjs` y `scripts/ux-perf.cjs`.
+
+### Corregido
+- Contraste de la confirmación del canje y del texto de las recomendaciones.
+- La diferencia entre tasas se expresa en puntos porcentuales.
+- Plural «1 día» en la simulación.
+
+### Conocido
+- Control Tower tarda un 22 % más en quedar completo (la recomendación recalcula el resumen).
+- Los seguimientos y el registro de canjes (recibos) viven en memoria del proceso web; las monedas ya son durables.
+- Las sesiones con 5 operadores están pendientes.
+
 ## 2026-12-07 · Control Tower 360°
 
 ### Nuevo

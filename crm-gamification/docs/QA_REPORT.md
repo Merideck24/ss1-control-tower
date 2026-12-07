@@ -4,7 +4,32 @@
 
 > **Alcance de la evaluación.** Todo lo de este informe es **autoevaluación**: pruebas automáticas, recorridos guiados en Chromium y revisión de accesibilidad con axe-core 4.10.2. No hubo sesiones con usuarios reales de SS1 (operadores de CRM, aprobadores, Compliance) ni acceso al PAM real: la credencial de SS1 no está disponible. Las conclusiones de UX son hipótesis a validar con tareas reales.
 
-## 0. Incremento Control Tower 360° (2026-12-07)
+## 0. Incremento «Del reporte a la acción» (2026-12-07)
+
+| Verificación | Resultado |
+|---|---|
+| `npm test` con PostgreSQL 16 | **250/250** (7 nuevas en `test/followups_recommendations.test.ts`) |
+| `npm run typecheck` | limpio |
+| E2E demo | **27/27**: las 17 previas, más 6 de recorrido completo (`flujos_ux`) y 4 de axe por tema y ancho (`a11y_ux`) |
+| E2E stack (web + worker + PostgreSQL) | **21/21**: las 19 previas, más 2 de recorrido completo con respuesta de red cortada (`flujos_ux`) |
+| axe en las piezas nuevas, tema oscuro y claro, 1280 y 390 px | 0 violaciones, sin desborde a 390 px |
+| Tareas automáticas `scripts/ux-tasks.cjs` | **7/7** sin ayuda (línea base 1/7), contexto conservado en 7 (antes 2) |
+
+**Defectos encontrados y corregidos durante el incremento:**
+
+- el asistente de campaña se perdía al recargar;
+- la plantilla no tenía valor por defecto y la vista previa fallaba;
+- el responsable del seguimiento no tenía valor por defecto;
+- contraste de la confirmación del canje y del texto de las recomendaciones;
+- un comentario `//` cortaba una línea `try` y rompía la página (detectado por la prueba de humo antes de publicar);
+- la diferencia entre tasas aparecía en % en vez de puntos porcentuales;
+- «1 días».
+
+**Regresión abierta:** Control Tower tarda un 22 % más en quedar completo (`scripts/ux-perf.cjs`).
+
+Detalle por módulo, antes y después, brechas y calificación: [usabilidad/MEJORA_UX.md](usabilidad/MEJORA_UX.md).
+
+## 0.1 Incremento Control Tower 360° (2026-12-07)
 
 | Verificación | Resultado |
 |---|---|

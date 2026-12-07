@@ -1,0 +1,61 @@
+{
+  "etiqueta": "antes",
+  "fecha": "2026-12-07T01:14:54.854Z",
+  "nota": "Tiempo del navegador sobre la demo estática; misma máquina para antes y después. No es capacidad del backend.",
+  "pantallas": [
+    {
+      "pantalla": "tower",
+      "rol": "tenant_admin",
+      "repeticiones": 5,
+      "ms_mediana": 972,
+      "tareas_largas_mediana": 4,
+      "ms_tareas_largas_mediana": 939,
+      "peor_salto_cuadro_ms_mediana": 383
+    },
+    {
+      "pantalla": "analytics",
+      "rol": "crm_analyst",
+      "repeticiones": 5,
+      "ms_mediana": 223,
+      "tareas_largas_mediana": 1,
+      "ms_tareas_largas_mediana": 193,
+      "peor_salto_cuadro_ms_mediana": 183
+    },
+    {
+      "pantalla": "gamification",
+      "rol": "crm_analyst",
+      "repeticiones": 5,
+      "ms_mediana": 29,
+      "tareas_largas_mediana": 0,
+      "ms_tareas_largas_mediana": 0,
+      "peor_salto_cuadro_ms_mediana": 17
+    },
+    {
+      "pantalla": "profile",
+      "rol": "crm_analyst",
+      "repeticiones": 5,
+      "ms_mediana": 186,
+      "tareas_largas_mediana": 1,
+      "ms_tareas_largas_mediana": 103,
+      "peor_salto_cuadro_ms_mediana": 83
+    },
+    {
+      "pantalla": "builder",
+      "rol": "crm_analyst",
+      "repeticiones": 5,
+      "ms_mediana": 38,
+      "tareas_largas_mediana": 0,
+      "ms_tareas_largas_mediana": 0,
+      "peor_salto_cuadro_ms_mediana": 17
+    },
+    {
+      "pantalla": "loyalty",
+      "rol": "support",
+      "repeticiones": 5,
+      "ms_mediana": 177,
+      "tareas_largas_mediana": 1,
+      "ms_tareas_largas_mediana": 131,
+      "peor_salto_cuadro_ms_mediana": 117
+    }
+  ]
+}

@@ -115,6 +115,7 @@ test('Recomendación de misiones: señala la mayor caída del embudo frente al p
   const [r] = recMissions(C, { missions: ms });
   assert.equal(r.status, 'ok'); assert.match(r.finding.text, /Racha/); assert.match(r.finding.text, /190 de 200/);
   assert.match(r.finding.reference, /42 %/, 'referencia: promedio ponderado de las activas (210/500)');
+  assert.equal(r.finding.change, '−37 pp frente al promedio', 'la diferencia entre tasas va en puntos porcentuales (5 % − 42 %)');
   assert.match(r.action.text, /^Revisar/); assert.ok(r.basis.limitations.some((l) => /no distinguen/.test(l)));
   assert.equal(r.cta.kind, 'open'); assert.equal(r.cta.context.mission, 'b');
 });

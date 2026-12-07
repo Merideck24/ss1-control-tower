@@ -47,3 +47,13 @@ La pila usa `CRM_DEV_AUTH=1`: el rol y el tenant van por cabecera. Es la única 
 **Recreadas** para la pila real: todas las de `stack/` y `demo/usability_script.spec.ts`. `jstate.cjs` y `mobile-all.cjs` no tenían comprobaciones con resultado (solo imprimían), así que se recrearon como aserciones en `stack/journeys.spec.ts` y `stack/roles.spec.ts`.
 
 **No trasladados.** Unos 50 scripts exploratorios de una sola vez: sondeos de desborde (`ovf*.cjs`), capturas (`shots.cjs`, `design.cjs`) y revisiones puntuales de pantallas ya cubiertas. Repetían comprobaciones que hoy están en las pruebas de arriba o en `test/ux_findings.test.ts`.
+
+## Recorridos «del reporte a la acción» (2026-12-07)
+
+| Archivo | Qué comprueba |
+|---|---|
+| `demo/flujos_ux.spec.ts` | Reporte → seguimiento con contexto → Centro de acciones → «Ver origen»; persistencia tras recargar; resolución con resultado. Perfil 360 (tres preguntas, línea de tiempo filtrable), error junto al campo y respuesta perdida → reintento sin duplicado. Misión → canje → recibo con movimiento normal y reducido, sin doble cobro y con recibo tras recargar. Segmento → campaña con vista previa y borrador que se retoma. Constructor: plantilla, lista por teclado, simulación del borrador y «Ir al paso» |
+| `demo/a11y_ux.spec.ts` | axe en las piezas nuevas, tema oscuro y claro, 1280 y 390 px, sin desborde |
+| `stack/flujos_ux.spec.ts` | Contra web + worker + PostgreSQL: respuesta de red cortada con `page.route` y reintento con la misma `Idempotency-Key` (1 solo registro), recarga, vuelta al jugador; recomendación de Analítica; la simulación del borrador no guarda ni audita |
+
+La «respuesta perdida» en la demo envuelve `fetch`: la petición se procesa y el navegador recibe un error de red.

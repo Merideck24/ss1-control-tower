@@ -42,6 +42,8 @@ export const TAB_PERMISSION: Record<string, string> = {
 const ROLE_L: Record<string, string> = { crm_analyst: 'CRM / Marketing', approver: 'Aprobador', tenant_admin: 'Administración', rg_officer: 'Juego responsable', support: 'Soporte', auditor: 'Auditoría' };
 export const roleLabel = (r: string) => ROLE_L[r] ?? r;
 
+/** puntos porcentuales con signo: −23 pp */
+const pp = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(Math.round(x * 100)).toLocaleString('es-CO')} pp`;
 const pct = (x: number, d = 0) => `${(x * 100).toLocaleString('es-CO', { maximumFractionDigits: d, minimumFractionDigits: d })} %`;
 const int = (n: number) => Math.round(n).toLocaleString('es-CO');
 const ctxOf = (c: RecContext, extra: Record<string, unknown> = {}) => ({ days: c.days, brand: c.brand, segment: c.segment, filters: c.filters, ...extra });
@@ -110,7 +112,7 @@ export function recMissions(c: RecContext, d: { missions: Mission[] }): Recommen
   const drop = worst.participants - worst.completions;
   return [{
     id: `gamification:${worst.id}`, report: 'gamification', status: 'ok',
-    finding: { text: `La mayor caída del embudo está en «${worst.name}»: ${int(drop)} de ${int(worst.participants)} participantes no la completan (${pct(rate, 0)} completa).`, change: `${pct(rate - avg, 0)} frente al promedio`, reference: `promedio de las misiones activas: ${pct(avg, 0)}` },
+    finding: { text: `La mayor caída del embudo está en «${worst.name}»: ${int(drop)} de ${int(worst.participants)} participantes no la completan (${pct(rate, 0)} completa).`, change: `${pp(rate - avg)} frente al promedio`, reference: `promedio de las misiones activas: ${pct(avg, 0)}` },
     action: { text: `Revisar la entrega y la meta de «${worst.name}» (${worst.kind === 'streak' ? `${worst.target} días seguidos` : `meta ${int(worst.target)}`}).`, who: ['crm_analyst'], where: { tab: 'gamification', label: 'Gamificación › Misiones' } },
     basis: { data: enough.map((m) => `${m.name}: ${int(m.completions)}/${int(m.participants)}`), limitations: ['Los datos no distinguen si la caída viene de la dificultad de la meta, de la comunicación o de la entrega: revisa antes de cambiarla.', 'Nunca se compensa con incentivos a jugadores con restricción de juego responsable: ya están excluidos de las misiones.'] },
     cta: { kind: 'open', label: 'Abrir la misión', tab: 'gamification', context: ctxOf(c, { report: 'gamification', mission: worst.id }) },

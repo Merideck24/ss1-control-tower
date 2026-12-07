@@ -1,0 +1,90 @@
+{
+  "etiqueta": "despues",
+  "fecha": "2026-12-07T01:36:06.970Z",
+  "completadas": 7,
+  "total": 7,
+  "contexto_conservado": 7,
+  "tareas": [
+    {
+      "tarea": "T1 Crear seguimiento desde el perfil 360",
+      "rol": "crm_analyst",
+      "completada": true,
+      "pasos": 5,
+      "ms": 1524,
+      "errores": 0,
+      "contexto": true,
+      "bloqueo": null,
+      "notas": [
+        "jugador: acq_org_0015 · rumbawin"
+      ]
+    },
+    {
+      "tarea": "T2 Iniciar campaña desde un segmento",
+      "rol": "crm_analyst",
+      "completada": true,
+      "pasos": 12,
+      "ms": 3734,
+      "errores": 0,
+      "contexto": true,
+      "bloqueo": null,
+      "notas": []
+    },
+    {
+      "tarea": "T3 Construir y simular un recorrido",
+      "rol": "crm_analyst",
+      "completada": true,
+      "pasos": 3,
+      "ms": 1883,
+      "errores": 0,
+      "contexto": true,
+      "bloqueo": null,
+      "notas": []
+    },
+    {
+      "tarea": "T4 Interpretar un perfil 360",
+      "rol": "crm_analyst",
+      "completada": true,
+      "pasos": 2,
+      "ms": 861,
+      "errores": 0,
+      "contexto": true,
+      "bloqueo": null,
+      "notas": [
+        "{\"paso\":true,\"recorrido\":true,\"accion\":true}"
+      ]
+    },
+    {
+      "tarea": "T5 Resolver un seguimiento",
+      "rol": "crm_analyst",
+      "completada": true,
+      "pasos": 9,
+      "ms": 2700,
+      "errores": 0,
+      "contexto": true,
+      "bloqueo": null,
+      "notas": []
+    },
+    {
+      "tarea": "T6 Actuar desde un reporte",
+      "rol": "crm_analyst",
+      "completada": true,
+      "pasos": 3,
+      "ms": 1208,
+      "errores": 0,
+      "contexto": true,
+      "bloqueo": null,
+      "notas": []
+    },
+    {
+      "tarea": "T7 Jugador: misión → canje → recibo",
+      "rol": "support",
+      "completada": true,
+      "pasos": 3,
+      "ms": 950,
+      "errores": 0,
+      "contexto": true,
+      "bloqueo": null,
+      "notas": []
+    }
+  ]
+}

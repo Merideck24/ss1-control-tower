@@ -1,6 +1,6 @@
 # Continuidad · SS1 Control Tower
 
-Estado para retomar el trabajo sin contexto previo. Última actualización: 2026-12-07 (incremento **Control Tower 360°**: resumen ejecutivo, Health Score, diccionario de KPI, oportunidades, Action Center y sistema de diseño SS1; detalle y evidencia en [docs/AUDITORIA_CRM_360.md](docs/AUDITORIA_CRM_360.md)). Anterior: 2026-11-26 (cierre de la Fase 2, `5984751`). CI verde sobre ese commit: https://github.com/Merideck24/ss1-control-tower/actions/runs/45850715652 (196 pruebas y 28 de navegador). La ejecución local, con PostgreSQL 16, dio el mismo resultado; es evidencia aparte.
+Estado para retomar el trabajo sin contexto previo. Última actualización: 2026-12-07 (incremento **Del reporte a la acción**: recomendaciones por reporte, seguimientos con contexto, campañas por segmento, simulación del borrador, Perfil 360 como espacio de trabajo y recibos; detalle en [docs/usabilidad/MEJORA_UX.md](docs/usabilidad/MEJORA_UX.md), rama `claude/ux-recorridos-1796603315`). Antes, el mismo día: incremento **Control Tower 360°**: resumen ejecutivo, Health Score, diccionario de KPI, oportunidades, Action Center y sistema de diseño SS1; detalle y evidencia en [docs/AUDITORIA_CRM_360.md](docs/AUDITORIA_CRM_360.md)). Anterior: 2026-11-26 (cierre de la Fase 2, `5984751`). CI verde sobre ese commit: https://github.com/Merideck24/ss1-control-tower/actions/runs/45850715652 (196 pruebas y 28 de navegador). La ejecución local, con PostgreSQL 16, dio el mismo resultado; es evidencia aparte.
 
 ## Dónde está cada cosa
 
@@ -16,6 +16,7 @@ Estado para retomar el trabajo sin contexto previo. Última actualización: 2026
 | Gamificación ampliada (retos, logros, tarjetas, tiempo real, regalos, torneos, clasificaciones, concursos, impacto con grupo de control) y lo que falta | [docs/GAMIFICACION.md](docs/GAMIFICACION.md) |
 | Ruta del jugador, ciclo de vida y tareas proactivas | [docs/RUTA_DEL_JUGADOR.md](docs/RUTA_DEL_JUGADOR.md); en la API `GET /players/:id/route`, `GET /route/distribution`, `GET /proactive/tasks` |
 | Evaluación integral (pruebas, flujo, resultados, defectos) | [docs/EVALUACION_INTEGRAL.md](docs/EVALUACION_INTEGRAL.md) |
+| Recomendaciones, seguimientos, campañas por segmento, simulación del borrador | `src/analytics/recommendations.ts`; API `GET|POST /recommendations`, `POST /actions` con `kind: followup`, `POST /campaigns/preview`, `POST /journeys/simulate-draft`; métricas antes y después en `docs/usabilidad/metricas/` (`scripts/ux-tasks.cjs`, `scripts/ux-perf.cjs`) |
 | Sesiones con operadores | [docs/usabilidad/GUION.md](docs/usabilidad/GUION.md) (0 de 5 realizadas) |
 | Saber qué se probó y qué falló | [docs/QA_REPORT.md](docs/QA_REPORT.md): matriz por módulo, defectos y evidencia |
 | Integrar con el PAM de SS1 | [docs/PAM_INTEGRATION.md](docs/PAM_INTEGRATION.md) y [docs/SS1_DATA_CONTRACT.md](docs/SS1_DATA_CONTRACT.md) |
@@ -28,11 +29,11 @@ Estado para retomar el trabajo sin contexto previo. Última actualización: 2026
 
 ```bash
 npm run typecheck
-DATABASE_URL=postgres://…/descartable npm test   # 243 pruebas; sin DATABASE_URL se omiten las 19 de PostgreSQL
+DATABASE_URL=postgres://…/descartable npm test   # 250 pruebas; sin DATABASE_URL se omiten las 19 de PostgreSQL
 npm run pam:contract                             # contrato PAM con fixtures sintéticos
 npm run openapi && npm run admin:client          # si cambian rutas del catálogo
 npm run build:static
-E2E_DATABASE_URL=postgres://…/postgres npm run e2e   # 36 pruebas de navegador (17 demo + 19 web + worker + PostgreSQL)
+E2E_DATABASE_URL=postgres://…/postgres npm run e2e   # 48 pruebas de navegador (27 demo + 21 web + worker + PostgreSQL)
 ```
 
 Las pruebas de navegador están en `test/e2e/`: qué se trasladó y qué se recreó está en [test/e2e/README.md](test/e2e/README.md). CI corre las dos suites en cada push y pull request.
@@ -75,7 +76,8 @@ Los defectos de incrementos anteriores (16 hallazgos de UX, revisión externa y 
 
 ## Siguiente incremento (en orden)
 
-0. Persistir el Action Center en PostgreSQL con RLS (hoy en memoria) y crear los roles `executive`, `finance` y `marketing` en el servidor.
+0. Persistir el Action Center (seguimientos) y el registro de canjes en PostgreSQL con RLS (hoy en memoria) y crear los roles `executive`, `finance` y `marketing` en el servidor.
+0.1 Quitar la regresión del Control Tower (+22 % hasta quedar completo): la recomendación debe reutilizar el resumen ejecutivo ya calculado.
 1. Correr el contrato contra SS1 apenas lleguen los accesos y resolver o asignar cada discrepancia del informe.
 2. Hacer las cinco sesiones, corregir los problemas de interfaz prioritarios y repetir esas tareas.
 3. Persistir bonos con la reserva de presupuesto en la misma transacción y la bandeja in-app (`docs/DATABASE.md`). Los libros de XP y monedas ya son durables (migración 004).

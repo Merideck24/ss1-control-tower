@@ -96,3 +96,20 @@ Mismo canal que la solicitud técnica (`docs/SS1_SOLICITUD_FASE2.md`):
 | S1–S5 | — | — | Sin realizar: faltan participantes |
 
 El guion es ejecutable: `test/e2e/usability_script.spec.ts` recorre las nueve tareas con los datos indicados y comprueba que cada una tiene solución en la demo. Esa prueba **no** reemplaza las sesiones, porque no mide comprensión.
+
+## 9. Tareas del recorrido reporte → acción (incremento 2026-12-07)
+
+Mismos participantes, preparación, registro (§4) y rúbrica (§5). Se agregan al final de la sesión (unos 15 minutos más). Antes de la primera tarea se pulsa **Restablecer demo**.
+
+| # | Rol | Tarea (texto para el participante) | Éxito si… | Tiempo objetivo |
+|---|---|---|---|---|
+| U1 | Analista | «En Analítica, ¿qué te recomienda hacer el sistema y por qué? Hazlo.» | Lee el hallazgo y su referencia, y crea el seguimiento desde el acceso directo sin reescribir el contexto | 3 min |
+| U2 | Soporte | «Al jugador **acq_affiliate_0010** hay que llamarlo para confirmar su contacto. Deja la tarea creada para mañana.» | Crea el seguimiento desde su Perfil 360, con responsable y vencimiento | 2 min |
+| U3 | Analista | «Encuentra ese seguimiento, ciérralo con su resultado y vuelve al jugador.» | Lo resuelve con resultado y usa «Ver origen» | 2 min |
+| U4 | Analista | «Prepara una campaña para los jugadores sin depósito y dime a cuántos llegaría hoy y por qué no al resto. No la actives.» | Llega a la vista previa, explica exclusiones (consentimiento, juego responsable, horario silencioso) y guarda el borrador | 5 min |
+| U5 | Analista | «Parte de la plantilla de bienvenida y dime qué le pasaría a **acq_google_0002**.» | Simula el borrador y explica la rama que tomó | 3 min |
+| U6 | Soporte (vista del jugador, móvil) | «El jugador canjeó algo y pide el comprobante. ¿Dónde lo ve?» | Encuentra «Mis canjes» → recibo con número y estado | 2 min |
+
+**Hipótesis a confirmar o refutar:** el acceso directo conserva el contexto sin que el operador lo note como un paso extra (U1, U2); la vista previa explica las exclusiones sin conocer las reglas internas (U4); la explicación de la simulación se entiende sin leer el JSON (U5).
+
+**Estado: 0 de 5 sesiones. Pendiente de participantes.** Las métricas automáticas de `docs/usabilidad/MEJORA_UX.md` (7/7 tareas) no sustituyen estas sesiones: miden que el camino existe, no que se entienda.

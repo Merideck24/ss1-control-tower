@@ -991,7 +991,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         if (st.type === 'enter') return `Entra por el evento ${def.trigger.event_type}.`;
         if (!n) return st.outcome;
         if (n.type === 'condition') return `Regla «${ruleText(n.rule as never)}»: ${st.outcome === 'true' || st.outcome === 'sí' ? 'se cumple → rama «sí»' : 'no se cumple → rama «no»'}.`;
-        if (n.type === 'wait') { const h = n.duration_ms / 3_600_000; return `Espera ${h >= 24 ? `${+(h / 24).toFixed(1)} días` : h >= 1 ? `${+h.toFixed(1)} h` : `${Math.round(n.duration_ms / 60_000)} min`} (en la simulación se salta; en producción la instancia queda en pausa hasta entonces).`; }
+        if (n.type === 'wait') { const h = n.duration_ms / 3_600_000; return `Espera ${h >= 24 ? `${+(h / 24).toFixed(1)} ${h === 24 ? 'día' : 'días'}` : h >= 1 ? `${+h.toFixed(1)} h` : `${Math.round(n.duration_ms / 60_000)} min`} (en la simulación se salta; en producción la instancia queda en pausa hasta entonces).`; }
         if (n.type === 'message') { const r = st.decision?.reasons ?? []; return st.decision?.kind === 'allow' ? `Se enviaría por ${n.channel} con «${n.template}». Si el canal falla, se reintenta y, si no se puede, va a la Cola de fallas sin repetir el envío.` : `No se enviaría por ${n.channel}: ${r.map((x) => REASON[x.split(':')[0]] ?? x).join(', ')}${st.decision?.defer_until ? ` (hasta ${st.decision.defer_until})` : ''}.`; }
         if (n.type === 'grant_reward') return st.decision?.kind === 'allow' ? `Se pediría la recompensa ${n.reward_id} al servicio de bonos (con clave de idempotencia; un resultado incierto se concilia antes de reintentar).` : `No se otorgaría la recompensa: ${(st.decision?.reasons ?? []).join(', ')}.`;
         if (n.type === 'split') return `Variante asignada: ${st.outcome}.`;
@@ -1141,7 +1141,7 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       const sub = (m0: string, p: string, b?: Record<string, unknown>) => need(m0, p, b);
       let recs: Recommendation[];
       try {
-        if (report === 'tower') { const ex = await sub('GET', `/executive/summary?days=${days}`); const op = await sub('GET', `/opportunities?days=${days}`); recs = recTower(c, { opportunities: op.items, blocked_kpis: ex.data_quality.blocked_kpis }); }
+        if (report === 'tower') { const ex = await sub('GET', `/executive/summary?days=${days}`); recs = recTower(c, { opportunities: ex.opportunities.top, blocked_kpis: ex.data_quality.blocked_kpis }); } // el resumen ya trae las prioritarias
         else if (report === 'kpis') recs = recKpis(c, { kpis: (await sub('GET', `/kpis/dictionary?days=${days}`)).kpis });
         else if (report === 'gamification') recs = recMissions(c, { missions: (await sub('GET', '/gamification/missions')).missions });
         else if (report === 'failures') recs = recFailures(c, await sub('GET', '/failures' + (filters.channel ? `?channel=${encodeURIComponent(filters.channel)}` : '')));

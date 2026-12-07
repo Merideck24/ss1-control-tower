@@ -383,7 +383,7 @@ nav#favs button:hover{background:var(--hover)}nav#favs button svg{width:18px;hei
   .handoff .sp { flex: 1; }
   .arrived { outline: 3px solid var(--brand); outline-offset: 2px; }
   .nextrec h2 { margin-bottom: 6px; } .rec { border-left: 4px solid var(--brand); padding: 4px 0 4px 12px; margin-bottom: 8px; }
-  .rec.insufficient_data { border-left-color: var(--warn); }
+  .rec.rec-insufficient_data { border-left-color: var(--warn); }
   .recgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 18px; }
   .recgrid h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 4px; }
   .recgrid p, .recgrid ul { margin: 0 0 4px; } .recgrid ul { padding-left: 18px; }
@@ -416,7 +416,7 @@ nav#favs button:hover{background:var(--hover)}nav#favs button svg{width:18px;hei
   .tlk { display: inline-block; min-width: 92px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
   .tl-pam { border-left-color: var(--info) !important; } .tl-contacto { border-left-color: var(--brand) !important; } .tl-seguimiento { border-left-color: var(--warn) !important; } .tl-mision, .tl-recompensa { border-left-color: var(--ok) !important; }
   .fbars { list-style: none; padding: 0; margin: 8px 0; } .fbars li { margin: 4px 0; }
-  .fbar { display: grid; grid-template-columns: minmax(120px, 1.2fr) 3fr auto; gap: 10px; align-items: center; width: 100%; background: none; border: 1px solid transparent; color: var(--ink); padding: 4px 6px; border-radius: 6px; text-align: left; cursor: pointer; font: inherit; }
+  .fbar { text-transform: none; letter-spacing: normal; font-weight: 400; min-height: 0; box-shadow: none; display: grid; grid-template-columns: minmax(120px, 1.2fr) 3fr auto; gap: 10px; align-items: center; width: 100%; background: none; border: 1px solid transparent; color: var(--ink); padding: 4px 6px; border-radius: 6px; text-align: left; cursor: pointer; font: inherit; }
   .fbar:hover, .fbar:focus-visible { border-color: var(--line); background: var(--panel-2); }
   .ftrack { position: relative; height: 14px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
   .ftrack .fp, .ftrack .fc, .fleg .sw { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
@@ -425,7 +425,8 @@ nav#favs button:hover{background:var(--hover)}nav#favs button svg{width:18px;hei
   .canjes { list-style: none; padding: 0; } .canjes li { margin: 6px 0; }
   .receipt { margin: 6px 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; background: var(--panel-2); }
   .receipt h3 { margin: 0 0 4px; font-size: 14px; } .receipt dl.defs { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; } .receipt dt { color: var(--muted); }
-  .confirm { margin: 8px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid currentColor; }
+  .confirm { margin: 8px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); border-left: 4px solid var(--ok); color: var(--ink); background: var(--panel-2); }
+  .confirm.warn { border-left-color: var(--warn); color: var(--ink); } .confirm.ok { color: var(--ink); }
   @media (max-width: 760px) { .fbar { grid-template-columns: 1fr; gap: 4px; } .handoff .sp { display: none; } }
   @media (prefers-reduced-motion: no-preference) {
     .confirm.pop { animation: ss1pop .45s ease-out 1; }
@@ -433,7 +434,7 @@ nav#favs button:hover{background:var(--hover)}nav#favs button svg{width:18px;hei
     .arrived { transition: outline-color .3s; }
     .fc { transition: width .5s ease-out; }
   }
-  @keyframes ss1pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes ss1pop { from { transform: scale(.96); } to { transform: scale(1); } }
   @keyframes ss1pulse { 0% { box-shadow: 0 0 0 0 var(--ok); } 100% { box-shadow: 0 0 0 10px transparent; } }
 </style>
 </head>
@@ -1054,7 +1055,7 @@ async function show() {
   try { clearTimeout(B.timer); } catch { /* B aún no existe en el primer render */ } // ni trabajo pendiente de la vista anterior
   try { if (current !== 'loyalty') rtStop(); } catch { /* aún sin tiempo real */ }
   v.innerHTML = '<p class="muted">Cargando…</p>';
-  try { const body = await VIEWS[current](); v.innerHTML = handoffBar() + (REC_TABS.includes(current) && can('executive.read') ? recBlock(current) : '') + body; BIND[current]?.(); bindHandoff(); loadRecs(v); addCsvButtons(v); nameTables(v); pageToc(v); v.querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => { if (b.dataset.lb) { LBQ.board = b.dataset.lb; LBQ.page = 1; } document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click(); }); }
+  try { const body = await VIEWS[current](); v.innerHTML = handoffBar() + (REC_TABS.includes(current) && can('executive.read') ? recBlock(current) : '') + body; BIND[current]?.(); bindHandoff(); requestAnimationFrame(() => setTimeout(() => loadRecs(v), 0)); /* la vista se pinta primero; la recomendación llega después */ addCsvButtons(v); nameTables(v); pageToc(v); v.querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => { if (b.dataset.lb) { LBQ.board = b.dataset.lb; LBQ.page = 1; } document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click(); }); }
   catch (e) { v.innerHTML = `<div class="card bad">Error: ${esc(e.message)}</div>`; }
 }
 
@@ -1433,8 +1434,9 @@ const VIEWS = {
     B.latest = latest;
     if (can('journeys.draft')) {
       const h = hereCtx();
+      let live = null; try { live = JSON.parse(store.get(CW_KEY() + ':live') ?? 'null'); } catch { /* ilegible */ }
+      if (!CW && live?.id && (!h?.campaign || live.from_at === h.at || live.id === h.campaign_id)) CW = live; // tras recargar se retoma lo que se estaba escribiendo
       if (h?.campaign) { if (h.campaign_id && CW?.id === h.campaign_id) { if (h.segment) CW.segment = h.segment; CW.step = 'audiencia'; } else if (!CW || CW.from_at !== h.at) CW = { ...cwNew(h.segment ?? null), from_at: h.at }; }
-      else if (!CW) { try { const live = JSON.parse(store.get(CW_KEY() + ':live') ?? 'null'); if (live?.id) CW = live; } catch { /* nada */ } }
       if (h?.journey_id && latest.some((j) => j.id === h.journey_id) && B.def?.id !== h.journey_id) { loadDraft(latest.find((j) => j.id === h.journey_id)); B.sel = h.node_id ?? null; }
     }
     const ov = await api('/journeys/overlap');
@@ -3178,7 +3180,7 @@ const recBlock = (report) => `<section class="card nextrec" data-report="${repor
 let REC_CACHE = {};
 function recHtml(x, i) {
   const c = x.cta;
-  return `<article class="rec ${x.status}" data-recid="${esc(x.id)}">
+  return `<article class="rec rec-${x.status}" data-recid="${esc(x.id)}">
     ${x.status === 'insufficient_data' ? '<p class="warn"><b>Datos insuficientes.</b> La recomendación es verificar antes de actuar.</p>' : ''}
     <div class="recgrid">
       <div><h3>Hallazgo</h3><p>${esc(x.finding.text)}</p><p class="muted">${x.finding.change ? `${esc(x.finding.change)} · ` : ''}frente a ${esc(x.finding.reference)}</p></div>
@@ -3264,6 +3266,7 @@ function cwErrors(fields) {
 function cwStepShow() { document.querySelectorAll('#cw .cwstep').forEach((f) => f.hidden = f.dataset.step !== CW.step); document.querySelectorAll('#cw .cwnav li').forEach((li, j) => { const k = CW_STEPS[j][0]; li.toggleAttribute('aria-current', k === CW.step); if (k === CW.step) li.setAttribute('aria-current', 'step'); }); $(`#cw [data-step="${CW.step}"] input, #cw [data-step="${CW.step}"] select, #cw [data-step="${CW.step}"] button`)?.focus(); store.set(CW_KEY() + ':live', JSON.stringify(CW)); }
 function cwBind() {
   if (!$('#cw')) return;
+  store.set(CW_KEY() + ':live', JSON.stringify(CW));
   const go = (k) => { cwRead(); if (k && CW.step === 'objetivo' && !CW.name.trim()) { $('#cw-objetivo-err').textContent = 'Ponle un nombre a la campaña. Ejemplo: «Reactivación de diciembre».'; $('#cw-name').setAttribute('aria-invalid', 'true'); $('#cw-name').focus(); return; } CW.step = k; cwStepShow(); };
   document.querySelectorAll('[data-cw-next]').forEach((b) => b.onclick = () => go(b.dataset.cwNext));
   document.querySelectorAll('[data-cw-prev],[data-cw-to]').forEach((b) => b.onclick = () => { cwRead(); CW.step = b.dataset.cwPrev ?? b.dataset.cwTo; cwStepShow(); });
