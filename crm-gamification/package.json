@@ -10,6 +10,7 @@
   "scripts": {
     "start": "CRM_DEV_AUTH=1 node src/api/server.ts",
     "test": "node --test test/*.test.ts",
+    "ss1:aggregator": "node scripts/ss1-aggregator-check.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p integrations/ss1-admin",
     "lint": "eslint .",
     "build:static": "node scripts/build-static.mjs",

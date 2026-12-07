@@ -131,6 +131,7 @@ Rama `feature/control-tower-360` (integra `main` `e3b6453`). Detalle en [docs/36
 1. **Prueba de contrato real.** Necesita, en una sola entrega: URL del entorno autorizado, credencial de solo lectura (por el gestor de secretos), filas reales anonimizadas y acceso a `GET /admin/auth/me`. La solicitud está en `docs/SS1_SOLICITUD_FASE2.md`, **pendiente de envío** por el canal del equipo. Con eso: `SS1_API_BASE=… SS1_API_TOKEN=… npm run pam:contract -- --live --out <ruta fuera del repo>`.
 2. **Cinco operadores** para las sesiones de usabilidad (0 de 5).
 3. Campos de jugador (email, idioma, zona horaria, afiliado y consentimiento) y la fuente de casos de soporte.
+4. **Aggregator de juegos (develop).** Conectado en solo lectura (`npm run ss1:aggregator`): el cliente existe pero tiene 0 proveedores habilitados, así que no hay juegos. Falta que SS1 habilite proveedores y rote el secret, que se compartió por chat. Ver `docs/PAM_INTEGRATION.md` §9.
 
 | Bloqueo | Responsable | Criterio de cierre |
 |---|---|---|

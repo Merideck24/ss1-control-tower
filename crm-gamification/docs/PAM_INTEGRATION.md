@@ -89,3 +89,35 @@ SS1_API_BASE=https://… SS1_API_TOKEN=… npm run pam:contract -- --live --out 
 El token se lee solo del entorno y no aparece en la salida. El informe está redactado: ids, campos, códigos y conteos, sin usernames, correos ni la credencial (lo comprueba `test/pam_validation.test.ts`).
 
 **Evidencia hoy.** Contrato validado con fixtures sintéticos que cubren los mapeos y errores pedidos a SS1, incluidas las respuestas 401 y 403 simuladas. **No se ha ejecutado contra SS1:** faltan el entorno, la credencial, las filas anonimizadas y `GET /admin/auth/me` (`docs/SS1_SOLICITUD_FASE2.md`). Al recibirlos, se corre `--live`, se guarda el informe fuera del repositorio y cada discrepancia se resuelve o se asigna. Las filas reales no se versionan salvo autorización expresa.
+
+## 9. Aggregator de juegos de SS1 (catálogo, solo lectura)
+
+El Aggregator (`https://develop-api.syssoft1.com/docs/integration`) es una superficie distinta del PAM: catálogo de
+juegos, lanzamiento y llamadas a la wallet del operador. **No** trae perfil, KYC, juego responsable, consentimientos
+ni eventos del jugador; eso sigue viniendo del PAM (secciones anteriores).
+
+- **Qué usa el CRM:** solo lectura del catálogo — `GET /categories`, `GET /tags` (globales) y `GET /{secret}/providers`,
+  `/{secret}/brands`, `/{secret}/games` (paginado). Sirve para nombrar juegos, proveedores y categorías en misiones y
+  para etiquetar la actividad de juego.
+- **Qué no usa:** `GET /{secret}/open`. Lanzar un juego crea o actualiza jugadores en SS1; requiere autorización
+  expresa y no forma parte de este conector.
+- **Credencial:** el secret del cliente (UUID) va en la ruta, sin cabeceras de autenticación. Se lee de
+  `SS1_AGGREGATOR_SECRET` o de `SS1_AGGREGATOR_SECRET_FILE` (archivo fuera del repositorio), nunca de argumentos;
+  los errores e informes lo muestran como `{secret}`. Límite del servidor: 60 peticiones por minuto e IP.
+- **Código:** `src/integration/ss1Aggregator.ts` (cliente y `checkAggregator`), pruebas con datos sintéticos en
+  `test/ss1_aggregator.test.ts`.
+- **Verificación:**
+
+  ```bash
+  SS1_AGGREGATOR_BASE=https://develop-api.syssoft1.com SS1_AGGREGATOR_SECRET_FILE=<ruta fuera del repo> npm run ss1:aggregator
+  ```
+
+**Estado verificado (7 de diciembre de 2026):**
+
+| Entorno | Resultado |
+|---|---|
+| `develop-api.syssoft1.com` | Cliente reconocido. Catálogo global: 38 categorías y 54 etiquetas. Del cliente: **0 proveedores, 0 marcas, 0 juegos** |
+| `api.syssoft1.com` (producción) | El secret no corresponde a ningún cliente (404 `Client`) |
+
+**Pendiente de SS1:** habilitar al menos un proveedor para el cliente de develop, para que el catálogo del cliente
+tenga juegos; y rotar el secret, que se compartió por chat.
