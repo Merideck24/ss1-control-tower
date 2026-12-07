@@ -115,3 +115,20 @@ test('Seguimientos: la otra réplica los ve, sobreviven al reinicio y el reinten
   const C = await replica('web-c3');
   try { assert.equal(C.app.followups.get(T, id)?.outcome, 'Canal reenviado', 'tras reiniciar'); } finally { await C.b.stop(); }
 });
+
+test('Campañas guiadas: el borrador se reanuda en otra réplica y tras reiniciar', { skip }, async () => {
+  const A = await replica('web-a4'), B = await replica('web-b4');
+  const actor = { id: 'ana@ss1', tenant_id: T };
+  const tpl = A.app.channels.templates(T);
+  let id = '';
+  try {
+    id = A.app.campaigns.save(actor, { request_id: 'cmp-rq-1', name: 'Reactivar verificados', objective: 'reactivation', step: 'audience' } as never, tpl).id;
+    await A.b.flush(); await B.b.tick();
+    assert.equal(B.app.campaigns.get(T, id)?.step, 'audience', 'B lo ve en el paso donde quedó');
+    B.app.campaigns.save(actor, { id, channel: 'email', step: 'message' } as never, tpl);
+    await B.b.flush(); await A.b.tick();
+    assert.equal(A.app.campaigns.get(T, id)?.channel, 'email', 'A ve el avance');
+  } finally { await A.b.stop(); await B.b.stop(); }
+  const C = await replica('web-c4');
+  try { assert.equal(C.app.campaigns.get(T, id)?.step, 'message', 'tras reiniciar'); } finally { await C.b.stop(); }
+});

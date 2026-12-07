@@ -29,6 +29,8 @@ import { findEndpoint, SCOPES } from './catalog.ts';
 import { RECOGNITION_LADDER } from '../gamification/recognition.ts';
 import { BI_KPIS, parseFinancialCsv, periodReport, rankings, reconcile, type RankDim } from '../analytics/bi.ts';
 import { nextForFunnel, nextForPeriods, nextForRanking } from '../analytics/nextAction.ts';
+import { FieldErrors } from '../crm/followups.ts';
+import { CampaignService, OBJECTIVES, REASON_LABEL, reasonKey, STEPS, type Campaign } from '../crm/campaigns.ts';
 import { buildOpenApi, API_VERSION } from './openapi.ts';
 import { computeRfm, distribution, lifecycleOf, LIFECYCLE_LABELS, RFM_LABELS } from '../analytics/rfm.ts';
 import { ABUSE_RULES } from '../analytics/bonusAbuse.ts';
@@ -1125,6 +1127,69 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
     if ((r = m(/^POST \/followups\/([\w-]+)$/))) {
       if (!can(actor, 'followups.write')) return forbid('followups.write');
       return ok(app.followups.view(app.followups.update(actor, r[1], req.body as never), true));
+    }
+    // ───────── Campaña guiada (borrador reanudable → vista previa → recorrido en borrador) ─────────
+    if (r0 === 'GET /campaigns/options') {
+      if (!can(actor, 'journeys.draft')) return forbid('journeys.draft');
+      return ok({ objectives: OBJECTIVES, steps: STEPS, channels: CHANNELS, events: EVENT_TYPES.filter((e) => !NON_PLAYER_EVENTS.includes(e)).map((e) => ({ id: e, label: eventLabel(e) })),
+        templates: app.channels.templates(T).filter((t) => t.purpose === 'marketing').map((t) => ({ key: t.key, subject: t.content.es?.subject ?? t.key, body: t.content.es?.body ?? '' })),
+        fields: SEGMENT_FIELDS.filter((f) => !/^(rfm\.|pred\.|persona$|nba\.|abuse\.)/.test(f)) });
+    }
+    if (r0 === 'GET /campaigns') {
+      if (!can(actor, 'journeys.draft') && !can(actor, 'analytics.read')) return forbid('journeys.draft');
+      return ok({ items: app.campaigns.list(T) });
+    }
+    if (r0 === 'POST /campaigns') {
+      if (!can(actor, 'journeys.draft')) return forbid('journeys.draft');
+      const isNew = !req.body.id;
+      return ok(app.campaigns.save(actor, req.body as never, app.channels.templates(T)), isNew ? 201 : 200);
+    }
+    if (r0 === 'POST /campaigns/preview') {
+      if (!can(actor, 'journeys.draft')) return forbid('journeys.draft');
+      const b = req.body as never as Campaign;
+      const errs = CampaignService.validate({ ...b, name: b.name || 'vista previa' }, true, app.channels.templates(T));
+      if (Object.keys(errs).length) throw new FieldErrors(errs, 'invalid_campaign');
+      const now = app.clock.now();
+      const seg = runSegment({ id: 'campaign-preview', tenant_id: T, name: 'preview', version: 0, rules: b.audience!.rules }, app.ingestor.all(T), now);
+      const counts = new Map<string, number>(); let allow = 0, deferred = 0, capped = 0;
+      for (const id of seg.members) {
+        const prof = app.ingestor.get(T, id)!;
+        const d = app.policy.decide({ profile: prof, purpose: 'marketing', channel: b.channel, dry: true });
+        if (d.kind === 'allow') allow++; else if (d.kind === 'defer') deferred++;
+        else if (d.reasons.every((x) => reasonKey(x).startsWith('frequency_cap'))) capped++; // tope de hoy: puede recibirla otro día
+        else for (const k of new Set(d.reasons.map(reasonKey).filter((x) => !x.startsWith('frequency_cap')))) counts.set(k, (counts.get(k) ?? 0) + 1);
+      }
+      const reachable = allow + deferred + capped;
+      const pol = app.policy.policyFor({ tenant_id: T, brand_id: brand ?? 'rumbawin', country: { value: 'CO' } } as never);
+      const draft = CampaignService.toJourney({ ...b, id: 'cmp_preview' } as Campaign, brand ?? 'rumbawin');
+      const issues = reviewJourney(draft as never, { template: (k) => app.channels.template(T, k), reward: () => undefined });
+      const conflicts = app.registry.live(T).filter((j) => j.purpose === 'marketing' && j.trigger.event_type === b.schedule!.trigger_event)
+        .map((j) => ({ journey_id: j.id, name: j.name, message: `«${j.name}» también se dispara con «${eventLabel(j.trigger.event_type)}»${j.overlap ? ` (grupo ${j.overlap.group})` : ''}: un jugador podría recibir ambos el mismo día; los topes de frecuencia limitan el total.` }));
+      const ctl = b.measure!.control_group_pct;
+      return ok({
+        as_of: now.toISOString(), universe: seg.universe,
+        audience: { size: seg.members.length, rule: ruleText(b.audience!.rules as never) },
+        exclusions: [...counts].map(([reason, players]) => ({ reason, label: REASON_LABEL[reason] ?? reason, players })).sort((x, y) => y.players - x.players),
+        reachable, deferred_now: deferred, capped_today: capped, treated_estimate: Math.round(reachable * (1 - ctl / 100)), control_estimate: reachable - Math.round(reachable * (1 - ctl / 100)),
+        quiet_hours: pol?.quiet_hours ?? null, frequency: pol ? { per_day: pol.max_marketing_per_day, per_week: pol.max_marketing_per_week ?? null, channel_per_day: pol.max_marketing_per_day_by_channel?.[b.channel!] ?? null } : null,
+        conflicts, blockers: issues.filter((i) => i.severity === 'error').map((i) => i.message), warnings: issues.filter((i) => i.severity !== 'error').map((i) => i.message),
+        ready: !issues.some((i) => i.severity === 'error') && reachable > 0,
+        measure: { event: b.measure!.event, label: eventLabel(b.measure!.event), horizon_days: b.measure!.horizon_days, control_group_pct: ctl, how: `Comparar la tasa de «${eventLabel(b.measure!.event)}» entre tratados y grupo de control a ${b.measure!.horizon_days} días, en Analítica → impacto del recorrido.` },
+        note: 'Estimación con los datos de hoy, sin efectos: no envía, no registra alertas ni crea instancias. Juego responsable, consentimiento y topes se vuelven a revisar en cada envío.',
+      });
+    }
+    if ((r = m(/^GET \/campaigns\/([\w-]+)$/))) {
+      if (!can(actor, 'journeys.draft') && !can(actor, 'analytics.read')) return forbid('journeys.draft');
+      const c = app.campaigns.get(T, r[1]); return c ? ok(c) : { status: 404, body: { error: 'not_found', message: 'Campaña inexistente.' } };
+    }
+    if ((r = m(/^POST \/campaigns\/([\w-]+)\/build$/))) {
+      if (!can(actor, 'journeys.draft')) return forbid('journeys.draft');
+      const c = app.campaigns.get(T, r[1]); if (!c) return { status: 404, body: { error: 'not_found', message: 'Campaña inexistente.' } };
+      if (c.status === 'built' && c.journey_id) return ok({ campaign: c, journey: app.registry.list(T).find((j) => j.id === c.journey_id) });
+      const errs = CampaignService.validate(c, true, app.channels.templates(T));
+      if (Object.keys(errs).length) throw new FieldErrors(errs, 'invalid_campaign');
+      const j = app.registry.saveDraft(actor, CampaignService.toJourney(c, brand ?? 'rumbawin') as never);
+      return ok({ campaign: app.campaigns.markBuilt(actor, c.id, j.id), journey: j });
     }
     // Business Intelligence: catálogo de KPI, reporte por período, rankings explicables y conciliación con SS1
     if (r0 === 'GET /bi/kpis') {

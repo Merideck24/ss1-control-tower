@@ -33,6 +33,8 @@ test('Ranking: un elemento «potencial» lleva a preparar una campaña; si solo 
   assert.match(r.action.label, /campaña/i);
   assert.equal(r.link.kind, 'draft');
   assert.equal(r.link.ctx.juego, 'g_rio_magico');
+  assert.equal(r.link.tab, 'campaigns', 'abre la campaña guiada');
+  assert.equal(r.link.ctx.objetivo, 'visibility');
   const thin = nextForRanking({ dimension: 'game', rows: [{ ...base, key: 'g_y', tags: ['muestra insuficiente'], enough_sample: false }] }, { days: 7 });
   assert.equal(thin.sufficient, false);
 });

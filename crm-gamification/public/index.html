@@ -43,6 +43,9 @@
   }
   .funnel { margin: 8px 0; } .funnel-t td, .funnel-t th { padding: 4px 8px; } .fbar { display: inline-block; height: 8px; width: var(--w); max-width: 120px; background: var(--brand); border-radius: 4px; margin-right: 6px; vertical-align: middle; transition: width .4s ease; }
   .linkish { background: none; border: 0; color: var(--brand); text-decoration: underline; padding: 0; cursor: pointer; font: inherit; }
+  .stepper { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0; margin: 10px 0; }
+  .stepper li[aria-current="step"] button { font-weight: 700; text-decoration: underline; }
+  .cwprev table { margin: 8px 0; }
   @media (prefers-reduced-motion: reduce) { .fbar, .nextaction, .sim-step { transition: none !important; animation: none !important; } }
   .nextaction { border: 1px solid var(--brand); border-radius: var(--radius); padding: 10px 14px; margin: 12px 0; background: var(--brand-soft); } .nextaction h3 { margin: 0 0 6px; font-size: 15px; }
   .na-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 8px; } .na-grid dt { font-weight: 700; } .na-grid dd { margin: 0; } .na-thin { border-style: dashed; }
@@ -366,7 +369,7 @@
 <script>
 // pestaña → permiso requerido (null = visible para todos)
 const TABS = [
-  ['tower', 'Control Tower', null], ['profile', 'Perfil 360', 'players.read'], ['segments', 'Segmentos', 'segments.preview'], ['builder', 'Constructor', null],
+  ['tower', 'Control Tower', null], ['profile', 'Perfil 360', 'players.read'], ['segments', 'Segmentos', 'segments.preview'], ['builder', 'Constructor', null], ['campaigns', 'Campañas', 'journeys.draft'],
   ['approval', 'Aprobación', null], ['analytics', 'Analítica', 'analytics.read'], ['gamification', 'Gamificación', 'gamification.read'], ['loyalty', 'Fidelidad (móvil)', 'players.read'], ['content', 'Plantillas', 'content.read'], ['policies', 'Políticas por mercado', 'policy.read'], ['onsite', 'Contenido en sitio', 'onsite.read'], ['rg', 'Juego responsable', 'rg.monitor'], ['challenges', 'Retos y logros', 'gamification.read'], ['gifts', 'Regalos', 'gamification.read'], ['leaderboards', 'Clasificaciones', 'gamification.read'], ['contests', 'Concursos', 'gamification.read'], ['season', 'Temporada', 'gamification.read'], ['bi', 'Business Intelligence', 'analytics.read'], ['followups', 'Seguimientos', 'players.read'], ['failures', 'Cola de fallas', 'failures.read'], ['integrations', 'Integraciones', 'integration.read'], ['copilot', 'Copiloto', 'copilot'], ['audit', 'Auditoría', 'audit.read'],
 ];
 let SESSION = { permissions: [], copilot_tools: [], copilot_ask: false };
@@ -609,7 +612,7 @@ let ROUTE = {};
 const ROUTE_KEY = 'ss1-crm-route-v1';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } } };
 /** la URL usa el nombre del menú (#/plantillas); las claves antiguas (#/content) siguen funcionando */
-const SLUG = { tower: 'control-tower', profile: 'perfil-360', segments: 'segmentos', builder: 'constructor', approval: 'aprobacion', analytics: 'analitica', gamification: 'gamificacion', loyalty: 'fidelidad', content: 'plantillas', policies: 'politicas', onsite: 'contenido-en-sitio', rg: 'juego-responsable', challenges: 'retos', gifts: 'regalos', leaderboards: 'clasificaciones', contests: 'concursos', season: 'temporada', bi: 'business-intelligence', followups: 'seguimientos', failures: 'cola-de-fallas', integrations: 'integraciones', copilot: 'copiloto', audit: 'auditoria' };
+const SLUG = { tower: 'control-tower', profile: 'perfil-360', segments: 'segmentos', builder: 'constructor', campaigns: 'campanas', approval: 'aprobacion', analytics: 'analitica', gamification: 'gamificacion', loyalty: 'fidelidad', content: 'plantillas', policies: 'politicas', onsite: 'contenido-en-sitio', rg: 'juego-responsable', challenges: 'retos', gifts: 'regalos', leaderboards: 'clasificaciones', contests: 'concursos', season: 'temporada', bi: 'business-intelligence', followups: 'seguimientos', failures: 'cola-de-fallas', integrations: 'integraciones', copilot: 'copiloto', audit: 'auditoria' };
 const UNSLUG = Object.fromEntries(Object.entries(SLUG).map(([k, v]) => [v, k]));
 function parseRoute() {
   const [rawTab, qs] = location.hash.replace(/^#\/?/, '').split('?');
@@ -675,9 +678,14 @@ function fuBind(onDone) {
   f.elements.title.focus();
 }
 
+// ---------- Campaña guiada ----------
+const STEPS_CW = ['objective', 'audience', 'channel', 'message', 'schedule', 'measure', 'preview'];
+const CW_LABEL = { objective: 'Objetivo', audience: 'Audiencia', channel: 'Canal', message: 'Mensaje', schedule: 'Calendario', measure: 'Medición', preview: 'Vista previa' };
+const CW = { opt: null, cur: null, rules: null, req: null };
+
 // ---------- «Siguiente acción recomendada» (cada reporte) ----------
 const ROLE_LABEL = { crm_analyst: 'Analista CRM', approver: 'Aprobador', support: 'Soporte', rg_officer: 'Juego responsable', tenant_admin: 'Admin de tenant', auditor: 'Auditor' };
-const NA_TAB = { tower: 'Control Tower', bi: 'Business Intelligence', analytics: 'Analítica', builder: 'Constructor' };
+const NA_TAB = { tower: 'Control Tower', bi: 'Business Intelligence', analytics: 'Analítica', builder: 'Constructor', campaigns: 'Campañas' };
 /** Bloque visible con hallazgo, acción, fundamento, acceso directo y medición. `origin` se guarda en el seguimiento. */
 const NA_SCOPE = { bi_period: 'período', bi_ranking: 'ranking', journey_funnel: 'embudo del recorrido', tower: 'torre de control' };
 function nextActionHtml(na, key, level = 3) {
@@ -806,6 +814,7 @@ const ICON_PATHS = {
   tower: '<path d="M3 13h4v8H3zM10 9h4v12h-4zM17 4h4v17h-4z"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
   segments: '<path d="M4 4h16l-6 8v6l-4 2v-8z"/>',
+  campaigns: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M17.5 6.5a7 7 0 0 1 0 11"/>',
   builder: '<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M9 6h4a2 2 0 0 1 2 2v7"/>',
   approval: '<path d="M9 12l2 2 4-4"/><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/>',
   analytics: '<path d="M4 19h16"/><path d="M4 15l5-5 4 4 7-7"/>',
@@ -1190,6 +1199,56 @@ const VIEWS = {
       <textarea id="excl" rows="3" aria-label="Exclusiones del segmento (JSON)">${esc(JSON.stringify({ field: 'rg', op: 'neq', value: 'none' }))}</textarea>
       <div class="row"><button type="button" class="ghost" id="rbapply">Aplicar el JSON al formulario</button></div></details>
       <div class="row" style="margin-top:10px"><button id="prev">Vista previa</button></div><div id="segout"></div></div>`;
+  },
+  async campaigns() {
+    const C = CTX();
+    const [opt, list] = await Promise.all([api('/campaigns/options'), api('/campaigns')]);
+    CW.opt = opt;
+    // reanudar: borrador de la URL; o uno nuevo con el contexto de origen (segmento, reporte)
+    let cur = C.campana ? list.items.find((x) => x.id === C.campana) : null;
+    if (!cur) {
+      let rules = null; try { rules = C.audiencia ? JSON.parse(C.audiencia) : null; } catch { rules = null; }
+      cur = { name: C.nombre ?? '', objective: C.objetivo ?? '', step: rules ? 'audience' : 'objective', ...(rules ? { audience: { rules, origin: C.origen ?? 'segment' } } : {}), context: Object.fromEntries(Object.entries(C).filter(([k]) => !['campana', 'audiencia', 'paso'].includes(k))) };
+    }
+    CW.cur = cur;
+    const lost = C.campana && !cur.id ? `<p class="warn" role="status">No se encontró el borrador <code>${esc(C.campana)}</code> (en la demo los datos se reinician al recargar): empiezas una campaña nueva.</p>` : '';
+    const step = STEPS_CW.includes(C.paso) ? C.paso : cur.step ?? 'objective';
+    const done = (s) => Boolean(cur.id) && STEPS_CW.indexOf(s) < STEPS_CW.indexOf(cur.step ?? 'objective');
+    const nav = `<ol class="stepper" aria-label="Pasos de la campaña">${STEPS_CW.map((s, i) => `<li${s === step ? ' aria-current="step"' : ''}><button type="button" class="linkish" data-cw-step="${s}">${i + 1}. ${esc(CW_LABEL[s])}${done(s) ? ' ✓' : ''}</button></li>`).join('')}</ol>`;
+    const sel = (name, items, val, ph) => `<select name="${name}" id="cw-${name}" aria-describedby="cwe-${name}"><option value="">${esc(ph)}</option>${items.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(val ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const err = (k) => `<span class="ferr" id="cwe-${k}" role="alert"></span>`;
+    const ev = opt.events.map((e) => [e.id, e.label]);
+    const tpl = opt.templates.find((t) => t.key === cur.template);
+    const body = {
+      objective: `<label for="cw-name">Nombre <span class="muted">(obligatorio)</span></label><input name="name" id="cw-name" value="${esc(cur.name ?? '')}" placeholder="p. ej. Reactivar verificados de noviembre" aria-describedby="cwe-name">${err('name')}
+        <label for="cw-objective">Objetivo</label>${sel('objective', Object.entries(opt.objectives), cur.objective, 'Elige el objetivo')}${err('objective')}`,
+      audience: `<p class="muted">Quién entra. Solo campos del perfil: se evalúan en el momento del envío. Juego responsable, consentimiento y topes se aplican siempre, aunque no los incluyas aquí.</p><div id="cwRules"></div>${err('audience')}
+        <details class="tech"><summary>Editar como JSON (avanzado: Y, O y NOT combinados)</summary><textarea id="cwjson" rows="6" aria-label="Reglas de audiencia (JSON)">${esc(JSON.stringify(cur.audience?.rules ?? { and: [] }, null, 2))}</textarea>
+        <div class="row"><button type="button" class="ghost" id="cwjsonapply">Aplicar el JSON</button></div></details>`,
+      channel: `<label for="cw-channel">Canal</label>${sel('channel', opt.channels.map((c) => [c, lbl(c)]), cur.channel, 'Elige el canal')}${err('channel')}<p class="muted">El jugador debe haber dado consentimiento de marketing para este canal; la vista previa cuenta a quienes no.</p>`,
+      message: `<label for="cw-template">Plantilla de marketing</label>${sel('template', opt.templates.map((t) => [t.key, t.subject]), cur.template, 'Elige la plantilla')}${err('template')}
+        <div class="card" id="cwtpl" aria-live="polite">${tpl ? `<b>${esc(tpl.subject)}</b><p>${esc(tpl.body)}</p>` : '<span class="muted">Elige una plantilla para ver el texto.</span>'}</div>`,
+      schedule: `<label for="cw-trigger_event">Cuándo entra el jugador</label>${sel('trigger_event', ev, cur.schedule?.trigger_event, 'Elige el evento')}
+        <label for="cw-delay_hours">Espera antes del envío (horas)</label><input type="number" min="0" max="720" name="delay_hours" id="cw-delay_hours" value="${esc(cur.schedule?.delay_hours ?? 0)}" aria-describedby="cwe-schedule">${err('schedule')}
+        <p class="muted">En horario silencioso del mercado el envío se pospone, salvo el mensaje en la app.</p>`,
+      measure: `<label for="cw-event">Resultado a medir</label>${sel('event', ev, cur.measure?.event, 'Elige el evento')}
+        <label for="cw-horizon_days">Horizonte (días)</label><input type="number" min="1" max="90" name="horizon_days" id="cw-horizon_days" value="${esc(cur.measure?.horizon_days ?? 14)}">
+        <label for="cw-control_group_pct">Grupo de control (%)</label><input type="number" min="5" max="50" name="control_group_pct" id="cw-control_group_pct" value="${esc(cur.measure?.control_group_pct ?? 10)}" aria-describedby="cwe-measure">${err('measure')}
+        <p class="muted">Sin grupo de control no se puede saber si la campaña causó el cambio.</p>`,
+      preview: `<p>Revisa la audiencia estimada, quién queda fuera y por qué, el horario silencioso y los conflictos antes de construir.</p>
+        <button type="button" data-cw-preview>Calcular vista previa</button><div id="cwprev" aria-live="polite"></div>`,
+    }[step];
+    const isLast = step === 'preview';
+    const drafts = list.items.length ? `<details${C.campana ? '' : ' open'}><summary>Borradores y campañas (${list.items.length})</summary><ul class="plainlist">${list.items.map((x) => `<li><button type="button" class="linkish" data-cw-open="${esc(x.id)}">${esc(x.name)}</button> <span class="chip${x.status === 'built' ? ' ok' : ''}">${x.status === 'built' ? 'Construida' : `Borrador · ${esc(CW_LABEL[x.step] ?? x.step)}`}</span> <span class="muted">${esc(dateL(x.updated_at))}</span></li>`).join('')}</ul></details>` : '';
+    const built = cur.status === 'built';
+    return `<div class="card"><h2>Campaña guiada${cur.id ? `: ${esc(cur.name)}` : ''}</h2>
+      <p class="muted">Objetivo → audiencia → canal → mensaje → calendario → medición → vista previa. Se guarda en cada paso: puedes cerrar y retomarla.</p>
+      ${lost}${drafts}${nav}
+      ${built ? `<div class="card fu-created" role="status"><b>Construida:</b> recorrido <code>${esc(cur.journey_id)}</code> en borrador. Se activa al aprobarlo y publicarlo.
+        <div class="row"><button type="button" class="ghost" data-cw-journey="${esc(cur.journey_id)}">Abrir en el Constructor</button>${can('journeys.submit') ? `<button type="button" data-cw-submit="${esc(cur.journey_id)}">Enviar a aprobación</button>` : ''}<button type="button" class="ghost" data-cw-new>Nueva campaña</button></div></div>` : `
+      <form id="cwiz" novalidate><fieldset><legend>${esc(CW_LABEL[step])}</legend>${body}</fieldset>
+        <div class="row">${STEPS_CW.indexOf(step) > 0 ? '<button type="button" class="ghost" data-cw-back>Anterior</button>' : ''}${isLast ? (cur.id ? '<button type="button" data-cw-build>Construir recorrido en borrador</button>' : '') : '<button type="submit">Guardar y seguir</button>'}<button type="button" class="ghost" data-cw-new>Nueva campaña</button></div>
+        <div id="cwout" role="status"></div></form>`}</div>`;
   },
   async builder() {
     const js = await api('/journeys');
@@ -2561,8 +2620,81 @@ const BIND = {
         try { rules = JSON.parse($('#rules').value || '{"and":[]}'); exclusions = excl ? JSON.parse(excl) : undefined; }
         catch { $('#segout').innerHTML = '<p class="bad">El JSON de las reglas no es válido. Usa el formulario o revisa comillas, comas y llaves.</p>'; return; }
         const r = await api('/segments/preview', { method: 'POST', body: { rules, exclusions } });
-        $('#segout').innerHTML = `<div class="grid" style="margin-top:10px"><div class="card"><h2>Tamaño</h2><div class="kpi">${r.size}</div></div><div class="card"><h2>Excluidos</h2><div class="kpi">${r.excluded}</div></div><div class="card"><h2>Universo</h2><div class="kpi">${r.universe}</div></div></div><p class="muted">Snapshot ${esc(r.snapshot_hash.slice(0, 12))}. La elegibilidad se revalida al ejecutar.</p>`;
+        $('#segout').innerHTML = `<div class="grid" style="margin-top:10px"><div class="card"><h2>Tamaño</h2><div class="kpi">${r.size}</div></div><div class="card"><h2>Excluidos</h2><div class="kpi">${r.excluded}</div></div><div class="card"><h2>Universo</h2><div class="kpi">${r.universe}</div></div></div><p class="muted">Snapshot ${esc(r.snapshot_hash.slice(0, 12))}. La elegibilidad se revalida al ejecutar.</p>${can('journeys.draft') ? '<div class="row"><button type="button" data-seg-campaign>Iniciar campaña con este segmento</button></div>' : ''}`;
+        if ($('[data-seg-campaign]')) $('[data-seg-campaign]').onclick = () => goTo('campaigns', { audiencia: JSON.stringify(exclusions ? { and: [rules, { not: exclusions }] } : rules), origen: 'segment' });
       } catch (e) { $('#segout').innerHTML = `<p class="bad">${esc(e.message)} ${esc(JSON.stringify(e.data?.errors ?? ''))}</p>`; }
+    };
+  },
+  campaigns() {
+    const C = CTX(); const cur = CW.cur; const f = $('#cwiz');
+    const step = STEPS_CW.includes(C.paso) ? C.paso : cur.step ?? 'objective';
+    const goStep = (s, id = cur.id) => goTo('campaigns', { ...C, ...(id ? { campana: id, audiencia: undefined } : {}), paso: s }); // sin guardar aún: la audiencia de origen sigue en la URL
+    document.querySelectorAll('[data-cw-step]').forEach((b) => b.onclick = () => goStep(b.dataset.cwStep));
+    document.querySelectorAll('[data-cw-open]').forEach((b) => b.onclick = () => goTo('campaigns', { campana: b.dataset.cwOpen }));
+    document.querySelectorAll('[data-cw-new]').forEach((b) => b.onclick = () => goTo('campaigns', {}));
+    document.querySelectorAll('[data-cw-journey]').forEach((b) => b.onclick = () => goTo('builder', { recorrido: b.dataset.cwJourney }));
+    document.querySelectorAll('[data-cw-submit]').forEach((b) => b.onclick = async () => {
+      try { await api(`/journeys/${b.dataset.cwSubmit}/submit`, { method: 'POST' }); flash('Enviado a aprobación: un aprobador lo revisa y lo publica.', 'ok'); b.disabled = true; } catch (e) { flash(e.message, 'bad'); }
+    });
+    if (step === 'audience' && $('#cwRules')) fieldMetaList().then((meta) => {
+      const ok = meta.filter((m) => CW.opt.fields.includes(m.field));
+      mountRuleBuilder($('#cwRules'), 'cw', ok, cur.audience?.rules ?? null, (r) => { CW.rules = r; if ($('#cwjson')) $('#cwjson').value = JSON.stringify(r ?? { and: [] }, null, 2); }, { legend: 'Incluir jugadores que cumplan', empty: 'Sin condiciones: incluye a todos los jugadores del tenant.' });
+      CW.rules = cur.audience?.rules ?? null;
+    });
+    if ($('#cwjsonapply')) $('#cwjsonapply').onclick = () => {
+      try { const r = JSON.parse($('#cwjson').value || '{"and":[]}'); CW.rules = r; rbSetRule('cw', r); flash('JSON aplicado a la audiencia.', 'ok'); }
+      catch { flash('El JSON no es válido: revisa comillas, comas y llaves.', 'bad'); }
+    };
+    if ($('#cw-template')) $('#cw-template').onchange = () => { const t = CW.opt.templates.find((x) => x.key === $('#cw-template').value); $('#cwtpl').innerHTML = t ? `<b>${esc(t.subject)}</b><p>${esc(t.body)}</p>` : '<span class="muted">Elige una plantilla para ver el texto.</span>'; };
+    const brief = () => {
+      const d = f ? new FormData(f) : new FormData(); const g = (k) => d.get(k);
+      const patch = {
+        objective: { name: g('name'), objective: g('objective') || undefined },
+        audience: { audience: { rules: CW.rules ?? { and: [] }, ...(cur.audience?.origin ? { origin: cur.audience.origin } : {}) } },
+        channel: { channel: g('channel') || undefined }, message: { template: g('template') || undefined },
+        schedule: { schedule: { trigger_event: g('trigger_event'), delay_hours: Number(g('delay_hours')) } },
+        measure: { measure: { event: g('event'), horizon_days: Number(g('horizon_days')), control_group_pct: Number(g('control_group_pct')) } },
+        preview: {},
+      }[step];
+      return { ...(cur.id ? { id: cur.id } : { name: cur.name, objective: cur.objective || undefined, ...(cur.audience ? { audience: cur.audience } : {}), context: cur.context, request_id: (CW.req ??= `cw-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`) }), ...patch };
+    };
+    const showErr = (e) => {
+      const fields = e.data?.fields ?? {};
+      document.querySelectorAll('#cwiz .ferr').forEach((x) => { x.textContent = ''; }); document.querySelectorAll('#cwiz [aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid'));
+      for (const [k, msg] of Object.entries(fields)) { const el = $(`#cwe-${k}`); if (el) { el.textContent = msg; ($(`#cw-${k}`) ?? $(`#cwiz [aria-describedby~="cwe-${k}"]`))?.setAttribute('aria-invalid', 'true'); } else $('#cwout').innerHTML += `<p class="bad">${esc(msg)}</p>`; }
+      if (!Object.keys(fields).length) $('#cwout').innerHTML = `<p class="bad">${esc(e.message)}</p>`;
+      ($('#cwiz [aria-invalid="true"]') ?? $('#cwout'))?.focus?.();
+    };
+    if (f) f.onsubmit = async (ev) => {
+      ev.preventDefault(); $('#cwout').innerHTML = '';
+      const next = STEPS_CW[STEPS_CW.indexOf(step) + 1];
+      try { const r = await api('/campaigns', { method: 'POST', body: { ...brief(), step: next } }); CW.req = null; flash(`Borrador guardado: ${r.name}.`, 'ok'); goStep(next, r.id); }
+      catch (e) { showErr(e); }
+    };
+    if ($('[data-cw-back]')) $('[data-cw-back]').onclick = () => goStep(STEPS_CW[STEPS_CW.indexOf(step) - 1]);
+    if ($('[data-cw-preview]')) $('[data-cw-preview]').onclick = async () => {
+      const out = $('#cwprev'); out.innerHTML = '<p class="muted">Calculando…</p>';
+      try {
+        const p = await api('/campaigns/preview', { method: 'POST', body: cur });
+        const qh = p.quiet_hours ? `${String(p.quiet_hours.start).padStart(2, '0')}:00–${String(p.quiet_hours.end).padStart(2, '0')}:00 hora local del jugador` : 'sin política';
+        out.innerHTML = `<section class="cwprev" data-cw-result aria-label="Vista previa de la campaña">
+          <div class="kpis"><div class="kpi-card"><div class="lbl">Audiencia (regla)</div><div class="val">${int(p.audience.size)}</div><div class="muted">de ${int(p.universe)} jugadores</div></div>
+          <div class="kpi-card"><div class="lbl">Alcanzables</div><div class="val">${int(p.reachable)}</div><div class="muted">${int(p.treated_estimate)} reciben · ${int(p.control_estimate)} control</div></div>
+          <div class="kpi-card"><div class="lbl">Excluidos</div><div class="val">${int(p.audience.size - p.reachable)}</div><div class="muted">por las reglas de abajo</div></div></div>
+          <p><b>Regla:</b> ${esc(p.audience.rule || 'sin condiciones (todos los jugadores del tenant)')}</p>
+          <table><caption>Exclusiones (un jugador puede tener varios motivos)</caption><tr><th>Motivo</th><th class="num">Jugadores</th></tr>${p.exclusions.map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${int(x.players)}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">Nadie queda fuera por juego responsable, consentimiento o tickets.</td></tr>'}</table>
+          <ul><li><b>Horario silencioso:</b> ${esc(qh)}${p.deferred_now ? ` · ${int(p.deferred_now)} se pospondrían ahora mismo` : ''}.</li>
+          <li><b>Topes de frecuencia:</b> ${p.frequency ? `${p.frequency.per_day} por día, ${p.frequency.per_week ?? '—'} por semana${p.frequency.channel_per_day != null ? `, ${p.frequency.channel_per_day} por día en este canal` : ''}` : '—'}${p.capped_today ? ` · ${int(p.capped_today)} ya alcanzaron el tope hoy (pueden recibirla otro día)` : ''}.</li>
+          <li><b>Conflictos:</b> ${p.conflicts.length ? p.conflicts.map((c) => esc(c.message)).join(' ') : 'ninguno con recorridos de marketing publicados.'}</li>
+          <li><b>Medición:</b> ${esc(p.measure.how)}</li></ul>
+          ${p.blockers.length ? `<p class="bad" role="alert"><b>Impide construir:</b> ${p.blockers.map(esc).join(' ')}</p>` : ''}${p.warnings.length ? `<p class="muted">${p.warnings.map(esc).join(' ')}</p>` : ''}
+          <p class="muted">${esc(p.note)}</p></section>`;
+        const bb = $('[data-cw-build]'); if (bb) bb.disabled = !p.ready;
+      } catch (e) { out.innerHTML = ''; showErr(e); }
+    };
+    if ($('[data-cw-build]')) $('[data-cw-build]').onclick = async () => {
+      try { await api(`/campaigns/${cur.id}/build`, { method: 'POST' }); flash('Recorrido construido en borrador.', 'ok'); goTo('campaigns', { campana: cur.id }); }
+      catch (e) { showErr(e); }
     };
   },
   builder() {

@@ -18,6 +18,7 @@ import { SeasonPassService, XP_PER_TIER } from './gamification/seasonPass.ts';
 import { RecognitionService, wagerDerived } from './gamification/recognition.ts';
 import { PointsService } from './loyalty/points.ts';
 import { FollowUpService } from './crm/followups.ts';
+import { CampaignService } from './crm/campaigns.ts';
 /** Fase 1b: estado del outbox del flujo canónico (solo con PostgreSQL) */
 export type OutboxInfo = { publisher: string; relays: boolean; status: (tenant: string) => Promise<{ stored: number; pending: number; published: number; retrying: number; next_attempt_at: string | null; last_error: string | null }> };
 import { ChannelHub, isSent, MemoryAdapter } from './channels/channels.ts';
@@ -268,7 +269,8 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   const serviceKeys = new ServiceKeys({ audit, clock });
   const failures = new FailureQueue({ hub: channels, policy, registry, audit, clock, profile: (t, p) => ingestor.get(t, p) });
   const followups = new FollowUpService({ clock, audit });
-  return { followups, persistenceFailures: [] as { tenant: string; kind: string; ref: string; error: string; at: string }[], outbox: null as OutboxInfo | null, points, recognition, events, tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
+  const campaigns = new CampaignService({ clock, audit });
+  return { followups, campaigns, persistenceFailures: [] as { tenant: string; kind: string; ref: string; error: string; at: string }[], outbox: null as OutboxInfo | null, points, recognition, events, tickets, medals, seasonPass, contests, leaderboards, gifts, realtime, achievements, challenges, failures, serviceKeys, bus, webhooks, governance, content, onsite, demoProviders: demo, risk, splits, abuse, abuseAll, abuseReviews, clock, audit, ingestor, policy, channels, adapters, bonus, rewards, loyalty, registry, runtime, copilot, tenants, performance, performanceReport, alertCenter, kpiAlerts, models, personas, nba, gamification, games, store };
 }
 
 /** Plantillas, política, catálogo, programa y los 5 primeros recorridos del piloto. */

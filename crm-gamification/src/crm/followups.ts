@@ -14,7 +14,7 @@ export type FollowUp = {
   history: { at: string; by: string; action: string; note?: string }[];
 };
 export type FollowUpView = FollowUp & { overdue: boolean; actions: string[] };
-export class FieldErrors extends DomainError { fields: Record<string, string>; constructor(fields: Record<string, string>) { super('invalid_followup', Object.values(fields).join(' ')); this.fields = fields; } }
+export class FieldErrors extends DomainError { fields: Record<string, string>; constructor(fields: Record<string, string>, code = 'invalid_followup') { super(code, Object.values(fields).join(' ')); this.fields = fields; } }
 
 const ORIGINS = ['player', 'campaign', 'journey', 'event', 'report', 'failure', 'segment'];
 const DAYF = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' });

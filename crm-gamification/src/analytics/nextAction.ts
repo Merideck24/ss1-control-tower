@@ -78,9 +78,9 @@ export function nextForRanking(r: { dimension: string; rows: RankRow[] }, ctx: {
   return {
     report: 'bi_ranking', sufficient: true,
     finding: { what: `«${pick.key}» aparece como ${tag}: retención ${pick.retention_pct === null ? '—' : Math.round(pick.retention_pct * 100) + ' %'} con ${Math.round(pick.share_players * 100)} % de los jugadores`, change_pct: pick.growth_pct, reference: tag === 'potencial' ? 'cuartil superior de retención y participación por debajo de la mediana' : 'crecimiento de jugadores contra el período anterior' },
-    action: { label: `Preparar una campaña informativa para dar visibilidad a «${pick.key}» (sin incentivo de apuesta)`, who: ['crm_analyst'], screen: 'Constructor · campaña guiada' },
+    action: { label: `Preparar una campaña informativa para dar visibilidad a «${pick.key}» (sin incentivo de apuesta)`, who: ['crm_analyst'], screen: 'Campañas · campaña guiada' },
     basis: { data: `${pick.players} jugadores y ${pick.bets} apuestas en ${ctx.days} días.`, limitations: ['Una retención alta en pocos jugadores puede reflejar un grupo particular, no el juego.', 'Rankings sobre datos sin conciliar.'] },
-    link: { kind: 'draft', tab: 'builder', label: 'Preparar el borrador de campaña', ctx: { ...c, [key]: pick.key, objetivo: 'visibilidad' } },
+    link: { kind: 'draft', tab: 'campaigns', label: 'Preparar el borrador de campaña', ctx: { ...c, [key]: pick.key, objetivo: 'visibility', nombre: `Visibilidad: ${pick.key}`, origen: 'report' } },
     measure: { kpi: `jugadores nuevos en «${pick.key}» contra grupo de control`, horizon_days: 14, how_to_return: 'La campaña guarda este ranking como origen.' },
   };
 }

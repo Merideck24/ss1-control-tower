@@ -187,6 +187,18 @@ export const CRM_ENDPOINTS = {
   getFollowupsFollowupId: { method: 'GET', path: '/followups/{followup_id}', params: ['followup_id'] as const, query: [] as const } as Op<{ followup_id: string }>,
   /** Iniciar, resolver (con resultado), cancelar, reabrir, reasignar, reprogramar o anotar */
   postFollowupsFollowupId: { method: 'POST', path: '/followups/{followup_id}', params: ['followup_id'] as const, query: [] as const } as Op<{ followup_id: string }>,
+  /** Opciones del asistente: objetivos, pasos, canales, eventos, plantillas de marketing y campos de audiencia usables en un recorrido */
+  getCampaignsOptions: { method: 'GET', path: '/campaigns/options', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Campañas guiadas (borradores reanudables y construidas) */
+  getCampaigns: { method: 'GET', path: '/campaigns', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Crear o avanzar el borrador de una campaña guiada (valida cada campo presente; idempotente por request_id) */
+  postCampaigns: { method: 'POST', path: '/campaigns', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Vista previa sin efectos: audiencia estimada, exclusiones con motivo (JR, consentimiento, ticket), tope de hoy, horario silencioso, conflictos y bloqueos */
+  postCampaignsPreview: { method: 'POST', path: '/campaigns/preview', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Detalle de una campaña guiada para reanudarla */
+  getCampaignsCampaignId: { method: 'GET', path: '/campaigns/{campaign_id}', params: ['campaign_id'] as const, query: [] as const } as Op<{ campaign_id: string }>,
+  /** Construir el recorrido de marketing en borrador (idempotente); se activa por la aprobación del recorrido */
+  postCampaignsCampaignIdBuild: { method: 'POST', path: '/campaigns/{campaign_id}/build', params: ['campaign_id'] as const, query: [] as const } as Op<{ campaign_id: string }>,
   /** Catálogo de KPI: fórmula, fuente, granularidad, moneda, zona horaria, corte y responsable */
   getBiKpis: { method: 'GET', path: '/bi/kpis', params: [] as const, query: [] as const } as Op<{  }>,
   /** Reporte diario, semanal o mensual (depósitos, retiros, apostado, GGR, RTP, bonos, NGR, activos, FTD); CSV con format=csv */

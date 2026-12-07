@@ -63,6 +63,9 @@
       "name": "Seguimientos"
     },
     {
+      "name": "Campañas"
+    },
+    {
       "name": "Business Intelligence"
     },
     {
@@ -6078,6 +6081,340 @@
         "x-ss1-scope": null,
         "x-ss1-permission": [
           "followups.write"
+        ]
+      }
+    },
+    "/v1/campaigns/options": {
+      "get": {
+        "tags": [
+          "Campañas"
+        ],
+        "summary": "Opciones del asistente: objetivos, pasos, canales, eventos, plantillas de marketing y campos de audiencia usables en un recorrido",
+        "operationId": "getCampaignsOptions",
+        "description": "Permiso de rol: `journeys.draft` (crm_analyst, tenant_admin). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "journeys.draft"
+        ]
+      }
+    },
+    "/v1/campaigns": {
+      "get": {
+        "tags": [
+          "Campañas"
+        ],
+        "summary": "Campañas guiadas (borradores reanudables y construidas)",
+        "operationId": "getCampaigns",
+        "description": "Permiso de rol: `journeys.draft` (crm_analyst, tenant_admin). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "journeys.draft"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Campañas"
+        ],
+        "summary": "Crear o avanzar el borrador de una campaña guiada (valida cada campo presente; idempotente por request_id)",
+        "operationId": "postCampaigns",
+        "description": "Permiso de rol: `journeys.draft` (crm_analyst, tenant_admin). No disponible para llaves de servicio. Cuerpo: `{ id?, name, objective?, step?, audience?: { rules }, channel?, template?, schedule?: { trigger_event, delay_hours }, measure?: { event, horizon_days, control_group_pct }, context?, request_id? }`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ id?, name, objective?, step?, audience?: { rules }, channel?, template?, schedule?: { trigger_event, delay_hours }, measure?: { event, horizon_days, control_group_pct }, context?, request_id? }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "journeys.draft"
+        ]
+      }
+    },
+    "/v1/campaigns/preview": {
+      "post": {
+        "tags": [
+          "Campañas"
+        ],
+        "summary": "Vista previa sin efectos: audiencia estimada, exclusiones con motivo (JR, consentimiento, ticket), tope de hoy, horario silencioso, conflictos y bloqueos",
+        "operationId": "postCampaignsPreview",
+        "description": "Permiso de rol: `journeys.draft` (crm_analyst, tenant_admin). No disponible para llaves de servicio. Cuerpo: `{ objective, audience, channel, template, schedule, measure }`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ objective, audience, channel, template, schedule, measure }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "journeys.draft"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}": {
+      "get": {
+        "tags": [
+          "Campañas"
+        ],
+        "summary": "Detalle de una campaña guiada para reanudarla",
+        "operationId": "getCampaignsCampaignId",
+        "description": "Permiso de rol: `journeys.draft` (crm_analyst, tenant_admin). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "journeys.draft"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/build": {
+      "post": {
+        "tags": [
+          "Campañas"
+        ],
+        "summary": "Construir el recorrido de marketing en borrador (idempotente); se activa por la aprobación del recorrido",
+        "operationId": "postCampaignsCampaignIdBuild",
+        "description": "Permiso de rol: `journeys.draft` (crm_analyst, tenant_admin). No disponible para llaves de servicio.",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "journeys.draft"
         ]
       }
     },

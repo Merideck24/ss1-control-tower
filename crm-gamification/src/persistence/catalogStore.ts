@@ -10,7 +10,7 @@ import type { PickRow, Prediction, Redemption, StoreItem } from '../gamification
 import type { MarketPolicy } from '../policy/policyEngine.ts';
 import { withTenant, type Db } from './db.ts';
 
-type Batch = { followups: Map<string, import('../crm/followups.ts').FollowUp>; policies: Map<string, MarketPolicy>; proposal?: { value: unknown }; games: Map<string, MiniGame>; seeds: Map<string, Seed[]>; items: Map<string, StoreItem>; predictions: Map<string, Prediction>; picks: Map<string, PickRow>; redemptions: Map<string, Redemption> };
+type Batch = { campaigns: Map<string, import('../crm/campaigns.ts').Campaign>; followups: Map<string, import('../crm/followups.ts').FollowUp>; policies: Map<string, MarketPolicy>; proposal?: { value: unknown }; games: Map<string, MiniGame>; seeds: Map<string, Seed[]>; items: Map<string, StoreItem>; predictions: Map<string, Prediction>; picks: Map<string, PickRow>; redemptions: Map<string, Redemption> };
 
 export class PgCatalogStore {
   #db: Db;
@@ -26,6 +26,7 @@ export class PgCatalogStore {
       // cada escritura sube la versión del catálogo del tenant: las otras réplicas recargan al verla
       await c.query(`INSERT INTO catalog_versions (tenant_id, version) VALUES ($1, 1) ON CONFLICT (tenant_id) DO UPDATE SET version = catalog_versions.version + 1`, [tenant]);
       for (const f of b.followups.values()) await def('followup', f.id, f.status, f, f.created_by);
+      for (const c of b.campaigns.values()) await def('campaign', c.id, c.status, c, c.created_by);
       for (const p of b.policies.values()) await def('market_policy', `${p.brand_id}:${p.market}`, 'active', p, 'governance');
       if (b.proposal) await prog('points_proposal', 'current', '-', b.proposal.value);
       for (const g of b.games.values()) await def('minigame', g.id, g.status, g, g.created_by);
@@ -39,11 +40,11 @@ export class PgCatalogStore {
   async version(tenant: string) { return withTenant(this.#db, tenant, async (c) => Number((await c.query(`SELECT version FROM catalog_versions`)).rows[0]?.version ?? 0)); }
   async load(tenant: string) {
     return withTenant(this.#db, tenant, async (c) => {
-      const d = (await c.query(`SELECT kind, definition FROM gamification_definitions WHERE kind IN ('minigame','store_item','prediction','market_policy','followup')`)).rows;
+      const d = (await c.query(`SELECT kind, definition FROM gamification_definitions WHERE kind IN ('minigame','store_item','prediction','market_policy','followup','campaign')`)).rows;
       const p = (await c.query(`SELECT kind, id, state FROM gamification_progress WHERE kind IN ('minigame_seed','prediction_pick','store_redemption','points_proposal')`)).rows;
       const defs = <T,>(k: string) => d.filter((r) => r.kind === k).map((r) => r.definition as T);
       return {
-        followups: defs<import('../crm/followups.ts').FollowUp>('followup'), policies: defs<MarketPolicy>('market_policy'), proposal: (p.find((r) => r.kind === 'points_proposal')?.state ?? null) as unknown,
+        campaigns: defs<import('../crm/campaigns.ts').Campaign>('campaign'), followups: defs<import('../crm/followups.ts').FollowUp>('followup'), policies: defs<MarketPolicy>('market_policy'), proposal: (p.find((r) => r.kind === 'points_proposal')?.state ?? null) as unknown,
         games: defs<MiniGame>('minigame'), items: defs<StoreItem>('store_item'), predictions: defs<Prediction>('prediction'),
         seeds: Object.fromEntries(p.filter((r) => r.kind === 'minigame_seed').map((r) => [r.id as string, r.state as Seed[]])),
         picks: p.filter((r) => r.kind === 'prediction_pick').map((r) => r.state as PickRow),
@@ -56,10 +57,11 @@ export class PgCatalogStore {
 export function attachCatalog(app: App, store: PgCatalogStore, onError: (e: unknown) => void = (e) => console.error('[persistencia del catálogo]', e)) {
   const by = new Map<string, Batch>();
   let applying = false; // al aplicar lo que escribió otra réplica no se vuelve a escribir
-  const q = (t: string) => { let x = by.get(t); if (!x) by.set(t, (x = { followups: new Map(), policies: new Map(), games: new Map(), seeds: new Map(), items: new Map(), predictions: new Map(), picks: new Map(), redemptions: new Map() })); return x; };
+  const q = (t: string) => { let x = by.get(t); if (!x) by.set(t, (x = { campaigns: new Map(), followups: new Map(), policies: new Map(), games: new Map(), seeds: new Map(), items: new Map(), predictions: new Map(), picks: new Map(), redemptions: new Map() })); return x; };
   let chain: Promise<unknown> = Promise.resolve(); let timer: ReturnType<typeof setTimeout> | null = null;
   const drain = async () => { const b = [...by]; by.clear(); for (const [t, x] of b) await store.write(t, x); };
   const schedule = () => { if (!timer) timer = setTimeout(() => { timer = null; chain = chain.then(drain).catch(onError); }, 20); };
+  app.campaigns.onChange = (c) => { if (applying) return; q(c.tenant_id).campaigns.set(c.id, structuredClone(c)); schedule(); };
   app.followups.onChange = (f) => { if (applying) return; q(f.tenant_id).followups.set(f.id, structuredClone(f)); schedule(); };
   app.points.onProposal = (t, v) => { if (applying) return; q(t).proposal = { value: v }; schedule(); };
   app.games.onGame = (t, g, seeds) => { if (applying) return; q(t).games.set(g.id, g); q(t).seeds.set(g.id, seeds); schedule(); };
@@ -90,6 +92,7 @@ export async function loadCatalog(app: App, store: PgCatalogStore, tenants: stri
     app.store.restoreCatalog(t, d);
     if (d.proposal) app.points.restoreProposal(t, d.proposal as never);
     app.followups.restore(d.followups);
+    app.campaigns.restore(d.campaigns);
     n += d.games.length + d.items.length + d.predictions.length + d.picks.length + d.redemptions.length;
   }
   return n;
@@ -114,6 +117,7 @@ export async function syncCatalog(app: App, store: PgCatalogStore, tenants: stri
       for (const p of d.policies) app.policy.setPolicy(t, p);
       app.points.restoreProposal(t, d.proposal as never, true);
       app.followups.restore(d.followups);
+      app.campaigns.restore(d.campaigns);
     });
     seen.set(t, v); changed++;
   }
