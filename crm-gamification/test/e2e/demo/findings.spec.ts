@@ -1,8 +1,7 @@
 // Trasladado desde el directorio de trabajo de la Fase 1/2 (findings.cjs) sin cambiar sus comprobaciones.
 // Corre contra la demo publicada (build estático). Ver test/e2e/README.md.
 import { test } from '@playwright/test';
-import { AXE, DEMO_URL, finish } from '../lib/env.ts';
-let OUT = () => '.';
+import { DEMO_URL, finish } from '../lib/env.ts';
 // Verifica en navegador los 16 hallazgos de UX sobre la demo estática (dist/index.html).
 const pickLp = async (p, id) => { await p.fill('#lpq', id); await p.press('#lpq', 'Enter'); await p.waitForFunction((id) => document.querySelector('#lp')?.value === id, id).catch(() => {}); };
 
@@ -23,8 +22,7 @@ const BAD = [
 ];
 const scan = (where, text) => { for (const [re, name] of BAD) { const m = text.match(re); if (m) out.push(`WARN ${where}: ${name} → «${text.slice(Math.max(0, m.index - 40), m.index + 40).replace(/\s+/g, ' ')}»`); } };
 
-test('Hallazgos de UX de la Fase 1 (16 + revisión externa)', async ({ browser }, testInfo) => {
-  OUT = () => testInfo.outputDir;
+test('Hallazgos de UX de la Fase 1 (16 + revisión externa)', async ({ browser }) => {
   const b = browser;
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();

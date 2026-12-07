@@ -1,0 +1,6 @@
+date,type,amount_minor,currency
+2026-11-14,deposit,3000000,COP
+2026-11-14,deposit_reversal,500000,COP
+2026-11-15,withdrawal,1000000,COP
+2026-11-15,deposit,999,COP
+fecha-mala,deposit,1,COP

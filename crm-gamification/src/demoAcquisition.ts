@@ -37,6 +37,26 @@ const ORGANIC_PER_DAY = 1.6;
  * Historia sintética de adquisición: inversión diaria por campaña, registros atribuidos,
  * FTD, depósitos, apuestas con premios y actividad que decae con el tiempo.
  */
+/** Catálogo SINTÉTICO de juegos de la demo (nombres y proveedores inventados). Se elige con un hash del id de la
+ * apuesta, sin consumir el generador aleatorio, para no mover los datos fijos del guion de usabilidad. */
+export const DEMO_GAMES = [
+  { id: 'g_fruta_dorada', name: 'Fruta Dorada', provider: 'prov_alfa', category: 'slots', w: 30 },
+  { id: 'g_rio_magico', name: 'Río Mágico', provider: 'prov_alfa', category: 'slots', w: 18 },
+  { id: 'g_condor', name: 'Cóndor de Oro', provider: 'prov_beta', category: 'slots', w: 12 },
+  { id: 'g_ruleta_live', name: 'Ruleta en vivo', provider: 'prov_gamma', category: 'live', w: 14 },
+  { id: 'g_blackjack_live', name: 'Blackjack en vivo', provider: 'prov_gamma', category: 'live', w: 9 },
+  { id: 'g_cohete', name: 'Cohete', provider: 'prov_delta', category: 'crash', w: 6 },
+  { id: 'g_tesoro_andino', name: 'Tesoro Andino', provider: 'prov_beta', category: 'slots', w: 7 },
+  { id: 'g_mina', name: 'Mina', provider: 'prov_delta', category: 'crash', w: 4 },
+];
+const SPORTS_GAMES = [{ id: 's_futbol', name: 'Fútbol', provider: 'prov_sport', category: 'sports', w: 80 }, { id: 's_tenis', name: 'Tenis', provider: 'prov_sport', category: 'sports', w: 20 }];
+function demoGame(betId: string, product: 'casino' | 'sports') {
+  const list = product === 'casino' ? DEMO_GAMES : SPORTS_GAMES;
+  const total = list.reduce((s, g) => s + g.w, 0); let x = stableBucket(betId) * total; // determinista
+  for (const g of list) { if (x < g.w) return g; x -= g.w; }
+  return list[0];
+}
+
 export function seedAcquisitionHistory(app: App, tenant: string, days = 60, scale = 1, seed = 7) {
   const r = rng(seed);
   const now = app.clock.now().getTime();
@@ -79,7 +99,8 @@ export function seedAcquisitionHistory(app: App, tenant: string, days = 60, scal
         const stake = Math.max(200_000, Math.round((bankroll * (0.15 + r() * 0.25)) / 100_000) * 100_000);
         const win = r() < 0.42 ? Math.round(stake * (0.5 + r() * 2.6)) : 0; // retención del operador ~10–20 %
         bankroll += win - stake;
-        events.push(ev(tenant, player, 'bet.settled', { bet_id: `${player}-b${events.length}`, stake: { amount_minor: stake, currency: 'COP' }, win: { amount_minor: win, currency: 'COP' }, product: r() < 0.7 ? 'casino' : 'sports' }, iso(dayAt + b * 600_000)));
+        { const bid = `${player}-b${events.length}`; const product = r() < 0.7 ? 'casino' as const : 'sports' as const; const g = demoGame(bid, product);
+        events.push(ev(tenant, player, 'bet.settled', { bet_id: bid, stake: { amount_minor: stake, currency: 'COP' }, win: { amount_minor: win, currency: 'COP' }, product, game_id: g.id, provider_id: g.provider, category: g.category }, iso(dayAt + b * 600_000))); }
       }
     }
   };

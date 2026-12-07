@@ -90,7 +90,7 @@ components:
     depositReversed:
       payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { allOf: [{ $ref: '#/components/schemas/Money' }, { required: [deposit_id], properties: { deposit_id: { type: string } } }] } } }] }
     betSettled:
-      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [bet_id, stake, product], properties: { bet_id: { type: string }, stake: { $ref: '#/components/schemas/Money' }, win: { $ref: '#/components/schemas/Money' }, product: { type: string, enum: [casino, sports] } } } } }] }
+      payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [bet_id, stake, product], properties: { bet_id: { type: string }, stake: { $ref: '#/components/schemas/Money' }, win: { $ref: '#/components/schemas/Money' }, product: { type: string, enum: [casino, sports] }, game_id: { type: string, description: 'Juego (rankings de BI)' }, provider_id: { type: string, description: 'Proveedor del juego' }, category: { type: string, description: 'Categoría (slots, live, crash, sports…)' } } } } }] }
     rewardGranted:
       payload: { allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { payload: { type: object, required: [grant_id, reward_type, value, expires_at], properties: { grant_id: { type: string }, reward_type: { type: string, enum: [free_bet, free_spins, bonus] }, value: { $ref: '#/components/schemas/Money' }, expires_at: { type: string, format: date-time } } } } }] }
     loyaltyThresholdCrossed:

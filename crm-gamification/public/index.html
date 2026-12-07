@@ -359,7 +359,7 @@
 // pestaña → permiso requerido (null = visible para todos)
 const TABS = [
   ['tower', 'Control Tower', null], ['profile', 'Perfil 360', 'players.read'], ['segments', 'Segmentos', 'segments.preview'], ['builder', 'Constructor', null],
-  ['approval', 'Aprobación', null], ['analytics', 'Analítica', 'analytics.read'], ['gamification', 'Gamificación', 'gamification.read'], ['loyalty', 'Fidelidad (móvil)', 'players.read'], ['content', 'Plantillas', 'content.read'], ['policies', 'Políticas por mercado', 'policy.read'], ['onsite', 'Contenido en sitio', 'onsite.read'], ['rg', 'Juego responsable', 'rg.monitor'], ['challenges', 'Retos y logros', 'gamification.read'], ['gifts', 'Regalos', 'gamification.read'], ['leaderboards', 'Clasificaciones', 'gamification.read'], ['contests', 'Concursos', 'gamification.read'], ['season', 'Temporada', 'gamification.read'], ['failures', 'Cola de fallas', 'failures.read'], ['integrations', 'Integraciones', 'integration.read'], ['copilot', 'Copiloto', 'copilot'], ['audit', 'Auditoría', 'audit.read'],
+  ['approval', 'Aprobación', null], ['analytics', 'Analítica', 'analytics.read'], ['gamification', 'Gamificación', 'gamification.read'], ['loyalty', 'Fidelidad (móvil)', 'players.read'], ['content', 'Plantillas', 'content.read'], ['policies', 'Políticas por mercado', 'policy.read'], ['onsite', 'Contenido en sitio', 'onsite.read'], ['rg', 'Juego responsable', 'rg.monitor'], ['challenges', 'Retos y logros', 'gamification.read'], ['gifts', 'Regalos', 'gamification.read'], ['leaderboards', 'Clasificaciones', 'gamification.read'], ['contests', 'Concursos', 'gamification.read'], ['season', 'Temporada', 'gamification.read'], ['bi', 'Business Intelligence', 'analytics.read'], ['failures', 'Cola de fallas', 'failures.read'], ['integrations', 'Integraciones', 'integration.read'], ['copilot', 'Copiloto', 'copilot'], ['audit', 'Auditoría', 'audit.read'],
 ];
 let SESSION = { permissions: [], copilot_tools: [], copilot_ask: false };
 const can = (p) => p === null || (p === 'copilot' ? SESSION.copilot_tools.length > 0 : SESSION.permissions.includes(p));
@@ -371,6 +371,8 @@ function flash(msg, kind = '') {
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // #11: es-CO escribe «K» bajo 10 000 y «k» desde 10 000; se unifica en «k» (y «-» → «−»)
+/** Filtros de la pestaña de BI (período, días, dimensión del ranking). */
+const BIQ = { g: 'day', days: 30, dim: 'game', brand: '' };
 const moneyC = (minor, cur = 'COP') => minor === null || minor === undefined ? '—' : (minor / 100).toLocaleString('es-CO', { style: 'currency', currency: cur, notation: 'compact', maximumFractionDigits: 1 }).replace(/\sK$|K$/, (m) => m.replace('K', 'k')).replace(/^-/, '−');
 const pct = (x, d = 1) => x === null || x === undefined ? '—' : (x * 100).toLocaleString('es-CO', { maximumFractionDigits: d, minimumFractionDigits: d }) + ' %';
 const int = (n) => (n ?? 0).toLocaleString('es-CO');
@@ -599,7 +601,7 @@ let ROUTE = {};
 const ROUTE_KEY = 'ss1-crm-route-v1';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } } };
 /** la URL usa el nombre del menú (#/plantillas); las claves antiguas (#/content) siguen funcionando */
-const SLUG = { tower: 'control-tower', profile: 'perfil-360', segments: 'segmentos', builder: 'constructor', approval: 'aprobacion', analytics: 'analitica', gamification: 'gamificacion', loyalty: 'fidelidad', content: 'plantillas', policies: 'politicas', onsite: 'contenido-en-sitio', rg: 'juego-responsable', challenges: 'retos', gifts: 'regalos', leaderboards: 'clasificaciones', contests: 'concursos', season: 'temporada', failures: 'cola-de-fallas', integrations: 'integraciones', copilot: 'copiloto', audit: 'auditoria' };
+const SLUG = { tower: 'control-tower', profile: 'perfil-360', segments: 'segmentos', builder: 'constructor', approval: 'aprobacion', analytics: 'analitica', gamification: 'gamificacion', loyalty: 'fidelidad', content: 'plantillas', policies: 'politicas', onsite: 'contenido-en-sitio', rg: 'juego-responsable', challenges: 'retos', gifts: 'regalos', leaderboards: 'clasificaciones', contests: 'concursos', season: 'temporada', bi: 'business-intelligence', failures: 'cola-de-fallas', integrations: 'integraciones', copilot: 'copiloto', audit: 'auditoria' };
 const UNSLUG = Object.fromEntries(Object.entries(SLUG).map(([k, v]) => [v, k]));
 function parseRoute() {
   const [rawTab, qs] = location.hash.replace(/^#\/?/, '').split('?');
@@ -1518,6 +1520,28 @@ const VIEWS = {
       <div class="row"><label>Abre <input name="opens" type="date" required value="${new Date(serverNow()).toISOString().slice(0, 10)}"></label><label>Cierra <input name="closes" type="date" required value="${new Date(serverNow() + 7 * 864e5).toISOString().slice(0, 10)}"></label></div>
       <div class="row"><button type="submit">Guardar borrador</button></div><div id="cnnewout" role="status"></div></form></div>` : ''}`;
   },
+  async bi() {
+    const F = BIQ; const q = new URLSearchParams({ granularity: F.g, days: String(F.days), ...(F.brand ? { brand: F.brand } : {}) });
+    const [k, rep, rk] = await Promise.all([api('/bi/kpis'), api('/bi/report?' + q), api(`/bi/rankings?dimension=${F.dim}&days=${F.days}${F.brand ? '&brand=' + encodeURIComponent(F.brand) : ''}`)]);
+    const sel = (id, v, opts) => `<select id="${id}">${opts.map(([val, l]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const TAG = { potencial: 'brand', emergente: 'ok', 'atípico': 'warn', 'muestra insuficiente': '' };
+    const DIM = { game: 'Juego', category: 'Categoría', provider: 'Proveedor', site: 'Site (marca)' };
+    const tot = rep.rows.reduce((a, r) => ({ dep: a.dep + r.deposits, ggr: a.ggr + r.ggr, ngr: a.ngr + r.ngr, bon: a.bon + r.bonus_cost, to: a.to + r.turnover, w: a.w + r.wins }), { dep: 0, ggr: 0, ngr: 0, bon: 0, to: 0, w: 0 });
+    return `<div class="card"><h2>Business Intelligence</h2><p class="muted">${esc(k.data_source)} Los períodos se cierran a medianoche de Bogotá. Las cifras no se publican como conciliadas hasta que la conciliación con el reporte financiero de SS1 dé cero diferencias.</p>
+      <div class="row"><label>Período ${sel('big', F.g, [['day', 'Diario'], ['week', 'Semanal'], ['month', 'Mensual']])}</label><label>Últimos ${sel('bid', F.days, [[7, '7 días'], [30, '30 días'], [90, '90 días']])}</label><label>Ranking por ${sel('bidim', F.dim, Object.entries(DIM))}</label></div>
+      <div class="grid"><div><div class="kpi">${moneyC(tot.dep)}</div><div class="muted">depósitos netos de reversos</div></div><div><div class="kpi">${moneyC(tot.ggr)}</div><div class="muted">GGR</div></div><div><div class="kpi">${tot.to ? pct(tot.w / tot.to) : '—'}</div><div class="muted">RTP</div></div><div><div class="kpi">${moneyC(tot.bon)}</div><div class="muted">costo de bonos</div></div><div><div class="kpi">${moneyC(tot.ngr)}</div><div class="muted">NGR</div></div></div>
+      <p><span class="chip warn">Sin conciliar</span> <span class="muted">Concilia abajo con el reporte Financial Transactions.</span></p></div><br>
+    <div class="card scroll"><h2>Reporte ${esc({ day: 'diario', week: 'semanal', month: 'mensual' }[F.g])}</h2><table><caption class="sr-only">Reporte por período</caption><tr><th>Período</th><th class="num">Depósitos</th><th class="num">Retiros</th><th class="num">Apostado</th><th class="num">GGR</th><th class="num">RTP</th><th class="num">Bonos</th><th class="num">NGR</th><th class="num">Activos</th><th class="num">FTD</th><th class="num">Registros</th></tr>
+      ${rep.rows.slice(-31).reverse().map((r) => `<tr><td>${esc(r.period)}${r.currency !== 'COP' ? ' · ' + esc(r.currency) : ''}</td><td class="num">${moneyC(r.deposits, r.currency)}</td><td class="num">${moneyC(r.withdrawals, r.currency)}</td><td class="num">${moneyC(r.turnover, r.currency)}</td><td class="num">${moneyC(r.ggr, r.currency)}</td><td class="num">${r.rtp === null ? '—' : pct(r.rtp)}</td><td class="num">${moneyC(r.bonus_cost, r.currency)}</td><td class="num">${moneyC(r.ngr, r.currency)}</td><td class="num">${int(r.active_players)}</td><td class="num">${int(r.ftd)}</td><td class="num">${int(r.registrations)}</td></tr>`).join('') || '<tr><td colspan="11" class="muted">Sin datos en el período.</td></tr>'}</table></div><br>
+    <div class="card scroll"><h2>Ranking por ${esc(DIM[F.dim].toLowerCase())}</h2><p class="muted">${esc(rk.rules.normalization)} Mínimo de muestra: ${int(rk.rules.min_players)} jugadores y ${int(rk.rules.min_bets)} apuestas. ${esc(rk.rules.atypical)}</p>
+      <table><caption class="sr-only">Ranking</caption><tr><th>${esc(DIM[F.dim])}</th><th class="num">Jugadores</th><th class="num">GGR</th><th class="num">GGR por jugador</th><th class="num">RTP</th><th class="num">Adquisición</th><th class="num">Retención</th><th class="num">Crecimiento</th><th>Lectura</th></tr>
+      ${rk.rows.map((r) => `<tr><td>${esc(r.key)}</td><td class="num">${int(r.players)}</td><td class="num">${moneyC(r.ggr)}</td><td class="num">${moneyC(r.ggr_per_player)}</td><td class="num">${r.rtp === null ? '—' : pct(r.rtp)}</td><td class="num">${pct(r.acquisition_pct)}</td><td class="num">${r.retention_pct === null ? '—' : pct(r.retention_pct)}</td><td class="num">${r.growth_pct === null ? '—' : pct(r.growth_pct)}</td><td>${r.tags.map((t) => `<span class="chip ${TAG[t] ?? ''}">${esc(t)}</span>`).join(' ')}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Sin apuestas con este dato en el período.</td></tr>'}</table>
+      <details><summary>Cómo se calcula cada lectura</summary><dl class="defs">${['acquisition', 'retention', 'growth', 'hidden_potential', 'emerging', 'exclusions'].map((x) => `<dt>${esc(x)}</dt><dd>${esc(rk.rules[x])}</dd>`).join('')}</dl></details></div><br>
+    <div class="card scroll"><h2>Definiciones de KPI</h2><table><caption class="sr-only">Catálogo de KPI</caption><tr><th>KPI</th><th>Fórmula</th><th>Fuente</th><th>Responsable</th><th>Estado</th></tr>${k.kpis.map((x) => `<tr><td>${esc(x.label)}</td><td>${esc(x.formula)}</td><td class="muted">${esc(x.source)}</td><td>${esc(x.owner)}</td><td><span class="chip ${x.status === 'aprobada' ? 'ok' : 'warn'}">${x.status === 'aprobada' ? 'Aprobada' : 'Propuesta: falta aprobación de Finanzas'}</span></td></tr>`).join('')}</table>
+      <p class="muted">Zona horaria ${esc(k.kpis[0].timezone)} · corte: ${esc(k.kpis[0].cutoff)} · moneda: ${esc(k.kpis[0].currency)}.</p></div><br>
+    ${can('rewards.reconcile') ? `<div class="card"><h2>Conciliar con Financial Transactions</h2><p class="muted">Pega el CSV del reporte de SS1 (columnas <code>date,type,amount_minor,currency</code>; tipos deposit, withdrawal, deposit_reversal). Se compara por día, tipo y moneda con tolerancia cero. Queda en la auditoría.</p>
+      <form id="bircf" class="mform" aria-label="Conciliar con Financial Transactions"><div class="row"><label>Desde <input name="from" type="date" required></label><label>Hasta <input name="to" type="date" required></label></div><label>CSV <textarea name="csv" rows="4" cols="60" required placeholder="date,type,amount_minor,currency"></textarea></label><div class="row"><button type="submit">Conciliar</button></div></form><div id="bircout" role="status"></div></div>` : ''}`;
+  },
   async season() {
     const [d, games, pts] = await Promise.all([api('/gamification/season'), api('/gamification/minigames').catch(() => []), can('analytics.read') ? api('/loyalty/points').catch(() => null) : null]);
     const RAR = { comun: 'Común', rara: 'Rara', epica: 'Épica', legendaria: 'Legendaria' };
@@ -2069,6 +2093,16 @@ function gamForms(tours, games, rewards) {
   return recon + tform + sform + pform + wform + verify;
 }
 const BIND = {
+  bi() {
+    for (const [id, k] of [['#big', 'g'], ['#bid', 'days'], ['#bidim', 'dim']]) if ($(id)) $(id).onchange = () => { BIQ[k] = k === 'days' ? Number($(id).value) : $(id).value; show(); };
+    if ($('#bircf')) $('#bircf').onsubmit = async (ev) => {
+      ev.preventDefault(); const d = new FormData($('#bircf'));
+      try {
+        const r = await api('/bi/reconcile', { method: 'POST', body: { csv: d.get('csv'), from: d.get('from'), to: d.get('to') } });
+        $('#bircout').innerHTML = `<p class="${r.ok ? 'ok' : 'bad'}"><b>${r.ok ? 'Conciliado: sin diferencias' : `${int(r.mismatches)} diferencias de ${int(r.checked)} combinaciones`}</b>${r.rejected_rows.length ? ` · ${int(r.rejected_rows.length)} filas rechazadas` : ''}</p>${r.rows.filter((x) => !x.ok).length ? `<table><caption class="sr-only">Diferencias</caption><tr><th>Día</th><th>Tipo</th><th class="num">CRM</th><th class="num">SS1</th><th class="num">Diferencia</th></tr>${r.rows.filter((x) => !x.ok).slice(0, 30).map((x) => `<tr><td>${esc(x.date)}</td><td>${esc(x.type)}</td><td class="num">${moneyC(x.crm, x.currency)}</td><td class="num">${moneyC(x.external, x.currency)}</td><td class="num bad">${moneyC(x.diff, x.currency)}</td></tr>`).join('')}</table>` : ''}`;
+      } catch (e) { $('#bircout').innerHTML = `<p class="bad">${esc(e.message)}</p>`; }
+    };
+  },
   season() {
     if ($('#ptprop')) $('#ptprop').onclick = async () => { try { const r = await api('/loyalty/points/migration/propose', { method: 'POST', body: {} }); flash(`Migración propuesta: ${int(r.players)} jugadores, ${int(r.total_points)} puntos. Ahora la aprueba otra persona.`, 'ok'); show(); } catch (e) { flash(e.message, 'bad'); } };
     if ($('#ptcancel')) $('#ptcancel').onclick = async () => { try { await api('/loyalty/points/migration/cancel', { method: 'POST', body: { reason: 'retirada desde Temporada' } }); flash('Propuesta retirada. Puedes volver a proponer con la vista previa actual.', 'ok'); show(); } catch (e) { flash(e.message, 'bad'); } };

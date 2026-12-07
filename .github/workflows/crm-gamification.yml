@@ -32,6 +32,7 @@ jobs:
           cache-dependency-path: crm-gamification/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run pam:contract
   # Pruebas de navegador: demo publicada (build estático) y web + worker reales sobre PostgreSQL de

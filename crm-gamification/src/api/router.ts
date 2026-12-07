@@ -27,6 +27,7 @@ import { WEBHOOK_EVENTS } from '../integration/outbound.ts';
 import { PERM_SCOPES } from '../integration/serviceKeys.ts';
 import { findEndpoint, SCOPES } from './catalog.ts';
 import { RECOGNITION_LADDER } from '../gamification/recognition.ts';
+import { BI_KPIS, parseFinancialCsv, periodReport, rankings, reconcile, type RankDim } from '../analytics/bi.ts';
 import { buildOpenApi, API_VERSION } from './openapi.ts';
 import { computeRfm, distribution, lifecycleOf, LIFECYCLE_LABELS, RFM_LABELS } from '../analytics/rfm.ts';
 import { ABUSE_RULES } from '../analytics/bonusAbuse.ts';
@@ -1072,6 +1073,41 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       if (req.query.get('format') === 'csv') return { status: 200, contentType: 'text/csv; charset=utf-8', filename: 'calidad-fuentes.csv', body: toCsv(['fuente', 'canal', 'registros', 'ftd', 'tasa_ftd', 'valor_previsto_30d', 'activos_d7', 'abuso', 'riesgo_jr', 'inversion', 'costo_por_ftd', 'valor_sobre_cpa', 'veredicto', 'motivos'],
         q.sources.map((s) => [s.name, s.channel, s.registrations, s.ftd, s.ftd_rate.toFixed(4), s.predicted_value_30d_minor === null ? null : s.predicted_value_30d_minor / 100, s.d7_active_rate === null ? null : s.d7_active_rate.toFixed(4), s.abuse_share.toFixed(4), s.rg_share.toFixed(4), s.spend_minor / 100, s.cost_per_ftd_minor === null ? null : s.cost_per_ftd_minor / 100, s.value_to_cpa === null ? null : s.value_to_cpa.toFixed(2), s.verdict, s.reasons.join('; ')])) };
       return ok({ days, ...q, note: 'Calidad temprana de los jugadores que trae cada fuente, comparada con el promedio del período. El valor previsto viene del modelo de valor a 30 días; «valor sobre CPA» < 1 indica que la fuente no se paga con lo previsto.' });
+    }
+    // Business Intelligence: catálogo de KPI, reporte por período, rankings explicables y conciliación con SS1
+    if (r0 === 'GET /bi/kpis') {
+      if (!can(actor, 'analytics.read')) return forbid('analytics.read');
+      return ok({ kpis: BI_KPIS, data_source: 'Eventos recibidos por el CRM. Los reportes del back office de SS1 entran por la conciliación cuando SS1 habilite el acceso; en la demo, todos los datos son sintéticos.' });
+    }
+    if (r0 === 'GET /bi/report' || r0 === 'GET /bi/rankings') {
+      if (!can(actor, 'analytics.read')) return forbid('analytics.read');
+      const to = req.query.get('to') ? Date.parse(String(req.query.get('to')) + 'T23:59:59-05:00') : app.clock.now().getTime();
+      const days = Math.max(1, Math.min(400, Math.floor(Number(req.query.get('days'))) || 30));
+      if (!Number.isFinite(to)) return { status: 422, body: { error: 'invalid_date', message: 'to: fecha AAAA-MM-DD.' } };
+      const from = to - days * 86_400_000; const brand = req.query.get('brand') || undefined;
+      const facts = app.performance.playerFacts(T);
+      if (r0 === 'GET /bi/report') {
+        const g = req.query.get('granularity') ?? 'day';
+        if (!['day', 'week', 'month'].includes(g)) return { status: 422, body: { error: 'invalid_granularity', message: 'granularity: day, week o month.' } };
+        const rows = periodReport(facts, { granularity: g as 'day', from, to, brand, taxRate: app.performance.financeDefinition(T).gaming_tax_rate });
+        if (req.query.get('format') === 'csv') return { status: 200, contentType: 'text/csv; charset=utf-8', filename: `bi_${g}.csv`, body: [Object.keys(rows[0] ?? { period: '' }).join(','), ...rows.map((r) => Object.values(r).map((v) => v ?? '').join(','))].join('\n') };
+        return ok({ granularity: g, from: new Date(from).toISOString(), to: new Date(to).toISOString(), timezone: 'America/Bogota', reconciled: false, rows });
+      }
+      const dim = (req.query.get('dimension') ?? 'game') as RankDim;
+      if (!['game', 'category', 'provider', 'site'].includes(dim)) return { status: 422, body: { error: 'invalid_dimension', message: 'dimension: game, category, provider o site.' } };
+      const out = rankings(facts, { dimension: dim, from, to, brand });
+      if (req.query.get('format') === 'csv') return { status: 200, contentType: 'text/csv; charset=utf-8', filename: `ranking_${dim}.csv`, body: ['key,players,bets,turnover,ggr,ggr_per_player,rtp,acquisition_pct,retention_pct,growth_pct,share_players,tags', ...out.rows.map((r) => [r.key, r.players, r.bets, r.turnover, r.ggr, r.ggr_per_player, r.rtp ?? '', r.acquisition_pct, r.retention_pct ?? '', r.growth_pct ?? '', r.share_players, r.tags.join(' ')].join(','))].join('\n') };
+      return ok({ dimension: dim, from: new Date(from).toISOString(), to: new Date(to).toISOString(), ...out });
+    }
+    if (r0 === 'POST /bi/reconcile') {
+      if (!can(actor, 'rewards.reconcile')) return forbid('rewards.reconcile');
+      const b = req.body as { csv?: string; from?: string; to?: string; brand?: string };
+      if (typeof b.csv !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.from)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.to))) return { status: 422, body: { error: 'invalid_input', message: 'csv (date,type,amount_minor,currency), from y to (AAAA-MM-DD).' } };
+      const parsed = parseFinancialCsv(b.csv);
+      if (!parsed.rows.length && parsed.errors.length) return { status: 422, body: { error: 'invalid_csv', message: parsed.errors.slice(0, 5).join('; ') } };
+      const res = reconcile(app.performance.playerFacts(T), parsed.rows, { from: String(b.from), to: String(b.to), brand: b.brand });
+      app.audit.record(T, actor.id, 'bi.reconciled', `${b.from}..${b.to}`, { ok: res.ok, checked: res.checked, mismatches: res.mismatches, rejected_rows: parsed.errors.length });
+      return ok({ ...res, rejected_rows: parsed.errors });
     }
     if (r0 === 'GET /performance') {
       if (!can(actor, 'performance.read')) return forbid('performance.read');

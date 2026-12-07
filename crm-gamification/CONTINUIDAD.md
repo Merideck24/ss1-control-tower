@@ -65,21 +65,53 @@ Los defectos de incrementos anteriores (16 hallazgos de UX, revisión externa y 
 | Demo / arranque | Reiniciar con base creaba versiones nuevas de los recorridos sembrados | Corregido | `db_runtime.test.ts` prueba 2 |
 | Cola de fallas | El detalle de una falla resuelta perdía el motivo original | Corregido | `test/failure_queue.test.ts` |
 
+## Incremento del 7 de diciembre de 2026 (verificado)
+
+Rama `feature/control-tower-360` (integra `main` `e3b6453`). Detalle en [docs/360/INFORME_QA_UX.md](docs/360/INFORME_QA_UX.md), [docs/360/MATRIZ_35.md](docs/360/MATRIZ_35.md) y [docs/360/INFORME_BI_INTEGRACION.md](docs/360/INFORME_BI_INTEGRACION.md).
+
+**Qué se agregó:**
+- **Consistencia entre réplicas (migración 012):**
+  - Los canjes se reservan en la base: stock, tope por jugador y saldo de monedas o puntos.
+  - Las solicitudes son idempotentes entre réplicas.
+  - El catálogo se sincroniza por versión.
+  - Los asientos rechazados quedan en `persistence_failures`, nunca se pierden en silencio.
+- **Preferencia `/gamification-preference`:** se guarda como evento.
+- **Migración C-2:** el saldo de los jugadores con restricción queda retenido hasta que Cumplimiento confirme.
+- **Business Intelligence:** catálogo de KPI (propuesta), reportes por día, semana y mes, rankings explicables y conciliación con Financial Transactions. Probado con datos sintéticos.
+- **Lint:** ESLint en `npm run lint` y en CI.
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint` y `npm test`: 270 de 270, con PostgreSQL.
+- Navegador: 18 de 18 en la demo y 19 de 19 contra el servidor. Hubo un fallo intermitente previo (A-5), que ahora queda registrado con su traza.
+
 ## Bloqueos que dependen de SS1
 
 1. **Prueba de contrato real.** Necesita, en una sola entrega: URL del entorno autorizado, credencial de solo lectura (por el gestor de secretos), filas reales anonimizadas y acceso a `GET /admin/auth/me`. La solicitud está en `docs/SS1_SOLICITUD_FASE2.md`, **pendiente de envío** por el canal del equipo. Con eso: `SS1_API_BASE=… SS1_API_TOKEN=… npm run pam:contract -- --live --out <ruta fuera del repo>`.
 2. **Cinco operadores** para las sesiones de usabilidad (0 de 5).
 3. Campos de jugador (email, idioma, zona horaria, afiliado y consentimiento) y la fuente de casos de soporte.
 
+| Bloqueo | Responsable | Criterio de cierre |
+|---|---|---|
+| Acceso de solo lectura al PAM y `GET /admin/auth/me` | Equipo técnico de SS1 | `npm run pam:contract -- --live` sin discrepancias sin asignar |
+| Reportes All Data, Games Report, Players Report y Financial Transactions (muestras anonimizadas, columnas, monedas) | Datos y Finanzas de SS1 | Conciliación de un mes con 0 diferencias o cada diferencia explicada |
+| Aprobación de las definiciones de KPI | Finanzas de SS1 | Cada KPI en estado «aprobada» |
+| Inventario vigente de operadores y sites (11 y 14 observados el 6 de diciembre), con su entorno | Operaciones de SS1 | Clasificación producción, pruebas o demo con evidencia |
+| Bot y sandbox de Telegram del admin; proveedores de canal aprobados | Producto y Operaciones de SS1 | Entrega, rechazo y recibo probados en sandbox |
+| Regla de acreditación de la migración para jugadores con restricción | Cumplimiento | Decisión registrada; activar `CRM_MIGRATION_CREDIT_RESTRICTED` solo si se aprueba |
+| Jackpots y funciones sociales | Producto y Cumplimiento | Decisión con topes y reglas visibles |
+| Documento «SS1 – Casino Business Intelligence & Strategic Growth» | Quien coordina el proyecto | Adjuntarlo a la sesión |
+
 ## Siguiente incremento (en orden)
 
-1. Correr el contrato contra SS1 apenas lleguen los accesos y resolver o asignar cada discrepancia del informe.
+1. **Canales:** adaptador real de Telegram (Bot API) detrás de la interfaz de canal, con pruebas contra un servidor falso y modo sandbox por variable de entorno. Primero hay que verificar la entrega, el rechazo, el recibo, la conciliación de una respuesta perdida, el consentimiento, la frecuencia y el horario silencioso.
+2. **Pruebas de carga** de ingesta y canje con 2 réplicas (objetivo y método en `docs/360/INFORME_QA_UX.md` §4).
+3. Correr el contrato contra SS1 apenas lleguen los accesos y resolver o asignar cada discrepancia del informe.
 2. Hacer las cinco sesiones, corregir los problemas de interfaz prioritarios y repetir esas tareas.
 3. Persistir bonos con la reserva de presupuesto en la misma transacción y la bandeja in-app (`docs/DATABASE.md`). Los libros de XP y monedas ya son durables (migración 004).
-4. Sincronizar la gamificación (retos, regalos, torneos, concursos) entre réplicas de la web; hoy se carga al arrancar y cada réplica escribe lo suyo.
+4. Sincronizar retos, regalos, torneos y concursos entre réplicas, con el mismo mecanismo de versión del catálogo. Las ruletas, la tienda, las predicciones y las políticas ya se sincronizan.
 5. Conectar el mecanismo de sorteo autorizado de SS1 como `DrawProvider` (`src/gamification/contests.ts`).
 6. Escritura condicional por versión en `journey_instances`, para cerrar la carrera web/worker documentada.
-7. Configurar un linter.
+7. ~~Configurar un linter.~~ Hecho (7 de diciembre).
 
 ## Reglas que no cambian
 

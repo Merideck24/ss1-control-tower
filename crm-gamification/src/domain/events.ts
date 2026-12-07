@@ -48,7 +48,8 @@ export type PayloadByType = {
   'rg.status_changed': { status: RgStatus };
   'deposit.settled': { deposit_id: string; /** hash del medio de pago (tokenizado por la pasarela) */ instrument_hash?: string } & Money;
   'deposit.reversed': { deposit_id: string } & Money;
-  'bet.settled': { bet_id: string; stake: Money; win?: Money; product: 'casino' | 'sports' };
+  /** game_id, provider_id, category (opcionales): juego, proveedor y categoría para los rankings de BI */
+  'bet.settled': { bet_id: string; stake: Money; win?: Money; product: 'casino' | 'sports'; game_id?: string; provider_id?: string; category?: string };
   'reward.granted': { grant_id: string; reward_type: 'free_bet' | 'free_spins' | 'bonus'; value: Money; expires_at: string };
   /** ladder: de qué escalera sale el aviso (C-5: por defecto la de reconocimiento; «wager_level» = nivel de fidelidad) */
   'loyalty.threshold_crossed': { level: string; season: string; percent: number; ladder?: 'recognition' | 'wager_level' };

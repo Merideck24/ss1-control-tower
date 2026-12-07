@@ -51,6 +51,14 @@ test('Backoffice: formularios de temporada, ruleta, torneo, llaves, monedas y re
   await p.fill('#modf [name="body"]', 'Gana dinero seguro, solo hoy'); await p.click('#modf [type="submit"]');
   await p.waitForFunction(() => /No se puede enviar/.test(document.querySelector('#modout')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => undefined);
   ok('M.1', /No se puede enviar/.test(await p.innerText('#modout')) && /Bloquea/.test(await p.innerText('#modout')), 'moderación bloquea promesas de ganancia');
+  // Business Intelligence: reporte, ranking con lectura explicable, definiciones de KPI
+  await p.goto(PAGE + '#/business-intelligence?rol=tenant_admin'); await p.reload(); await p.waitForSelector('#bircf', { timeout: 60000 }); await settle(p);
+  const biTxt = await p.innerText('#view');
+  ok('B.1', /GGR/.test(biTxt) && /NGR/.test(biTxt) && /Ranking por juego/.test(biTxt) && /Fruta Dorada|g_fruta_dorada/.test(biTxt), 'reporte y ranking por juego');
+  ok('B.2', /Propuesta: falta aprobación de Finanzas/.test(biTxt) && /Sin conciliar/.test(biTxt), 'KPI sin aprobar y sin conciliar a la vista');
+  await p.selectOption('#bidim', 'provider'); await settle(p);
+  ok('B.3', /Ranking por proveedor/.test(await p.innerText('#view')), 'cambiar la dimensión');
+  vs = await axeRun(p); ok('B.axe', vs.length === 0, vs.join(' | ') || 'sin violaciones');
   // Integraciones: llaves de servicio
   await p.goto(PAGE + '#/integraciones?rol=tenant_admin'); await p.reload(); await p.waitForSelector('#sknew', { timeout: 60000 }); await settle(p);
   await p.fill('#sknew [name="name"]', 'QA e2e'); await p.check('#sknew input[type="checkbox"] >> nth=0'); await p.click('#sknew [type="submit"]');

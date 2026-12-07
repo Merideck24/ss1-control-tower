@@ -65,6 +65,6 @@ test('H6: CSV seguro (comillas, BOM, sin inyección de fórmulas) y exportación
   const { app } = setup();
   const r = await route(app, { method: 'GET', path: '/analytics/journey-impact', query: new URLSearchParams('format=csv'), headers: { 'x-tenant-id': T, 'x-roles': 'crm_analyst', 'x-actor': 'a' }, body: {} });
   assert.equal(r.status, 200); assert.match(r.contentType!, /^text\/csv/); assert.equal(r.filename, 'impacto-recorridos.csv');
-  assert.match(String(r.body), /^﻿recorrido,nombre,ventana_dias/);
+  assert.match(String(r.body), /^\uFEFFrecorrido,nombre,ventana_dias/);
   assert.equal((await route(app, { method: 'GET', path: '/analytics/sources', query: new URLSearchParams('format=csv'), headers: { 'x-tenant-id': T, 'x-roles': 'support', 'x-actor': 's' }, body: {} })).status, 403);
 });

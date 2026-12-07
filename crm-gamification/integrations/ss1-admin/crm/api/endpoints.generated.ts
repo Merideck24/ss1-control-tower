@@ -177,6 +177,14 @@ export const CRM_ENDPOINTS = {
   getAnalyticsSources: { method: 'GET', path: '/analytics/sources', params: [] as const, query: ['days', 'format'] as const } as Op<{  }>,
   /** Entregas por canal y bandeja · alcance analytics:read */
   getChannelsStatus: { method: 'GET', path: '/channels/status', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Catálogo de KPI: fórmula, fuente, granularidad, moneda, zona horaria, corte y responsable */
+  getBiKpis: { method: 'GET', path: '/bi/kpis', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Reporte diario, semanal o mensual (depósitos, retiros, apostado, GGR, RTP, bonos, NGR, activos, FTD); CSV con format=csv */
+  getBiReport: { method: 'GET', path: '/bi/report', params: [] as const, query: ['granularity', 'days', 'to', 'brand', 'format'] as const } as Op<{  }>,
+  /** Rankings explicables por juego, categoría, proveedor o site (adquisición, retención, crecimiento, potencial, emergentes) */
+  getBiRankings: { method: 'GET', path: '/bi/rankings', params: [] as const, query: ['dimension', 'days', 'to', 'brand', 'format'] as const } as Op<{  }>,
+  /** Conciliar depósitos, retiros y reversos contra el reporte Financial Transactions (CSV) */
+  postBiReconcile: { method: 'POST', path: '/bi/reconcile', params: [] as const, query: [] as const } as Op<{  }>,
   /** Adquisición y finanzas por campaña · alcance analytics:read */
   getPerformance: { method: 'GET', path: '/performance', params: [] as const, query: ['days', 'brand'] as const } as Op<{  }>,
   /** Payback por cohorte · alcance analytics:read */

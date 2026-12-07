@@ -61,7 +61,7 @@ export type PlayerFacts = {
   currency?: string;
   deposits: Map<string, { at: number; amount: number }>;
   reversed: Map<string, { at: number; amount: number }>;
-  bets: { at: number; stake: number; win: number; product?: 'casino' | 'sports' }[];
+  bets: { at: number; stake: number; win: number; product?: 'casino' | 'sports'; game_id?: string; provider_id?: string; category?: string }[];
   bonuses: { at: number; amount: number }[];
   withdrawals: { at: number; amount: number }[];
   device_hash?: string;
@@ -178,7 +178,7 @@ export class PerformanceStore {
       }
       case 'bet.settled': {
         const p = (e as EventEnvelope<'bet.settled'>).payload;
-        f.bets.push({ at: t, stake: p.stake.amount_minor, win: p.win?.amount_minor ?? 0, product: p.product });
+        f.bets.push({ at: t, stake: p.stake.amount_minor, win: p.win?.amount_minor ?? 0, product: p.product, ...(p.game_id ? { game_id: p.game_id } : {}), ...(p.provider_id ? { provider_id: p.provider_id } : {}), ...(p.category ? { category: p.category } : {}) });
         f.activity.push({ at: t, kind: 'bet' });
         break;
       }

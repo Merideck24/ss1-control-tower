@@ -1,7 +1,7 @@
 // Trasladado desde el directorio de trabajo de la Fase 1/2 (p360.cjs) sin cambiar sus comprobaciones.
 // Corre contra la demo publicada (build estático). Ver test/e2e/README.md.
 import { test } from '@playwright/test';
-import { AXE, DEMO_URL, finish } from '../lib/env.ts';
+import { DEMO_URL, finish } from '../lib/env.ts';
 let OUT = () => '.';
 const PAGE = DEMO_URL;
 const out = []; const ok = (id, c, d = '') => out.push(`${c ? 'OK  ' : 'FAIL'} ${id} ${d}`);

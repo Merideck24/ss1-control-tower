@@ -17,7 +17,7 @@ export const CSV_TYPES: Partial<Record<EventType, { required: string[]; optional
 
 /** CSV RFC 4180: comillas, comillas dobles escapadas, saltos de línea dentro de comillas; separador «,» o «;». */
 export function parseCsv(text: string): string[][] {
-  const src = text.replace(/^﻿/, '');
+  const src = text.replace(/^\uFEFF/, '');
   const firstLine = src.split(/\r?\n/, 1)[0] ?? '';
   const sep = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
   const rows: string[][] = []; let row: string[] = []; let cur = ''; let q = false;

@@ -30,7 +30,6 @@ const vuePlugin: Plugin = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let kit: any;
 before(async () => {
   await mkdir(new URL('./.tmp/', import.meta.url), { recursive: true });
