@@ -183,11 +183,15 @@ export const CRM_ENDPOINTS = {
   getKpisDictionary: { method: 'GET', path: '/kpis/dictionary', params: [] as const, query: ['days', 'brand', 'format'] as const } as Op<{  }>,
   /** Oportunidades priorizadas con evidencia, impacto, confianza y acción · alcance analytics:read */
   getOpportunities: { method: 'GET', path: '/opportunities', params: [] as const, query: ['days', 'brand'] as const } as Op<{  }>,
-  /** Centro de acciones: tareas con responsable, SLA, estado y resultado */
-  getActions: { method: 'GET', path: '/actions', params: [] as const, query: ['status', 'owner', 'format'] as const } as Op<{  }>,
-  /** Crear una acción desde una alerta u oportunidad vigente (idempotente por origen) */
+  /** Centro de acciones y seguimientos: responsable, vencimiento, estado, resultado y contexto de origen */
+  getActions: { method: 'GET', path: '/actions', params: [] as const, query: ['status', 'owner', 'player', 'source', 'format'] as const } as Op<{  }>,
+  /** Crear una acción desde una alerta u oportunidad vigente (idempotente por origen) o un seguimiento (kind: followup; validación por campo; Idempotency-Key) */
   postActions: { method: 'POST', path: '/actions', params: [] as const, query: [] as const } as Op<{  }>,
-  /** Cambiar el estado (con nota) o asignar responsable */
+  /** Siguiente acción recomendada de un reporte: hallazgo, acción, fundamento, acceso directo según permisos y medición · alcance analytics:read */
+  getRecommendations: { method: 'GET', path: '/recommendations', params: [] as const, query: ['report', 'days', 'brand', 'segment'] as const } as Op<{  }>,
+  /** Igual que GET, con el segmento en el cuerpo (vista previa de Segmentos) · alcance analytics:read */
+  postRecommendations: { method: 'POST', path: '/recommendations', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Cambiar el estado (con nota y resultado) o asignar responsable */
   postActionsActionIdOp: { method: 'POST', path: '/actions/{action_id}/{op}', params: ['action_id', 'op'] as const, query: [] as const } as Op<{ action_id: string; op: 'transition' | 'assign' }>,
   /** Configurar umbrales de alertas */
   putKpiAlertsConfig: { method: 'PUT', path: '/kpi-alerts/config', params: [] as const, query: [] as const } as Op<{  }>,

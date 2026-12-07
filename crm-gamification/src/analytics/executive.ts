@@ -263,7 +263,9 @@ export type ActionSeverity = 'critical' | 'high' | 'medium' | 'low' | 'opportuni
 export type ActionItem = {
   id: string;
   tenant_id: string;
-  source: { type: 'kpi_alert' | 'opportunity'; ref: string };
+  source: { type: ActionSourceType; ref: string };
+  /** Contexto de origen para volver sin reconstruirlo: jugador, segmento, período, filtros, reporte o recomendación. */
+  context: ActionContext | null;
   title: string;
   what: string;
   severity: ActionSeverity;
@@ -275,10 +277,34 @@ export type ActionItem = {
   created_at: string;
   created_by: string;
   sla_due: string;
+  /** Vencimiento elegido por quien crea el seguimiento (si no, el SLA por severidad). */
+  due_at: string;
   status: ActionStatus;
   history: { at: string; by: string; from: ActionStatus | null; to: ActionStatus; note?: string; owner?: string }[];
-  outcome: { kpi_before: number | null; kpi_after: number | null; note: string | null; measured_at: string | null };
+  outcome: { kpi_before: number | null; kpi_after: number | null; note: string | null; measured_at: string | null; result: string | null };
 };
+export type ActionSourceType = 'kpi_alert' | 'opportunity' | 'player' | 'segment' | 'journey' | 'report' | 'failure' | 'event' | 'manual';
+export const FOLLOWUP_SOURCES: ActionSourceType[] = ['player', 'segment', 'journey', 'report', 'failure', 'event', 'manual'];
+export type ActionContext = { player_id?: string; segment?: unknown; days?: number; brand?: string | null; filters?: Record<string, string>; report?: string; recommendation_id?: string; journey_id?: string; node_id?: string; event_id?: string; channel?: string; mission?: string; return_tab?: string };
+export type FollowupInput = { title?: unknown; owner?: unknown; due_at?: unknown; severity?: unknown; kpi?: unknown; note?: unknown; source?: unknown; ref?: unknown; context?: unknown };
+/** Error de validación por campo: la interfaz lo muestra junto al campo y conserva lo escrito. */
+export class FollowupValidation extends Error {
+  fields: Record<string, string>;
+  constructor(fields: Record<string, string>) { super('Revisa los campos marcados.'); this.fields = fields; }
+}
+const CTX_KEYS = ['player_id', 'segment', 'days', 'brand', 'filters', 'report', 'recommendation_id', 'journey_id', 'node_id', 'event_id', 'channel', 'mission', 'return_tab'] as const;
+function cleanContext(c: unknown): ActionContext | null {
+  if (!c || typeof c !== 'object') return null;
+  const o = c as Record<string, unknown>; const out: Record<string, unknown> = {};
+  for (const k of CTX_KEYS) {
+    const v = o[k]; if (v === undefined || v === null || v === '') continue;
+    if (k === 'days') { const n = Number(v); if (Number.isFinite(n) && n > 0 && n <= 366) out.days = Math.round(n); continue; }
+    if (k === 'segment') { const t = JSON.stringify(v); if (t.length <= 4000) out.segment = JSON.parse(t); continue; }
+    if (k === 'filters') { if (typeof v === 'object') out.filters = Object.fromEntries(Object.entries(v as object).slice(0, 20).map(([a, b]) => [String(a).slice(0, 40), String(b).slice(0, 200)])); continue; }
+    out[k] = String(v).slice(0, 200);
+  }
+  return Object.keys(out).length ? (out as ActionContext) : null;
+}
 
 export const ACTION_TRANSITIONS: Record<ActionStatus, ActionStatus[]> = {
   open: ['investigating', 'escalated', 'resolved'],
@@ -297,26 +323,73 @@ export class ActionError extends Error {
 
 export class ActionCenter {
   #items = new Map<string, ActionItem>();
+  #idem = new Map<string, string>();
   #seq = 0;
 
-  list(tenant: string, now: Date, f: { status?: string; owner?: string } = {}): (ActionItem & { overdue: boolean })[] {
-    return [...this.#items.values()].filter((a) => a.tenant_id === tenant && (!f.status || a.status === f.status) && (!f.owner || a.owner === f.owner))
-      .map((a) => ({ ...a, overdue: a.status !== 'resolved' && Date.parse(a.sla_due) < now.getTime() }))
+  list(tenant: string, now: Date, f: { status?: string; owner?: string; player?: string; source?: string } = {}): (ActionItem & { overdue: boolean })[] {
+    return [...this.#items.values()].filter((a) => a.tenant_id === tenant && (!f.status || a.status === f.status) && (!f.owner || a.owner === f.owner)
+      && (!f.player || a.context?.player_id === f.player) && (!f.source || a.source.type === f.source))
+      .map((a) => ({ ...a, overdue: a.status !== 'resolved' && Date.parse(a.due_at) < now.getTime() }))
       .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
   }
   get(tenant: string, id: string) { const a = this.#items.get(id); return a && a.tenant_id === tenant ? a : undefined; }
 
   /** Una sola acción abierta por origen: si ya existe sin resolver, se devuelve la misma. */
-  create(tenant: string, by: string, now: Date, d: Pick<ActionItem, 'source' | 'title' | 'what' | 'severity' | 'kpi' | 'hypothesis' | 'evidence' | 'recommended_action'> & { owner?: string | null; kpi_before: number | null }): { item: ActionItem; created: boolean } {
+  create(tenant: string, by: string, now: Date, d: Pick<ActionItem, 'source' | 'title' | 'what' | 'severity' | 'kpi' | 'hypothesis' | 'evidence' | 'recommended_action'> & { owner?: string | null; kpi_before: number | null; context?: ActionContext | null; due_at?: string }): { item: ActionItem; created: boolean } {
     const existing = [...this.#items.values()].find((a) => a.tenant_id === tenant && a.source.type === d.source.type && a.source.ref === d.source.ref && a.status !== 'resolved');
     if (existing) return { item: existing, created: false };
     const at = now.toISOString();
     const item: ActionItem = {
       id: `act-${++this.#seq}`, tenant_id: tenant, source: d.source, title: d.title, what: d.what, severity: d.severity, kpi: d.kpi, hypothesis: d.hypothesis, evidence: d.evidence, recommended_action: d.recommended_action,
       owner: d.owner ?? null, created_at: at, created_by: by, sla_due: new Date(now.getTime() + ACTION_SLA_HOURS[d.severity] * 3_600_000).toISOString(), status: 'open',
-      history: [{ at, by, from: null, to: 'open' }], outcome: { kpi_before: d.kpi_before, kpi_after: null, note: null, measured_at: null },
+      context: d.context ?? null, due_at: '',
+      history: [{ at, by, from: null, to: 'open' }], outcome: { kpi_before: d.kpi_before, kpi_after: null, note: null, measured_at: null, result: null },
+    };
+    item.due_at = d.due_at ?? item.sla_due;
+    this.#items.set(item.id, item);
+    return { item, created: true };
+  }
+
+  /**
+   * Seguimiento creado por una persona (desde un perfil, segmento, reporte, falla o a mano).
+   * Valida por campo; con la misma clave de idempotencia devuelve el mismo seguimiento (reintentos sin duplicados).
+   */
+  createFollowup(tenant: string, by: string, now: Date, input: FollowupInput, idemKey: string | null, playerExists: (id: string) => boolean): { item: ActionItem; created: boolean } {
+    if (idemKey) { const prev = this.#idem.get(`${tenant}|${idemKey}`); if (prev) return { item: this.#items.get(prev)!, created: false }; }
+    const f: Record<string, string> = {};
+    const title = typeof input.title === 'string' ? input.title.trim() : '';
+    if (title.length < 4) f.title = 'Escribe qué hay que hacer (mínimo 4 caracteres). Ejemplo: «Llamar para confirmar el contacto».';
+    else if (title.length > 140) f.title = 'Máximo 140 caracteres.';
+    const owner = typeof input.owner === 'string' ? input.owner.trim() : '';
+    if (!owner) f.owner = 'Indica un responsable (correo o equipo). Ejemplo: «soporte@rumbawin» u «Operaciones».';
+    else if (owner.length > 80) f.owner = 'Máximo 80 caracteres.';
+    const sev = (['high', 'medium', 'low'].includes(String(input.severity)) ? input.severity : 'medium') as ActionSeverity;
+    let due = ACTION_SLA_HOURS[sev] * 3_600_000 + now.getTime();
+    if (input.due_at !== undefined && input.due_at !== '') {
+      const t = Date.parse(String(input.due_at));
+      if (!Number.isFinite(t)) f.due_at = 'Fecha no válida. Ejemplo: 2026-12-10.';
+      else if (t < now.getTime() - 86_400_000) f.due_at = 'El vencimiento no puede estar en el pasado.';
+      else if (t > now.getTime() + 366 * 86_400_000) f.due_at = 'Máximo un año.';
+      else due = /^\d{4}-\d{2}-\d{2}$/.test(String(input.due_at)) ? t + 23 * 3_600_000 + 59 * 60_000 : t; // fecha sola: vence al final del día (UTC)
+    }
+    const source = FOLLOWUP_SOURCES.includes(String(input.source) as ActionSourceType) ? String(input.source) as ActionSourceType : 'manual';
+    const context = cleanContext(input.context);
+    if (source === 'player' || context?.player_id) {
+      const pid = context?.player_id ?? String(input.ref ?? '');
+      if (!pid || !playerExists(pid)) f.player_id = 'El jugador no existe en este tenant.';
+    }
+    if (Object.keys(f).length) throw new FollowupValidation(f);
+    const ref = String(input.ref ?? context?.player_id ?? context?.recommendation_id ?? context?.journey_id ?? '').slice(0, 200) || `manual-${this.#seq + 1}`;
+    const note = typeof input.note === 'string' ? input.note.trim().slice(0, 500) : '';
+    const at = now.toISOString();
+    const item: ActionItem = {
+      id: `act-${++this.#seq}`, tenant_id: tenant, source: { type: source, ref }, context, title, what: note || title, severity: sev,
+      kpi: typeof input.kpi === 'string' && input.kpi.trim() ? input.kpi.trim().slice(0, 80) : 'seguimiento', hypothesis: '—', evidence: note ? [note] : [], recommended_action: title,
+      owner, created_at: at, created_by: by, sla_due: new Date(now.getTime() + ACTION_SLA_HOURS[sev] * 3_600_000).toISOString(), due_at: new Date(due).toISOString(), status: 'open',
+      history: [{ at, by, from: null, to: 'open', owner }], outcome: { kpi_before: null, kpi_after: null, note: null, measured_at: null, result: null },
     };
     this.#items.set(item.id, item);
+    if (idemKey) this.#idem.set(`${tenant}|${idemKey}`, item.id);
     return { item, created: true };
   }
 
@@ -328,17 +401,20 @@ export class ActionCenter {
     return a;
   }
 
-  transition(tenant: string, id: string, by: string, now: Date, to: ActionStatus, note: string | undefined, kpiNow: number | null): ActionItem {
+  transition(tenant: string, id: string, by: string, now: Date, to: ActionStatus, note: string | undefined, kpiNow: number | null, result?: string): ActionItem {
     const a = this.#must(tenant, id);
     if (!ACTION_TRANSITIONS[a.status].includes(to)) throw new ActionError('invalid_transition', `No se puede pasar de «${a.status}» a «${to}».`);
     if ((to === 'resolved' || to === 'reopened' || to === 'escalated') && !note?.trim()) throw new ActionError('note_required', 'Resolver, escalar o reabrir exige una nota.');
     const at = now.toISOString();
     a.history.push({ at, by, from: a.status, to, note: note?.trim().slice(0, 500) });
     a.status = to;
-    if (to === 'resolved') a.outcome = { ...a.outcome, kpi_after: kpiNow, note: note!.trim().slice(0, 500), measured_at: at };
-    if (to === 'reopened') a.outcome = { ...a.outcome, kpi_after: null, note: null, measured_at: null };
+    if (to === 'resolved') a.outcome = { ...a.outcome, kpi_after: kpiNow, note: note!.trim().slice(0, 500), measured_at: at, result: result?.trim() ? result.trim().slice(0, 200) : null };
+    if (to === 'reopened') a.outcome = { ...a.outcome, kpi_after: null, note: null, measured_at: null, result: null };
     return a;
   }
+
+  /** Limpia un contexto recibido del cliente (claves conocidas, tamaños acotados). */
+  context(c: unknown) { return cleanContext(c); }
 
   #must(tenant: string, id: string) {
     const a = this.get(tenant, id);

@@ -5922,7 +5922,7 @@
         "tags": [
           "Inteligencia"
         ],
-        "summary": "Centro de acciones: tareas con responsable, SLA, estado y resultado",
+        "summary": "Centro de acciones y seguimientos: responsable, vencimiento, estado, resultado y contexto de origen",
         "operationId": "getActions",
         "description": "Permiso de rol: `actions.read` (crm_analyst, approver, tenant_admin, auditor, rg_officer, support). No disponible para llaves de servicio.",
         "parameters": [
@@ -5936,6 +5936,22 @@
           },
           {
             "name": "owner",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
             "in": "query",
             "required": false,
             "schema": {
@@ -5990,9 +6006,9 @@
         "tags": [
           "Inteligencia"
         ],
-        "summary": "Crear una acción desde una alerta u oportunidad vigente (idempotente por origen)",
+        "summary": "Crear una acción desde una alerta u oportunidad vigente (idempotente por origen) o un seguimiento (kind: followup; validación por campo; Idempotency-Key)",
         "operationId": "postActions",
-        "description": "Permiso de rol: `actions.manage` (crm_analyst, approver, tenant_admin, rg_officer, support). No disponible para llaves de servicio. Cuerpo: `{ source: kpi_alert|opportunity, ref }`.",
+        "description": "Permiso de rol: `actions.manage` (crm_analyst, approver, tenant_admin, rg_officer, support). No disponible para llaves de servicio. Cuerpo: `{ source: kpi_alert|opportunity, ref, context? } | { kind: followup, title, owner, due_at?, severity?, source?, ref?, context?, note? }`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TenantId"
@@ -6005,7 +6021,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "{ source: kpi_alert|opportunity, ref }"
+                "description": "{ source: kpi_alert|opportunity, ref, context? } | { kind: followup, title, owner, due_at?, severity?, source?, ref?, context?, note? }"
               }
             }
           }
@@ -6046,14 +6062,161 @@
         ]
       }
     },
+    "/v1/recommendations": {
+      "get": {
+        "tags": [
+          "Inteligencia"
+        ],
+        "summary": "Siguiente acción recomendada de un reporte: hallazgo, acción, fundamento, acceso directo según permisos y medición",
+        "operationId": "getRecommendations",
+        "description": "Permiso de rol: `executive.read` (crm_analyst, approver, tenant_admin, auditor, rg_officer, support). Llaves de servicio: alcance `analytics:read`.",
+        "parameters": [
+          {
+            "name": "report",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "analytics:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "analytics:read",
+        "x-ss1-permission": [
+          "executive.read"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Inteligencia"
+        ],
+        "summary": "Igual que GET, con el segmento en el cuerpo (vista previa de Segmentos)",
+        "operationId": "postRecommendations",
+        "description": "Permiso de rol: `executive.read` (crm_analyst, approver, tenant_admin, auditor, rg_officer, support). Llaves de servicio: alcance `analytics:read`. Cuerpo: `{ report: segments, segment: { rules, exclusions? }, days? }`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ report: segments, segment: { rules, exclusions? }, days? }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          },
+          {
+            "serviceKey": [
+              "analytics:read"
+            ]
+          }
+        ],
+        "x-ss1-scope": "analytics:read",
+        "x-ss1-permission": [
+          "executive.read"
+        ]
+      }
+    },
     "/v1/actions/{action_id}/{op}": {
       "post": {
         "tags": [
           "Inteligencia"
         ],
-        "summary": "Cambiar el estado (con nota) o asignar responsable",
+        "summary": "Cambiar el estado (con nota y resultado) o asignar responsable",
         "operationId": "postActionsActionIdOp",
-        "description": "Permiso de rol: `actions.manage` (crm_analyst, approver, tenant_admin, rg_officer, support). No disponible para llaves de servicio. Cuerpo: `{ to, note } | { owner }`.",
+        "description": "Permiso de rol: `actions.manage` (crm_analyst, approver, tenant_admin, rg_officer, support). No disponible para llaves de servicio. Cuerpo: `{ to, note, result? } | { owner }`.",
         "parameters": [
           {
             "name": "action_id",
@@ -6086,7 +6249,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "{ to, note } | { owner }"
+                "description": "{ to, note, result? } | { owner }"
               }
             }
           }

@@ -1,0 +1,90 @@
+{
+  "etiqueta": "linea_base",
+  "fecha": "2026-12-07T00:34:41.272Z",
+  "completadas": 1,
+  "total": 7,
+  "contexto_conservado": 2,
+  "tareas": [
+    {
+      "tarea": "T1 Crear seguimiento desde el perfil 360",
+      "rol": "crm_analyst",
+      "completada": false,
+      "pasos": 3,
+      "ms": 1279,
+      "errores": 0,
+      "contexto": false,
+      "bloqueo": "No hay forma de crear un seguimiento para un jugador: solo se crean desde alertas u oportunidades.",
+      "notas": []
+    },
+    {
+      "tarea": "T2 Iniciar campaña desde un segmento",
+      "rol": "crm_analyst",
+      "completada": false,
+      "pasos": 4,
+      "ms": 1465,
+      "errores": 0,
+      "contexto": false,
+      "bloqueo": "No hay campañas por segmento: el Constructor solo inicia recorridos por evento y no recibe el segmento.",
+      "notas": []
+    },
+    {
+      "tarea": "T3 Construir y simular un recorrido",
+      "rol": "crm_analyst",
+      "completada": false,
+      "pasos": 2,
+      "ms": 680,
+      "errores": 0,
+      "contexto": false,
+      "bloqueo": "Solo se pueden simular recorridos ya guardados; el borrador del lienzo no se simula y el camino no se resalta en el lienzo.",
+      "notas": [
+        "Sin plantillas: parte del borrador vacío."
+      ]
+    },
+    {
+      "tarea": "T4 Interpretar un perfil 360",
+      "rol": "crm_analyst",
+      "completada": false,
+      "pasos": 2,
+      "ms": 849,
+      "errores": 0,
+      "contexto": true,
+      "bloqueo": "La primera vista no responde las tres preguntas: paso",
+      "notas": [
+        "{\"paso\":false,\"recorrido\":true,\"accion\":true}"
+      ]
+    },
+    {
+      "tarea": "T5 Resolver un seguimiento",
+      "rol": "crm_analyst",
+      "completada": true,
+      "pasos": 10,
+      "ms": 3928,
+      "errores": 0,
+      "contexto": false,
+      "bloqueo": null,
+      "notas": []
+    },
+    {
+      "tarea": "T6 Actuar desde un reporte",
+      "rol": "crm_analyst",
+      "completada": false,
+      "pasos": 1,
+      "ms": 538,
+      "errores": 0,
+      "contexto": false,
+      "bloqueo": "El reporte no trae una siguiente acción recomendada.",
+      "notas": []
+    },
+    {
+      "tarea": "T7 Jugador: misión → canje → recibo",
+      "rol": "support",
+      "completada": false,
+      "pasos": 3,
+      "ms": 963,
+      "errores": 0,
+      "contexto": true,
+      "bloqueo": "progreso:true lo-que-falta:true canje:true recibo:false",
+      "notas": []
+    }
+  ]
+}

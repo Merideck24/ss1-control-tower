@@ -15,7 +15,8 @@ import { profileView } from '../profile/projection.ts';
 import { journeyState } from '../profile/journeyState.ts';
 import { runSegment, validateRules, SEGMENT_FIELDS } from '../segments/segmentEngine.ts';
 import { DomainError, HOUR, toCsv } from '../shared/util.ts';
-import { ActionError, focusFor, type ActionSeverity, type ActionStatus } from '../analytics/executive.ts';
+import { ActionError, FollowupValidation, focusFor, type ActionSeverity, type ActionStatus, type FollowupInput } from '../analytics/executive.ts';
+import { CTA_PERMISSION, recAnalytics, recFailures, recKpis, recMissions, recSegment, recTower, roleLabel, TAB_PERMISSION, type RecContext, type Recommendation } from '../analytics/recommendations.ts';
 import { DISQUALIFY_CODES } from '../gamification/contests.ts';
 import { ACTIVITY_EVENTS, challengeImpact } from '../analytics/gamImpact.ts';
 import { operatorTasks, playerRoute, ROUTE_STAGES } from '../gamification/route.ts';
@@ -1045,15 +1046,67 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         data_quality: { blocked_kpis: ex.kpis.filter((k) => k.status === 'blocked').map((k) => k.name), insufficient: ex.kpis.filter((k) => k.status === 'insufficient_sample').map((k) => k.name), ...ex.inputs.current.data_quality },
       });
     }
+    // ——— Siguiente acción recomendada: se calcula con los datos que el usuario ya puede ver en ese reporte ———
+    if (r0 === 'GET /recommendations' || r0 === 'POST /recommendations') {
+      if (!can(actor, 'executive.read')) return forbid('executive.read');
+      const report = String(req.query.get('report') ?? req.body?.report ?? '');
+      const days = Math.min(180, Math.max(7, Number(req.query.get('days') ?? req.body?.days) || 30));
+      let segment: unknown = req.body?.segment ?? null;
+      if (!segment && req.query.get('segment')) { try { segment = JSON.parse(String(req.query.get('segment'))); } catch { return { status: 422, body: { error: 'invalid_segment', message: 'segment debe ser JSON' } }; } }
+      const filters: Record<string, string> = {};
+      for (const [k, v] of req.query.entries()) if (!['report', 'days', 'segment', 'brand'].includes(k)) filters[k] = String(v).slice(0, 200);
+      const c: RecContext = { days, brand: brand ?? null, segment, filters };
+      // los datos se piden por el mismo router: hereda permisos, tenant y marca
+      const need = async (method: string, path: string, body: Record<string, unknown> = {}) => {
+        const [pth, qs = ''] = path.split('?');
+        const q = new URLSearchParams(qs); if (brand) q.set('brand', brand);
+        const x = await route(app, { ...req, method, path: pth, query: q, body }, { actor: opts.actor ?? actor, ss1: opts.ss1 });
+        if (x.status >= 400) throw Object.assign(new Error('sub'), { res: x });
+        return x.body as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+      };
+      const sub = (m0: string, p: string, b?: Record<string, unknown>) => need(m0, p, b);
+      let recs: Recommendation[];
+      try {
+        if (report === 'tower') { const ex = await sub('GET', `/executive/summary?days=${days}`); const op = await sub('GET', `/opportunities?days=${days}`); recs = recTower(c, { opportunities: op.items, blocked_kpis: ex.data_quality.blocked_kpis }); }
+        else if (report === 'kpis') recs = recKpis(c, { kpis: (await sub('GET', `/kpis/dictionary?days=${days}`)).kpis });
+        else if (report === 'gamification') recs = recMissions(c, { missions: (await sub('GET', '/gamification/missions')).missions });
+        else if (report === 'failures') recs = recFailures(c, await sub('GET', '/failures' + (filters.channel ? `?channel=${encodeURIComponent(filters.channel)}` : '')));
+        else if (report === 'analytics') { const ji = await sub('GET', '/analytics/journey-impact'); const ch = await sub('GET', '/channels/status'); recs = recAnalytics(c, { journeys: ji.journeys, channels: ch.channels }); }
+        else if (report === 'segments') {
+          if (!segment || typeof segment !== 'object') return { status: 422, body: { error: 'segment_required', message: 'Indica el segmento (reglas y exclusiones).' } };
+          const sg = segment as { rules?: unknown; exclusions?: unknown };
+          recs = recSegment(c, await sub('POST', '/segments/preview', { rules: sg.rules ?? segment, ...(sg.exclusions ? { exclusions: sg.exclusions } : {}) }));
+        } else return { status: 422, body: { error: 'invalid_report', message: 'report debe ser tower, kpis, gamification, failures, analytics o segments' } };
+      } catch (e) { const res = (e as { res?: { status: number; body: unknown } }).res; if (res) return res as never; throw e; }
+      // el acceso directo solo se ofrece si el rol puede usarlo; si no, se dice quién puede
+      const items = recs.map((x) => {
+        const perm = CTA_PERMISSION[x.cta.kind]; const p = typeof perm === 'function' ? perm(x.cta.tab) : perm;
+        const tabOk = !TAB_PERMISSION[x.action.where.tab] || can(actor, TAB_PERMISSION[x.action.where.tab]);
+        return { ...x, action: { ...x.action, who_label: x.action.who.map(roleLabel), you_can: tabOk }, cta: { ...x.cta, allowed: can(actor, p), requires: p, who_can: (PERMISSIONS[p] ?? []).map(roleLabel) } };
+      });
+      return ok({ as_of: app.clock.now().toISOString(), report, context: c, items });
+    }
     if (r0 === 'GET /actions') {
       if (!can(actor, 'actions.read')) return forbid('actions.read');
-      const items = app.actions.list(T, app.clock.now(), { status: req.query.get('status') || undefined, owner: req.query.get('owner') || undefined });
-      if (req.query.get('format') === 'csv') return { status: 200, contentType: 'text/csv; charset=utf-8', filename: 'acciones.csv', body: toCsv(['id', 'titulo', 'severidad', 'kpi', 'estado', 'responsable', 'creada', 'vence_sla', 'vencida', 'kpi_antes', 'kpi_despues', 'resultado'],
-        items.map((a) => [a.id, a.title, a.severity, a.kpi, a.status, a.owner, a.created_at, a.sla_due, a.overdue ? 'si' : 'no', a.outcome.kpi_before, a.outcome.kpi_after, a.outcome.note])) };
+      const items = app.actions.list(T, app.clock.now(), { status: req.query.get('status') || undefined, owner: req.query.get('owner') || undefined, player: req.query.get('player') || undefined, source: req.query.get('source') || undefined });
+      if (req.query.get('format') === 'csv') return { status: 200, contentType: 'text/csv; charset=utf-8', filename: 'acciones.csv', body: toCsv(['id', 'titulo', 'severidad', 'kpi', 'estado', 'responsable', 'creada', 'vence_sla', 'vencida', 'kpi_antes', 'kpi_despues', 'resultado', 'origen', 'jugador', 'vence', 'resultado_registrado'],
+        items.map((a) => [a.id, a.title, a.severity, a.kpi, a.status, a.owner, a.created_at, a.sla_due, a.overdue ? 'si' : 'no', a.outcome.kpi_before, a.outcome.kpi_after, a.outcome.note, a.source.type, a.context?.player_id ?? null, a.due_at, a.outcome.result])) };
       return ok({ as_of: app.clock.now().toISOString(), items });
     }
     if (r0 === 'POST /actions') {
       if (!can(actor, 'actions.manage')) return forbid('actions.manage');
+      // seguimiento de una persona: título, responsable y vencimiento los escribe quien lo crea; el servidor valida por campo
+      if (req.body.kind === 'followup') {
+        try {
+          const idem = String(req.headers['idempotency-key'] ?? req.body.idempotency_key ?? '').slice(0, 120) || null;
+          const { item, created } = app.actions.createFollowup(T, actor.id, app.clock.now(), req.body as FollowupInput, idem, (id) => !!app.ingestor.get(T, id));
+          if (created) app.audit.record(T, actor.id, 'action.created', item.id, { source: item.source, owner: item.owner, due_at: item.due_at, context: item.context });
+          return ok({ item, created }, created ? 201 : 200);
+        } catch (e) {
+          if (e instanceof FollowupValidation) return { status: 422, body: { error: 'validation', message: e.message, fields: e.fields } };
+          throw e;
+        }
+      }
       // el contenido lo arma el servidor desde la alerta u oportunidad vigente: el cliente solo indica el origen
       const type = String(req.body.source ?? ''), ref = String(req.body.ref ?? '');
       const ex = app.executive(T, 30, brand);
@@ -1070,7 +1123,8 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         if (!o) return { status: 404, body: { error: 'not_found', message: 'La oportunidad ya no está vigente' } };
         draft = { source: { type: 'opportunity' as const, ref }, title: o.problem, what: o.problem, severity: (o.priority === 'P1' ? 'high' : o.priority === 'P2' ? 'medium' : 'opportunity') as ActionSeverity, kpi: o.success_kpi, hypothesis: o.impact.assumption ?? o.impact.text, evidence: o.evidence, recommended_action: o.recommended_action, owner: o.owner, kpi_before: kpiValue(o.success_kpi) };
       } else return { status: 422, body: { error: 'invalid_source', message: 'source debe ser kpi_alert u opportunity' } };
-      const { item, created } = app.actions.create(T, actor.id, app.clock.now(), draft);
+      const ctx = req.body.context && typeof req.body.context === 'object' ? app.actions.context(req.body.context) : null;
+      const { item, created } = app.actions.create(T, actor.id, app.clock.now(), { ...draft, context: ctx });
       if (created) app.audit.record(T, actor.id, 'action.created', item.id, { source: item.source, severity: item.severity });
       return ok({ item, created }, created ? 201 : 200);
     }
@@ -1085,8 +1139,8 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         }
         const cur = app.actions.get(T, r[1]);
         const kpiNow = cur ? app.executive(T, 30, brand).kpis.find((k) => k.id === cur.kpi)?.current ?? null : null;
-        const item = app.actions.transition(T, r[1], actor.id, now, String(req.body.to ?? '') as ActionStatus, req.body.note === undefined ? undefined : String(req.body.note), kpiNow);
-        app.audit.record(T, actor.id, `action.${item.status}`, item.id, { note: req.body.note ?? null });
+        const item = app.actions.transition(T, r[1], actor.id, now, String(req.body.to ?? '') as ActionStatus, req.body.note === undefined ? undefined : String(req.body.note), kpiNow, req.body.result === undefined ? undefined : String(req.body.result));
+        app.audit.record(T, actor.id, `action.${item.status}`, item.id, { note: req.body.note ?? null, result: item.outcome.result });
         return ok(item);
       } catch (e) {
         if (e instanceof ActionError) return { status: e.code === 'not_found' ? 404 : 422, body: { error: e.code, message: e.message } };
