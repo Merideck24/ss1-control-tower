@@ -6062,6 +6062,128 @@
         ]
       }
     },
+    "/v1/journeys/simulate-draft": {
+      "post": {
+        "tags": [
+          "Recorridos"
+        ],
+        "summary": "Simular el borrador del lienzo sin guardarlo: camino, explicación de cada paso y bloque que impide publicar",
+        "operationId": "postJourneysSimulateDraft",
+        "description": "Permiso de rol: `journeys.simulate` (crm_analyst, approver, tenant_admin). No disponible para llaves de servicio. Cuerpo: `{ definition, player_id, payload? }`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ definition, player_id, payload? }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "journeys.simulate"
+        ]
+      }
+    },
+    "/v1/campaigns/preview": {
+      "post": {
+        "tags": [
+          "Recorridos"
+        ],
+        "summary": "Vista previa de una campaña por segmento: audiencia, exclusiones, consentimiento, horario silencioso y conflictos (sin efectos)",
+        "operationId": "postCampaignsPreview",
+        "description": "Permiso de rol: `segments.preview` (crm_analyst, approver, tenant_admin). No disponible para llaves de servicio. Cuerpo: `{ segment: { rules, exclusions? }, channel, template, trigger?, starts_at?, ends_at?, incentive? }`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "{ segment: { rules, exclusions? }, channel, template, trigger?, starts_at?, ends_at?, incentive? }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "ss1AdminToken": []
+          }
+        ],
+        "x-ss1-scope": null,
+        "x-ss1-permission": [
+          "segments.preview"
+        ]
+      }
+    },
     "/v1/recommendations": {
       "get": {
         "tags": [

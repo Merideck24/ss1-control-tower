@@ -187,6 +187,10 @@ export const CRM_ENDPOINTS = {
   getActions: { method: 'GET', path: '/actions', params: [] as const, query: ['status', 'owner', 'player', 'source', 'format'] as const } as Op<{  }>,
   /** Crear una acción desde una alerta u oportunidad vigente (idempotente por origen) o un seguimiento (kind: followup; validación por campo; Idempotency-Key) */
   postActions: { method: 'POST', path: '/actions', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Simular el borrador del lienzo sin guardarlo: camino, explicación de cada paso y bloque que impide publicar */
+  postJourneysSimulateDraft: { method: 'POST', path: '/journeys/simulate-draft', params: [] as const, query: [] as const } as Op<{  }>,
+  /** Vista previa de una campaña por segmento: audiencia, exclusiones, consentimiento, horario silencioso y conflictos (sin efectos) */
+  postCampaignsPreview: { method: 'POST', path: '/campaigns/preview', params: [] as const, query: [] as const } as Op<{  }>,
   /** Siguiente acción recomendada de un reporte: hallazgo, acción, fundamento, acceso directo según permisos y medición · alcance analytics:read */
   getRecommendations: { method: 'GET', path: '/recommendations', params: [] as const, query: ['report', 'days', 'brand', 'segment'] as const } as Op<{  }>,
   /** Igual que GET, con el segmento en el cuerpo (vista previa de Segmentos) · alcance analytics:read */

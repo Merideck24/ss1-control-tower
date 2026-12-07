@@ -1,7 +1,8 @@
 import { ev, type App } from '../app.ts';
 import type { CopilotSession, CopilotTools } from '../copilot/tools.ts';
 import { report } from '../experiments/experiments.ts';
-import { journeyAsList, validateJourney } from '../journeys/model.ts';
+import { journeyAsList, validateJourney, type JourneyDefinition } from '../journeys/model.ts';
+import { AuditLog } from '../audit/audit.ts';
 import { eventLabel } from '../journeys/vars.ts';
 import { fieldMeta, ruleText } from '../segments/ruleText.ts';
 import { autoLayout, reviewJourney } from '../journeys/builder.ts';
@@ -601,6 +602,48 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
       const out = runSegment({ id: 'preview', tenant_id: T, name: 'preview', version: 0, rules: b.rules as never, exclusions: b.exclusions as never }, app.ingestor.all(T), app.clock.now(), extra);
       return ok({ size: out.members.length, excluded: out.excluded.length, universe: out.universe, snapshot_hash: out.snapshot_hash, sample: out.members.slice(0, 10) });
     }
+    // ——— Campaña por segmento: vista previa antes de activar (no envía ni guarda nada) ———
+    if (r0 === 'POST /campaigns/preview') {
+      if (!can(actor, 'segments.preview')) return forbid('segments.preview');
+      const b = req.body as { segment?: { rules?: unknown; exclusions?: unknown }; channel?: string; template?: string; trigger?: string; starts_at?: string; ends_at?: string; incentive?: boolean };
+      const fields: Record<string, string> = {};
+      if (!b.segment?.rules) fields.audience = 'Elige un segmento (o crea uno en Segmentos).';
+      if (!b.channel || !CHANNELS.includes(b.channel as never)) fields.channel = `Elige un canal: ${CHANNELS.join(', ')}.`;
+      const tpl = b.template ? app.channels.templates(T).find((t) => t.key === b.template) : undefined;
+      if (!b.template) fields.message = 'Elige una plantilla de mensaje.'; else if (!tpl) fields.message = 'La plantilla no existe en este tenant.';
+      const st = b.starts_at ? Date.parse(b.starts_at) : NaN, en = b.ends_at ? Date.parse(b.ends_at) : NaN;
+      if (b.starts_at && !Number.isFinite(st)) fields.schedule = 'Fecha de inicio no válida. Ejemplo: 2026-12-10.';
+      if (b.ends_at && (!Number.isFinite(en) || (Number.isFinite(st) && en < st))) fields.schedule = 'La fecha de fin debe ser posterior al inicio.';
+      if (!fields.audience) { const errs = [...validateRules(b.segment!.rules as never), ...(b.segment!.exclusions ? validateRules(b.segment!.exclusions as never) : [])]; if (errs.length) fields.audience = `Reglas no válidas: ${errs.join(', ')}`; }
+      if (Object.keys(fields).length) return { status: 422, body: { error: 'validation', message: 'Revisa los campos marcados.', fields } };
+      const seg = runSegment({ id: 'campaign-preview', tenant_id: T, name: 'preview', version: 0, rules: b.segment!.rules as never, exclusions: b.segment!.exclusions as never }, app.ingestor.all(T), app.clock.now());
+      const channel = b.channel as (typeof CHANNELS)[number];
+      const incentive = Boolean(b.incentive);
+      const by: Record<string, number> = {}; let allow = 0, defer = 0, suppress = 0;
+      const quiet = new Map<string, { start: number; end: number }>();
+      for (const id of seg.members) {
+        const p = app.ingestor.get(T, id); if (!p) continue;
+        const pol = app.policy.policyFor(p); if (pol) quiet.set(`${p.brand_id}·${p.country?.value ?? '??'}`, pol.quiet_hours);
+        const d = app.policy.decide({ profile: p, purpose: tpl!.purpose === 'service' ? 'service' : 'marketing', channel, incentive, dry_run: true });
+        if (d.kind === 'allow') allow++; else if (d.kind === 'defer') defer++; else { suppress++; for (const r0r of d.reasons) { const k = r0r.split(':')[0]; by[k] = (by[k] ?? 0) + 1; } }
+      }
+      const trig = b.trigger ?? null;
+      const live = app.registry.live(T).filter((j) => j.purpose === 'marketing');
+      const conflicts = [
+        ...live.filter((j) => trig && j.trigger.event_type === trig).map((j) => ({ kind: 'same_trigger', journey: j.name, text: `«${j.name}» también empieza con ${trig}: el jugador puede recibir los dos mensajes; usa el mismo grupo de solapamiento para que gane uno.` })),
+        ...(tpl && tpl.purpose !== 'marketing' ? [{ kind: 'purpose', journey: null, text: 'La plantilla es de servicio: una campaña comercial debe usar una plantilla de marketing.' }] : []),
+        ...(by.frequency_cap ? [{ kind: 'frequency', journey: null, text: `${by.frequency_cap} jugadores ya alcanzaron el tope diario de mensajes de marketing: no recibirán esta campaña hoy.` }] : []),
+      ];
+      return ok({
+        audience: { segment_size: seg.members.length, excluded_by_rules: seg.excluded.length, universe: seg.universe, snapshot_hash: seg.snapshot_hash },
+        delivery: { allow, defer_quiet_hours: defer, suppress, suppress_reasons: by },
+        consent: { without_consent: (by.no_marketing_consent ?? 0) + (by.marketing_consent_revoked ?? 0), rg_restricted: (by.rg_restricted ?? 0) + (by.rg_risk_case_open ?? 0) },
+        quiet_hours: [...quiet].map(([market, q]) => ({ market, start: q.start, end: q.end })),
+        schedule: { starts_at: b.starts_at ?? null, ends_at: b.ends_at ?? null, note: 'El recorrido se activa al publicarse tras la aprobación; en la fecha de fin se cierra a mano o con «Cerrar…».' },
+        conflicts,
+        note: 'Estimación con los datos de hoy: al activarse, la política se vuelve a evaluar para cada jugador en cada envío.',
+      });
+    }
     if (r0 === 'GET /journeys/builder' || r0 === 'POST /journeys/review') { if (!can(actor, 'journeys.draft')) return forbid('journeys.draft'); }
     if (r0 === 'GET /journeys/builder') {
       return ok({
@@ -927,6 +970,37 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         failures: steps.filter((t) => t.outcome === 'failed').length,
         as_of: app.clock.now().toISOString(),
       });
+    }
+    // ——— Simular el borrador del lienzo (sin guardarlo): camino seguido, por qué de cada rama, esperas y fallos ———
+    if (r0 === 'POST /journeys/simulate-draft') {
+      if (!can(actor, 'journeys.simulate')) return forbid('journeys.simulate');
+      const d = req.body.definition as Partial<JourneyDefinition> | undefined;
+      if (!d || !Array.isArray(d.nodes) || !d.trigger?.event_type) return { status: 422, body: { error: 'invalid_journey', message: 'Falta el recorrido (pasos y disparador).' } };
+      const p = app.ingestor.get(T, String(req.body.player_id ?? ''));
+      if (!p) return { status: 404, body: { error: 'not_found', message: 'Jugador de prueba inexistente en este tenant' } };
+      const issues = reviewJourney(d as never, { template: (k) => app.channels.template(T, k), reward: (id) => { const it = app.rewards.item(T, id); return it && { approved: Boolean(it.approved_by) }; } });
+      const structural = validateJourney(d as never);
+      const blocking = issues.filter((i) => i.severity === 'error');
+      if (structural.length) return ok({ status: 'blocked', trace: [], path: [], issues, blocking: blocking.length ? blocking : structural.map((code) => ({ code, message: code, severity: 'error', node: code.split(':')[1]?.split('->')[0] })), publishable: false });
+      const def = { ...d, tenant_id: T, brand_id: d.brand_id ?? p.brand_id, version: 0, status: 'draft', created_by: actor.id, updated_at: app.clock.now().toISOString(), id: String(d.id ?? 'borrador') } as JourneyDefinition;
+      const sim = simulateJourney(def, p, ev(T, p.player_id, def.trigger.event_type, (req.body.payload ?? SAMPLE_PAYLOAD[def.trigger.event_type] ?? {}) as never, app.clock.now().toISOString(), { source: 'simulator' }), { policy: app.policy, audit: new AuditLog(app.clock), clock: app.clock });
+      const byId = new Map(def.nodes.map((n) => [n.id, n]));
+      const REASON: Record<string, string> = { eligible: 'cumple la política', quiet_hours: 'horario silencioso: se difiere', frequency_cap: 'tope diario de marketing', no_policy_for_market: 'sin política para su mercado' };
+      const why = (st: { node: string; type: string; outcome: string; decision?: { kind: string; reasons: string[]; defer_until?: string } }) => {
+        const n = byId.get(st.node);
+        if (st.type === 'enter') return `Entra por el evento ${def.trigger.event_type}.`;
+        if (!n) return st.outcome;
+        if (n.type === 'condition') return `Regla «${ruleText(n.rule as never)}»: ${st.outcome === 'true' || st.outcome === 'sí' ? 'se cumple → rama «sí»' : 'no se cumple → rama «no»'}.`;
+        if (n.type === 'wait') { const h = n.duration_ms / 3_600_000; return `Espera ${h >= 24 ? `${+(h / 24).toFixed(1)} días` : h >= 1 ? `${+h.toFixed(1)} h` : `${Math.round(n.duration_ms / 60_000)} min`} (en la simulación se salta; en producción la instancia queda en pausa hasta entonces).`; }
+        if (n.type === 'message') { const r = st.decision?.reasons ?? []; return st.decision?.kind === 'allow' ? `Se enviaría por ${n.channel} con «${n.template}». Si el canal falla, se reintenta y, si no se puede, va a la Cola de fallas sin repetir el envío.` : `No se enviaría por ${n.channel}: ${r.map((x) => REASON[x.split(':')[0]] ?? x).join(', ')}${st.decision?.defer_until ? ` (hasta ${st.decision.defer_until})` : ''}.`; }
+        if (n.type === 'grant_reward') return st.decision?.kind === 'allow' ? `Se pediría la recompensa ${n.reward_id} al servicio de bonos (con clave de idempotencia; un resultado incierto se concilia antes de reintentar).` : `No se otorgaría la recompensa: ${(st.decision?.reasons ?? []).join(', ')}.`;
+        if (n.type === 'split') return `Variante asignada: ${st.outcome}.`;
+        if (n.type === 'exit') return 'Sale del recorrido.';
+        return st.outcome;
+      };
+      const trace = sim.trace.map((t) => ({ ...t, explain: why(t as never) }));
+      if (sim.status === 'held_out') trace.push({ at: app.clock.now().toISOString(), node: def.entry, type: 'enter', outcome: 'held_out', explain: `Este jugador cae en el grupo de control (${def.control_group_pct ?? 0} %): no recibe nada, así se mide el incremento. Prueba con otro jugador para ver el camino.` } as never);
+      return ok({ status: sim.status, incentive: sim.incentive, trace, path: [...new Set(trace.map((t) => t.node))], issues, blocking, publishable: !blocking.length, note: 'Simulación sin efectos: no se envía, no se otorga nada y no queda en la auditoría.' });
     }
     if ((r = m(/^POST \/journeys\/([\w-]+)\/simulate$/))) {
       if (!can(actor, 'journeys.simulate')) return forbid('journeys.simulate');

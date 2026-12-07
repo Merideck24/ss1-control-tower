@@ -126,3 +126,61 @@ test('Recomendación de fallas: las que requieren corrección van a un seguimien
   const [ok] = recFailures(C, { total: 0, by_class: {}, by_channel: {}, items: [] });
   assert.equal(ok.status, 'ok'); assert.equal(ok.cta.kind, 'open');
 });
+
+test('Vista previa de campaña: valida por campo y estima audiencia, consentimiento, horario silencioso y conflictos sin efectos', async () => {
+  const { app, call } = world();
+  let r = await call('POST', '/campaigns/preview', 'crm_analyst', {});
+  assert.equal(r.status, 422);
+  assert.deepEqual(Object.keys((r.body as { fields: object }).fields).sort(), ['audience', 'channel', 'message']);
+  const tpl = app.channels.templates(T).find((t) => t.purpose === 'marketing')!;
+  const alertsBefore = app.policy.alerts().length;
+  const auditBefore = app.audit.list(T).length;
+  r = await call('POST', '/campaigns/preview', 'crm_analyst', { segment: { rules: { field: 'kyc', op: 'eq', value: 'verified' }, exclusions: { field: 'rg', op: 'neq', value: 'none' } }, channel: 'email', template: tpl.key, trigger: 'player.verified', starts_at: '2026-11-24', ends_at: '2026-11-30' });
+  assert.equal(r.status, 200);
+  const b = r.body as any;
+  assert.ok(b.audience.segment_size > 0);
+  assert.equal(b.delivery.allow + b.delivery.defer_quiet_hours + b.delivery.suppress, b.audience.segment_size, 'cada jugador del segmento cae en una sola categoría');
+  assert.ok(b.quiet_hours.length >= 1 && typeof b.quiet_hours[0].start === 'number');
+  assert.ok(Array.isArray(b.conflicts) && b.note);
+  assert.equal(app.policy.alerts().length, alertsBefore, 'la vista previa no genera alertas operativas');
+  assert.equal(app.audit.list(T).length, auditBefore, 'la vista previa no escribe en la auditoría');
+  r = await call('POST', '/campaigns/preview', 'crm_analyst', { segment: { rules: { field: 'kyc', op: 'eq', value: 'verified' } }, channel: 'email', template: tpl.key, starts_at: '2026-11-30', ends_at: '2026-11-24' });
+  assert.equal(r.status, 422); assert.ok((r.body as { fields: Record<string, string> }).fields.schedule);
+  r = await call('POST', '/campaigns/preview', 'support', { segment: { rules: { field: 'kyc', op: 'eq', value: 'verified' } }, channel: 'email', template: tpl.key });
+  assert.equal(r.status, 403);
+});
+
+test('Simular el borrador del lienzo: camino seguido, explicación de cada paso, sin efectos y bloque que impide publicar', async () => {
+  const { app, call } = world();
+  const p = app.ingestor.all(T).find((x) => x.kyc?.value === 'verified')!;
+  // una plantilla cuyas variables aporta el disparador (las demás bloquean la publicación, como se prueba abajo)
+  const mk = (key: string) => ({ id: 'jx_borrador', name: 'Borrador', purpose: 'marketing', control_group_pct: 10, trigger: { event_type: 'player.verified' }, entry: 'x', nodes: [{ id: 'm', type: 'message', channel: 'inapp', template: key, next: 'x' }, { id: 'x', type: 'exit' }] });
+  let tpl = app.channels.templates(T)[0];
+  for (const t of app.channels.templates(T)) { const rr = await call('POST', '/journeys/review', 'crm_analyst', mk(t.key)); if ((rr.body as { valid: boolean }).valid) { tpl = t; break; } }
+  const def = { id: 'jx_borrador', name: 'Borrador', purpose: 'marketing', control_group_pct: 10, trigger: { event_type: 'player.verified' }, entry: 'c1', nodes: [
+    { id: 'c1', type: 'condition', rule: { field: 'kyc', op: 'eq', value: 'verified' }, on_true: 'w1', on_false: 'x' },
+    { id: 'w1', type: 'wait', duration_ms: 2 * 86_400_000, next: 'm1' },
+    { id: 'm1', type: 'message', channel: 'inapp', template: tpl.key, next: 'x' },
+    { id: 'x', type: 'exit' }] };
+  const auditBefore = app.audit.list(T).length;
+  let r = await call('POST', '/journeys/simulate-draft', 'crm_analyst', { definition: def, player_id: p.player_id });
+  assert.equal(r.status, 200);
+  const b = r.body as any;
+  assert.deepEqual(b.path.slice(0, 3), ['c1', 'w1', 'm1'], 'toma la rama «sí» porque el jugador está verificado');
+  assert.match(b.trace.find((t: any) => t.node === 'c1' && t.type === 'condition').explain, /rama «sí»/);
+  assert.match(b.trace.find((t: any) => t.node === 'w1').explain, /2 días/);
+  assert.match(b.trace.find((t: any) => t.node === 'm1').explain, /Cola de fallas|No se enviaría/);
+  assert.equal(b.publishable, true);
+  assert.equal(app.audit.list(T).length, auditBefore, 'la simulación no escribe en la auditoría');
+  assert.equal(app.registry.list(T).some((j) => j.id === 'jx_borrador'), false, 'no guarda el borrador');
+  // plantilla inexistente: se señala el bloque exacto
+  const bad = { ...def, nodes: def.nodes.map((n) => n.id === 'm1' ? { ...n, template: 'no_existe' } : n) };
+  r = await call('POST', '/journeys/simulate-draft', 'crm_analyst', { definition: bad, player_id: p.player_id });
+  assert.equal((r.body as any).publishable, false);
+  assert.ok((r.body as any).blocking.some((i: any) => i.node === 'm1'));
+  // rama colgante: bloqueado sin simular
+  r = await call('POST', '/journeys/simulate-draft', 'crm_analyst', { definition: { ...def, nodes: def.nodes.filter((n) => n.id !== 'x') }, player_id: p.player_id });
+  assert.equal((r.body as any).status, 'blocked');
+  r = await call('POST', '/journeys/simulate-draft', 'support', { definition: def, player_id: p.player_id });
+  assert.equal(r.status, 403);
+});

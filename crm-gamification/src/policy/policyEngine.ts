@@ -37,6 +37,8 @@ export type DecisionRequest = {
   incentive?: boolean; // acción con costo (bono, free spin…)
   /** Contenido mostrado en el sitio (F3): no es un envío, no cuenta para los topes de frecuencia. */
   surface?: 'onsite';
+  /** Vista previa: evalúa sin registrar alertas operativas. */
+  dry_run?: boolean;
 };
 
 export const DEFAULT_POLICY: MarketPolicy = {
@@ -114,7 +116,7 @@ export class PolicyEngine {
     const now = this.#clock.now();
     const policy = this.policyFor(profile);
     const reasons: string[] = [];
-    const alert = (msg: string) => { this.#alerts.push({ at: now.toISOString(), tenant_id: profile.tenant_id, player_id: profile.player_id, alert: msg }); return msg; };
+    const alert = (msg: string) => { if (!req.dry_run) this.#alerts.push({ at: now.toISOString(), tenant_id: profile.tenant_id, player_id: profile.player_id, alert: msg }); return msg; };
 
     if (!policy) {
       return { kind: 'suppress', reasons: ['no_policy_for_market'], policy_version: 'none', alert: alert('missing market policy') };
