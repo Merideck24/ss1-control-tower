@@ -36,6 +36,7 @@ Los 17 arreglos del QA anterior siguen con sus pruebas en verde (`review_fixes`,
 |---|---|---|---|
 | El indicador de Cumplimiento leía `process.env` dentro de la demo de navegador | `browser_bundle.test.ts` falló | Lectura protegida con `globalThis` | La prueba pasa |
 | Error de JavaScript intermitente con el rol `support` en la prueba de servidor | 1 de 4 corridas completas | La carga de Fidelidad (móvil) ignora la respuesta si la vista cambió; la prueba de roles ahora registra la traza del error | No se reprodujo en 2 corridas completas ni en 3 dirigidas. **No se puede afirmar que sea la causa:** sigue abierto como A-5, ahora con diagnóstico |
+| La CI falló dos veces en `stack/journeys.spec`: tras aprobar, el recorrido volvía a «pendiente» | CI de `c482045` (captura y contexto descargados) | La sincronización web/worker leía la base justo antes de que el proceso aprobara y pisaba el estado local; la consulta de versión del catálogo agregada en este incremento alargó el ciclo y la hizo visible. Ahora enviar y aprobar actualizan `updated_at`, y `restore` no reemplaza una versión local por una copia más vieja | `review_fixes`: la prueba nueva falla sin la corrección y pasa con ella. `journeys.spec` pasó 3 de 3 en local |
 | Sin lint | Línea base | ESLint con las reglas recomendadas de TypeScript, más `npm run lint` en CI. Se corrigieron 12 hallazgos reales: imports sin uso, BOM invisible escrito como `﻿`, `prefer-const` | `npm run lint` sale con 0 |
 
 ## 4. Resultado final del incremento
@@ -44,7 +45,7 @@ Los 17 arreglos del QA anterior siguen con sus pruebas en verde (`review_fixes`,
 |---|---|
 | `npm run typecheck` | OK |
 | `npm run lint` | 0 problemas |
-| `npm test` con PostgreSQL | **270 de 270** (incluye `db_replicas` con 2 réplicas y `bi.test`) |
+| `npm test` con PostgreSQL | **271 de 271** (incluye `db_replicas` con 2 réplicas y `bi.test`) |
 | `npx playwright test --project=demo` | 18 de 18 (incluye BI con axe) |
 | `npx playwright test --project=stack` | 19 de 19 en las corridas posteriores; 1 fallo intermitente antes de la corrección (ver §3) |
 | Carga | **No ejecutada.** No hay un entorno representativo; queda en el siguiente incremento |

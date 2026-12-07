@@ -49,7 +49,7 @@ export class JourneyRegistry {
     this.#assertTenant(actor, j.tenant_id);
     const errs = validateJourney(j);
     if (errs.length) throw new DomainError('invalid_journey', errs.join(','));
-    j.status = 'pending_approval';
+    j.status = 'pending_approval'; j.updated_at = this.#clock.now().toISOString();
     this.#audit.record(actor.tenant_id, actor.id, 'journey.submitted', `${id}@v${j.version}`, { incentive: hasIncentive(j) });
     return j;
   }
@@ -58,7 +58,7 @@ export class JourneyRegistry {
     this.#need(actor, 'approver');
     const j = this.#latest(actor.tenant_id, id, 'pending_approval');
     if (j.created_by === actor.id) throw new DomainError('segregation_of_duties', 'author cannot approve own journey');
-    j.status = 'approved';
+    j.status = 'approved'; j.updated_at = this.#clock.now().toISOString();
     j.approved_by = actor.id;
     j.approval_signature = sha256(canonical(signed(j, actor.id)));
     this.#audit.record(actor.tenant_id, actor.id, 'journey.approved', `${id}@v${j.version}`, { signature: j.approval_signature });
@@ -123,6 +123,9 @@ export class JourneyRegistry {
       // solo lo publicado (o posterior) es inmutable; borrador, pendiente y aprobado siguen su ciclo
       const v = ['published', 'paused', 'archived', 'closed'].includes(d.status) ? deepFreeze(structuredClone(d)) : structuredClone(d);
       const i = vs.findIndex((x) => x.version === d.version);
+      // sincronización: una copia de la base más vieja que la local (p. ej. leída justo antes de que este proceso
+      // aprobara) no pisa el estado más reciente; la propia escritura llega en el ciclo siguiente
+      if (i >= 0 && d.updated_at && vs[i].updated_at && d.updated_at < vs[i].updated_at) continue;
       if (i >= 0) vs[i] = v; else vs.push(v);
       vs.sort((a, b) => a.version - b.version);
       this.#versions.set(k, vs);

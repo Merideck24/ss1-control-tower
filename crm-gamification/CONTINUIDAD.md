@@ -81,7 +81,7 @@ Rama `feature/control-tower-360` (integra `main` `e3b6453`). Detalle en [docs/36
 - **Lint:** ESLint en `npm run lint` y en CI.
 
 **Verificación:**
-- `npm run typecheck`, `npm run lint` y `npm test`: 270 de 270, con PostgreSQL.
+- `npm run typecheck`, `npm run lint` y `npm test`: 271 de 271, con PostgreSQL.
 - Navegador: 18 de 18 en la demo y 19 de 19 contra el servidor. Hubo un fallo intermitente previo (A-5), que ahora queda registrado con su traza.
 
 ## Bloqueos que dependen de SS1
@@ -110,7 +110,7 @@ Rama `feature/control-tower-360` (integra `main` `e3b6453`). Detalle en [docs/36
 3. Persistir bonos con la reserva de presupuesto en la misma transacción y la bandeja in-app (`docs/DATABASE.md`). Los libros de XP y monedas ya son durables (migración 004).
 4. Sincronizar retos, regalos, torneos y concursos entre réplicas, con el mismo mecanismo de versión del catálogo. Las ruletas, la tienda, las predicciones y las políticas ya se sincronizan.
 5. Conectar el mecanismo de sorteo autorizado de SS1 como `DrawProvider` (`src/gamification/contests.ts`).
-6. Escritura condicional por versión en `journey_instances`, para cerrar la carrera web/worker documentada.
+6. Escritura condicional por versión en `journey_instances`, para cerrar la carrera web/worker documentada. Las versiones de recorrido ya no retroceden al sincronizar (7 de diciembre).
 7. ~~Configurar un linter.~~ Hecho (7 de diciembre).
 
 ## Reglas que no cambian

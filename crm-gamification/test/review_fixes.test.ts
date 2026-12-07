@@ -112,3 +112,15 @@ test('Migración C-2: el saldo de un jugador con restricción se reconoce pero q
   app.points.creditRestricted = true; // cuando Cumplimiento confirme la regla
   assert.ok(app.points.plan(T).rows.some((r) => r.player_id === 'h2'));
 });
+
+test('Sincronización web/worker: una copia más vieja de la base no pisa una aprobación recién hecha (CI del 7 de diciembre)', () => {
+  const { app, clock } = setup();
+  const A = { id: 'ana@ss1', tenant_id: T, roles: ['crm_analyst' as const] }, B = { id: 'beto@ss1', tenant_id: T, roles: ['approver' as const] };
+  const base = app.registry.list(T).find((j) => j.status === 'published')!;
+  app.registry.saveDraft(A, { ...structuredClone(base), id: 'j_race', name: 'Carrera' } as never);
+  const pending = structuredClone(app.registry.submit(A, 'j_race')); // lo que leyó la sincronización antes de aprobar
+  clock.advance(1000);
+  app.registry.approve(B, 'j_race');
+  app.registry.restore([pending]);
+  assert.equal(app.registry.versionsOf(T, 'j_race').at(-1)!.status, 'approved');
+});
