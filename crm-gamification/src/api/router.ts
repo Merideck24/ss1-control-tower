@@ -2,6 +2,7 @@ import { ev, type App } from '../app.ts';
 import type { CopilotSession, CopilotTools } from '../copilot/tools.ts';
 import { report } from '../experiments/experiments.ts';
 import { journeyAsList, validateJourney, type JourneyDefinition } from '../journeys/model.ts';
+import { playerWorkspace } from '../profile/workspace.ts';
 import { explainTrace } from '../journeys/explain.ts';
 import { eventLabel } from '../journeys/vars.ts';
 import { fieldMeta, ruleText } from '../segments/ruleText.ts';
@@ -353,6 +354,9 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         })(),
         rg_risk: can(actor, 'rg.monitor') ? { ...app.risk.assess(T, p.player_id, p.timezone?.value), cases: app.risk.cases(T).filter((c) => c.player_id === p.player_id) } : undefined,
         bonus_abuse: can(actor, 'abuse.read') ? app.abuse(T, p.player_id) ?? null : undefined,
+        workspace: playerWorkspace({ profile: p, marketing: decisions, incentive, receipts: app.channels.receipts(T, p.player_id), instances: app.runtime.instances(T, { player_id: p.player_id }),
+          grants: app.rewards.grants(T).filter((g) => g.player_id === p.player_id), coins: app.store.ledger(T, p.player_id), redemptions: app.store.redemptions(T, p.player_id),
+          journeyName: (id) => app.registry.list(T).find((j) => j.id === id)?.name }),
       });
     }
     if ((r = m(/^GET \/players\/([\w-]+)\/inbox$/))) {

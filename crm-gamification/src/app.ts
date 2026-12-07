@@ -90,6 +90,7 @@ export function createApp(clock: Clock = systemClock, opts: { demoProviders?: bo
   // en reprocesamiento histórico solo se actualizan proyección y métricas: sin recorridos ni avisos
   const gamification = new GamificationService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p) });
   const realtime = new RealtimeHub(() => clock.now());
+  gamification.onProgress = (x) => realtime.publish(x.tenant, x.player, 'mission.progress', { mission_id: x.mission, value: x.value, target: x.target, completed: x.completed, reward_status: x.reward_status });
   const tickets = new TicketService({ clock, audit, loyalty, realtime, profile: (t, p) => ingestor.get(t, p), riskHold: (t, p) => policy.riskHold?.(t, p) ?? false });
   const medals = new MedalService({ clock, audit, realtime });
   const games = new GamesService({ clock, audit, loyalty, rewards, policy, profile: (t, p) => ingestor.get(t, p), realtime, riskHold: (t, p) => policy.riskHold?.(t, p) ?? false, tickets });

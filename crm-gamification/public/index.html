@@ -12,7 +12,7 @@
   @font-face { font-family: 'Roboto'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/roboto-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
   @font-face { font-family: 'Roboto'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/roboto-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 .jstages{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}.jstages li{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}.jstages li[aria-current]{font-weight:500}
-.nextact{border:1px solid #333;border-left:4px solid var(--brand);border-radius:6px;padding:8px 10px;margin:6px 0}.nextact.okb{border-left-color:var(--ok)}.nextact.warnb{border-left-color:var(--warn)}.nextact.badb{border-left-color:var(--bad)}
+.nextact{border:1px solid #333;border-left:4px solid var(--brand);border-radius:6px;padding:8px 10px;margin:6px 0}.nextact.okb{border-left-color:var(--ok)}.nextact.warnb{border-left-color:var(--warn)}.nextact.badb{border-left-color:var(--bad)}.pwrestr{border:1px solid #333;border-left:4px solid var(--bad);border-radius:6px;padding:8px 10px;margin:6px 0}.pwrestr ul{margin:4px 0 0;padding-left:18px}
 .jpending{margin:4px 0 8px;padding-left:20px}h3.sub{font-size:14px;margin:8px 0 2px}
 .fqf label{display:flex;flex-direction:column;gap:2px;font-size:12px}.fqf label.chk{flex-direction:row;align-items:center;gap:6px}.frp{display:grid;gap:8px;margin-top:8px}.frp label{display:flex;flex-direction:column;gap:2px}.frp label.chk{flex-direction:row;align-items:center;gap:6px}.fqt tr[aria-current] td{background:var(--brand-soft)}
 .gch{border:1px solid var(--line,#333);border-radius:6px;padding:8px 10px;margin:6px 0;display:grid;gap:4px}.gch.done{border-color:var(--brand)}
@@ -59,7 +59,7 @@
   .na-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 8px; } .na-grid dt { font-weight: 700; } .na-grid dd { margin: 0; } .na-thin { border-style: dashed; }
   @media (max-width: 600px) { .na-grid { grid-template-columns: 1fr; } }
   .ferr { color: var(--bad); font-size: 13px; } [aria-invalid="true"] { outline: 2px solid var(--bad); }
-  .plainlist { list-style: none; padding: 0; margin: 0; } .fu-item { margin: 0 0 8px; } .fu-overdue { border-left: 3px solid var(--bad); } .fu-focus { outline: 2px solid var(--brand); } button.active { background: var(--brand-soft); }
+  .plainlist { list-style: none; padding: 0; margin: 0; } .receipt { margin: 6px 0; border-left: 3px solid var(--brand); } @media (prefers-reduced-motion: no-preference) { .receipt.fresh { animation: receiptin .25s ease-out; } @keyframes receiptin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } } } .pwgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; } .pwgrid .card { margin: 0; } .tl .tl-item { padding: 6px 0; border-bottom: 1px solid var(--line); } .pmissing { margin-top: 8px; } .fu-item { margin: 0 0 8px; } .fu-overdue { border-left: 3px solid var(--bad); } .fu-focus { outline: 2px solid var(--brand); } button.active { background: var(--brand-soft); }
   * { box-sizing: border-box; }
   html, body { background: var(--bg); }
   body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
@@ -597,6 +597,23 @@ const dateL = (iso) => new Date(iso).toLocaleDateString('es-CO', { day: 'numeric
 const MOVE_LABEL = [[/^bet\.settled$/, 'Apuesta liquidada'], [/^bet\.rollback$/, 'Apuesta revertida'], [/^minigame:/, 'Premio de la ruleta'], [/^mission:/, 'Misión completada'], [/^tournament:/, 'Premio de torneo'], [/^store:/, 'Canje en la tienda'], [/^prediction:/, 'Predicción acertada'], [/^(reversal|reverse|compens)/, 'Ajuste']];
 const moveLabel = (r) => (MOVE_LABEL.find(([re]) => re.test(r)) ?? [null, 'Ajuste de puntos'])[1];
 const LAST_SPIN = {};
+const LAST_RECEIPT = {}, PENDING_REDEEM = {};
+// Progreso de misión para el jugador: qué falta, sin presión para jugar ni depositar.
+const REWARD_ST = { confirmed: 'recompensa acreditada', pending: 'recompensa en proceso', uncertain: 'recompensa en verificación', failed: 'la recompensa no se pudo acreditar; soporte la revisa', xp_awarded: 'XP acreditada' };
+function missionLeft(m) {
+  if (m.completed_at) { const rs = String(m.reward_status ?? ''); return `<span class="ok">Completada el ${esc(dateL(m.completed_at))}</span> · ${esc(rs.startsWith('suppressed') ? 'sin recompensa por una restricción de la cuenta' : REWARD_ST[rs] ?? 'recompensa en proceso')}`; }
+  if (!m.eligible) return '<span class="muted">Esta misión no está disponible para tu cuenta ahora.</span>';
+  const left = Math.max(0, m.target - m.value);
+  const what = m.kind === 'sum' ? moneyC(left) : m.kind === 'streak' ? plural(left, 'día seguido', 'días seguidos') : int(left);
+  return `<span class="muted">Te falta ${what} para completarla${m.ends_at ? ` · disponible hasta el ${esc(dateL(m.ends_at))}` : ''}. Es opcional: juega solo si quieres.</span>`;
+}
+function receiptHtml(r, d, fresh) {
+  const name = d.gamification.store.find((i) => i.id === r.item_id)?.name ?? r.item_id;
+  const anim = fresh && !r._shown; if (fresh) r._shown = true; // la animación solo marca el cambio real, una vez
+  return `<div class="card receipt${anim ? ' fresh' : ''}" ${fresh ? 'data-receipt' : 'data-receipt-row'}><b>${fresh ? 'Recibo de canje' : esc(name)}</b>
+    <dl class="bexplain">${fresh ? `<dt>Artículo</dt><dd>${esc(name)}</dd>` : ''}<dt>Precio</dt><dd>${int(r.price)} ${r.currency === 'points' ? 'puntos' : 'monedas'}</dd><dt>Estado</dt><dd>${r.status === 'fulfilled' ? '<span class="chip ok">Entregado</span>' : `<span class="chip warn">Reembolsado</span>${r.reason ? ` (${esc(lbl(r.reason))})` : ''}`}</dd>
+    <dt>Fecha</dt><dd>${esc(dateL(r.at))}</dd><dt>Referencia</dt><dd><code>${esc(r.request_id)}</code></dd>${fresh ? `<dt>Saldo ahora</dt><dd>${int(d.gamification.coins)} monedas · ${int(d.gamification.points ?? 0)} puntos</dd>` : ''}</dl></div>`;
+}
 let SERVER_OFFSET = 0;
 /** hora del servidor (en la demo se puede adelantar): «¿ya cerró?» y «hace cuánto» se calculan con ella */
 const serverNow = () => Date.now() + SERVER_OFFSET;
@@ -653,6 +670,49 @@ const FU_ORIGIN = { player: 'Jugador', campaign: 'Campaña', journey: 'Recorrido
 const isoIn = (days) => new Date(serverNow() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 const myActor = () => (EMBED.active ? 'yo' : `${$('#role').value}@ss1`);
 /** Formulario de seguimiento: primero lo indispensable (qué, quién, para cuándo); el origen llega precargado. */
+// Perfil 360 como espacio de trabajo: qué pasó, en qué recorrido está y qué acción está permitida ahora (restricciones
+// de juego responsable y consentimiento primero), con la línea de tiempo unificada PAM · CRM · gamificación.
+const TL_KIND = { pam: 'PAM', crm: 'CRM', gamification: 'Gamificación' };
+function workspaceHtml(w, id) {
+  const lu = (k) => w.last_update[k] ? dateL(w.last_update[k]) : 'sin datos';
+  const restr = w.allowed.restrictions;
+  return `<section id="pwork" aria-labelledby="pwork-h"><h2 id="pwork-h" style="margin-top:8px">Espacio de trabajo</h2>
+    <div class="pwgrid">
+      <div class="card" data-q="what"><h3 class="sub">Qué pasó</h3><p>${esc(w.what.summary)}</p>
+        <ul class="plainlist">${w.what.recent.map((x) => `<li><span class="chip">${TL_KIND[x.kind]}</span> ${esc(x.label)} <span class="muted">${esc(dateL(x.at))}</span></li>`).join('') || '<li class="muted">Sin actividad registrada.</li>'}</ul></div>
+      <div class="card" data-q="journey"><h3 class="sub">En qué recorrido está</h3><p>${esc(w.journey.summary)}</p>
+        ${w.journey.active.map((a) => `<button type="button" class="ghost" data-pw-journey="${esc(a.journey_id)}" data-pw-node="${esc(a.current)}">Abrir «${esc(a.name)}» en el paso ${esc(a.current)}</button>`).join(' ')}</div>
+      <div class="card" data-q="allowed"><h3 class="sub">Qué se puede hacer ahora</h3>
+        ${restr.length ? `<div class="pwrestr" role="note"><b>Antes de cualquier acción de marketing:</b><ul>${restr.map((r) => `<li>${esc(r.label)}${r.channels?.length ? ` <span class="muted">(${r.channels.map((c) => esc(label(c))).join(', ')})</span>` : ''}</li>`).join('')}</ul></div>` : ''}
+        <p>${esc(w.allowed.summary)}</p>
+        <ul class="plainlist">${w.allowed.actions.map((a) => `<li><span class="chip ${a.allowed ? 'ok' : 'bad'}">${a.allowed ? 'Permitida' : 'Bloqueada'}</span> ${esc(a.label)}${a.channels ? ` <span class="muted">(${a.channels.map((c) => esc(label(c))).join(', ')})</span>` : ''}${a.why ? `<div class="muted">${esc(a.why)}</div>` : ''}</li>`).join('')}</ul></div>
+    </div>
+    ${w.missing.length ? `<details class="pmissing"><summary>Datos que faltan (${w.missing.length})</summary><ul>${w.missing.map((m) => `<li><b>${esc(MISSING_LABEL[m.field] ?? m.field)}</b>: ${esc(m.why)}</li>`).join('')}</ul></details>` : ''}
+    </section>
+    <section id="ptl" aria-labelledby="ptl-h"><h2 id="ptl-h" style="margin-top:12px">Línea de tiempo</h2>
+      <p class="muted">Última actualización · PAM: ${esc(lu('pam'))} · CRM: ${esc(lu('crm'))} · Gamificación: ${esc(lu('gamification'))}</p>
+      <div class="row" role="group" aria-label="Filtrar la línea de tiempo">${['all', 'pam', 'crm', 'gamification'].map((k) => `<button type="button" class="ghost" data-tlf="${k}" aria-pressed="${k === 'all'}">${k === 'all' ? 'Todo' : TL_KIND[k]} (${k === 'all' ? w.timeline.length : w.timeline.filter((x) => x.kind === k).length})</button>`).join('')}</div>
+      <ol id="ptlist" class="plainlist tl"></ol><div id="ptldetail" aria-live="polite"></div></section>`;
+}
+const MISSING_LABEL = { rg: 'Juego responsable', kyc: 'Verificación (KYC)', consents: 'Consentimientos', timezone: 'Zona horaria', crm: 'Mensajes y recorridos', gamification: 'Gamificación' };
+function bindTimeline(w, id) {
+  let kind = 'all';
+  const draw = () => {
+    const rows = w.timeline.filter((x) => kind === 'all' || x.kind === kind);
+    $('#ptlist').innerHTML = rows.slice(0, 60).map((x) => `<li class="tl-item"><span class="muted">${esc(dateL(x.at))}</span> <span class="chip">${TL_KIND[x.kind]}</span> ${esc(x.label)} <span class="muted">· ${esc(x.source)}</span> <button type="button" class="ghost" data-tle="${esc(x.ref)}" aria-label="Detalle de ${esc(x.label)}">Detalle</button></li>`).join('') || '<li class="muted">No hay eventos de este tipo.</li>';
+    document.querySelectorAll('[data-tle]').forEach((b) => b.onclick = () => {
+      const x = w.timeline.find((t) => t.ref === b.dataset.tle); if (!x) return;
+      $('#ptldetail').innerHTML = `<div class="card" data-tl-detail><h3 class="sub" tabindex="-1" id="ptld-h">${esc(x.label)}</h3>
+        <dl class="bexplain"><dt>Origen</dt><dd>${TL_KIND[x.kind]} · ${esc(x.source)}</dd><dt>Fecha</dt><dd>${esc(dateL(x.at))}</dd><dt>Tipo</dt><dd>${esc(x.type)}</dd><dt>Referencia</dt><dd><code>${esc(x.ref)}</code></dd>${x.detail ? `<dt>Detalle</dt><dd>${esc(lbl(x.detail))}</dd>` : ''}</dl>
+        ${can('followups.write') ? `<button type="button" data-tl-fu>Crear seguimiento de este evento</button><div id="tlfuslot"></div>` : ''}</div>`;
+      $('#ptld-h').focus();
+      const fb = $('[data-tl-fu]'); if (fb) fb.onclick = () => { $('#tlfuslot').innerHTML = fuFormHtml({ player_id: id, title: `Revisar: ${x.label}`, origin: { type: 'event', id: x.ref, label: `${x.label} (${x.source}, ${dateL(x.at)})`, route: 'perfil-360', context: { jugador: id, evento: x.ref } } }); fuBind(); };
+    });
+  };
+  document.querySelectorAll('[data-tlf]').forEach((b) => b.onclick = () => { kind = b.dataset.tlf; document.querySelectorAll('[data-tlf]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); });
+  document.querySelectorAll('[data-pw-journey]').forEach((b) => b.onclick = () => goTo('builder', { recorrido: b.dataset.pwJourney, nodo: b.dataset.pwNode }));
+  draw();
+}
 function fuFormHtml(pre) {
   return `<form id="fuform" class="mform" aria-label="Nuevo seguimiento" novalidate>
     <input type="hidden" name="origin" value="${esc(JSON.stringify(pre.origin))}"><input type="hidden" name="player_id" value="${esc(pre.player_id ?? '')}"><input type="hidden" name="request_id" value="${esc((crypto.randomUUID ? crypto.randomUUID() : String(Math.random())))}">
@@ -2023,8 +2083,18 @@ const RT = { player: null, last: 0, timer: 0, ctrl: null, state: 'offline', trie
 function rtStop() { RT.gen++; clearTimeout(RT.timer); RT.timer = 0; try { RT.ctrl?.abort(); } catch { /* ya cerrado */ } RT.ctrl = null; RT.player = null; }
 function rtSetState(st) { RT.state = st; const el = $('#rtstate'); if (el) { const t = G18[GAM.loc] ?? G18.es; el.textContent = t[st] ?? st; el.className = 'chip ' + (st === 'live' ? 'ok' : st === 'reconnecting' ? 'warn' : ''); } }
 /** Al recibir un aviso: se vuelve a pintar el bloque (sin perder el cursor) y se anuncia por lector de pantalla. */
+// avance de misión en vivo: solo cambia la barra y lo que falta (sin recargar ni mover la página)
+function missionLive(x) {
+  const m = GAM.missions?.[x.mission_id]; if (!m) return;
+  Object.assign(m, { value: x.value, ...(x.completed && !m.completed_at ? { completed_at: new Date().toISOString(), reward_status: x.reward_status } : {}) });
+  const pctv = Math.min(100, Math.round(100 * m.value / m.target));
+  const bar = document.querySelector(`[data-mission-bar="${CSS.escape(m.id)}"]`); if (bar) { bar.setAttribute('aria-valuenow', pctv); bar.firstElementChild.style.width = pctv + '%'; }
+  const cnt = document.querySelector(`[data-mission-count="${CSS.escape(m.id)}"]`); if (cnt) cnt.textContent = `${m.kind === 'sum' ? `${moneyC(m.value)} de ${moneyC(m.target)}` : `${int(m.value)} de ${int(m.target)}${m.kind === 'streak' ? ' días seguidos' : ''}`} · ${m.reward.xp ? `${int(m.reward.xp)} XP` : 'bono'}`;
+  const left = document.querySelector(`[data-mission-left="${CSS.escape(m.id)}"]`); if (left) left.innerHTML = missionLeft(m);
+}
 function rtOnEvent(e) {
   RT.last = Math.max(RT.last, e.id);
+  if (e.type === 'mission.progress') { missionLive(e.data); const live = $('#gamlive'); if (live) live.textContent = e.data.completed ? 'Misión completada.' : `Misión: ${int(e.data.value)} de ${int(e.data.target)}.`; return; }
   const t = G18[GAM.loc] ?? G18.es;
   const msg = e.type === 'medal.unlocked' ? `🏅 ${t.newMedal}: ${e.data.name} (${e.data.rarity_label})` : e.type === 'tickets.earned' ? t.newTickets.replace('{n}', e.data.amount) : e.type === 'contest.result' ? (e.data.place ? `🎉 ${e.data.name}: #${e.data.place}` : `${e.data.name}`) : e.type === 'tournament.result' ? `🏆 ${e.data.name}: #${e.data.rank}` : e.type === 'gift.received' ? `🎁 ${t.newGift}: ${e.data.name}` : e.type === 'achievement.unlocked' ? `🏅 ${e.data.name} · ${e.data.level_label}` : e.type === 'challenge.completed' ? `${t.done}: ${e.data.name}` : e.type === 'reward.status' ? `${t.reward}: ${t[e.data.status] ?? e.data.status}` : null;
   if (msg) { const live = $('#gamlive'); if (live) live.textContent = msg; }
@@ -2584,6 +2654,7 @@ const BIND = {
         ${js.pending.length ? `<h3 class="sub">Pendientes</h3><ul class="jpending">${js.pending.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">Sin pendientes.</p>'}</section>` : '';
       $('#pdetail').innerHTML = `${backBtn}<h2 id="pdetail-h" tabindex="-1">${esc(p.player_id)} · ${esc(p.brand_id)}</h2>
         ${can('followups.write') ? `<div class="row"><button type="button" class="ghost" data-fu-new>Crear seguimiento</button><button type="button" class="ghost" data-fu-list>Seguimientos de este jugador</button></div><div id="fuslot"></div>` : ''}
+        ${d.workspace ? workspaceHtml(d.workspace, id) : ''}
         ${stateHtml}<section id="proute" aria-labelledby="proute-h"></section><section id="pdna" aria-labelledby="pdna-h"></section>
         <div class="scroll"><table class="psheet" aria-label="Datos del jugador">${f('Email', p.contact.email)}${f('KYC', p.kyc, true)}${f('Juego responsable', p.rg, true)}${f('País', p.country)}${f('Zona horaria', p.timezone)}
         ${Object.entries(p.consents).map(([k, v]) => f('Consentimiento ' + label(k), { ...v, value: v.value === true || v.value === 'granted' ? 'Otorgado' : v.value === false || v.value === 'revoked' ? 'Retirado' : v.value })).join('')}</table></div>
@@ -2612,7 +2683,8 @@ const BIND = {
         ${d.loyalty ? `<h2 style="margin-top:12px">Fidelidad</h2>${esc(d.loyalty.level)} · ${int(d.loyalty.points)} pts · ${int(d.loyalty.percent_to_next)} % hacia ${esc(d.loyalty.next_level ?? '—')} <span class="muted">(nivel por apuestas)</span>` : ''}${d.recognition ? `<br>Reconocimiento: <b>${esc(d.recognition.level)}</b> · ${int(d.recognition.score)} pts (${int(d.recognition.activity_xp)} XP de actividad + ${int(d.recognition.medals)} medallas) · ${int(d.recognition.percent_to_next)} % hacia ${esc(d.recognition.next_level ?? '—')} <span class="muted">(solo actividad del CRM, C-1)</span>` : ''}
         <h2 style="margin-top:12px">Recompensas</h2>${d.grants.map((g) => `<span class="chip">${lbl(g.reward_id)} · ${lbl(g.status)}</span>`).join('') || '<span class="muted">—</span>'}
         <h2 style="margin-top:12px">Mensajes</h2>${d.receipts.map((r) => `<div>${esc(label(r.channel))} · ${lbl(r.template)} · <span class="${r.status === 'accepted' ? 'ok' : 'bad'}">${esc(label(r.status))}</span> <span class="muted">${r.reason ? lbl(r.reason) : ''}</span></div>`).join('') || '<span class="muted">—</span>'}
-        <h2 style="margin-top:12px">Línea de tiempo</h2><div class="scroll"><table aria-label="Línea de tiempo del jugador">${p.timeline.map((t) => `<tr><td class="muted">${when(t.occurred_at)}</td><td>${lbl(t.event_type)}</td><td class="muted">${esc(t.source)}</td></tr>`).join('')}</table></div>`;
+        ${d.workspace ? '' : `<h2 style="margin-top:12px">Línea de tiempo</h2><div class="scroll"><table aria-label="Línea de tiempo del jugador">${p.timeline.map((t) => `<tr><td class="muted">${when(t.occurred_at)}</td><td>${lbl(t.event_type)}</td><td class="muted">${esc(t.source)}</td></tr>`).join('')}</table></div>`}`;
+      if (d.workspace) bindTimeline(d.workspace, id);
       $('#pback').onclick = closeDetail;
       // seguimiento desde el perfil: el jugador y el origen llegan precargados
       if ($('[data-fu-new]')) $('[data-fu-new]').onclick = () => { $('#fuslot').innerHTML = fuFormHtml({ player_id: id, origin: { type: 'player', id, label: `Perfil 360 de ${id}`, route: 'perfil-360', context: { jugador: id } } }); fuBind(); };
@@ -2990,14 +3062,16 @@ const BIND = {
         <h2>Misiones</h2>${d.gamification.opt_out ? '<p class="muted">Gamificación desactivada por el jugador.</p>' : d.gamification.missions.length ? d.gamification.missions.map((m) => {
           const pctv = Math.min(100, Math.round(100 * m.value / m.target));
           return `<div style="margin-bottom:10px"><div><b>${esc(m.name)}</b> ${m.completed_at ? '<span class="chip brand">Completada</span>' : m.eligible ? '' : '<span class="chip">No disponible</span>'}</div><div class="muted">${esc(m.description)}</div>
-            <div class="bar" role="progressbar" aria-valuenow="${pctv}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(m.name)}"><span style="width:${pctv}%"></span></div>
-            <div class="muted">${m.kind === 'sum' ? `${moneyC(m.value)} de ${moneyC(m.target)}` : `${int(m.value)} de ${int(m.target)}${m.kind === 'streak' ? ' días seguidos' : ''}`} · ${m.reward.xp ? `${int(m.reward.xp)} XP` : 'bono'}</div></div>`; }).join('') : '<p class="muted">Sin misiones activas.</p>'}
+            <div class="bar" role="progressbar" data-mission-bar="${esc(m.id)}" aria-valuenow="${pctv}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(m.name)}"><span style="width:${pctv}%"></span></div>
+            <div class="muted" data-mission-count="${esc(m.id)}">${m.kind === 'sum' ? `${moneyC(m.value)} de ${moneyC(m.target)}` : `${int(m.value)} de ${int(m.target)}${m.kind === 'streak' ? ' días seguidos' : ''}`} · ${m.reward.xp ? `${int(m.reward.xp)} XP` : 'bono'}</div>
+            <div data-mission-left="${esc(m.id)}">${missionLeft(m)}</div></div>`; }).join('') : '<p class="muted">Sin misiones activas.</p>'}
         ${d.gamification.opt_out ? '' : `<h2>Torneos</h2>${d.gamification.tournaments.map((t) => `<div style="margin-bottom:6px"><b>${esc(t.name)}</b> ${t.status === 'finished' ? '<span class="chip">Cerrado</span>' : ''}<div class="muted">${t.rank ? `Puesto ${t.rank} de ${int(t.participants)} · ${int(t.score)} puntos` : 'Aún sin puntos'}</div></div>`).join('') || '<p class="muted">Sin torneos.</p>'}
         <h2>Mini-juegos</h2>${d.gamification.minigames.map((g) => { const last = LAST_SPIN[`${P0}|${g.id}`]; return `<div class="row"><span>${esc(g.name)}</span><span class="chip">${g.spins_left ? `${plural(g.spins_left, 'tirada', 'tiradas')} hoy` : 'Sin tiradas hoy'}</span>${can('player.preferences') && g.spins_left > 0 ? `<button data-spin="${esc(g.id)}">Girar</button>` : ''}</div>
           <div role="status" aria-live="polite">${last ? `<div class="card spin-result ${last.win ? 'win' : ''}" style="margin:6px 0;border-left:3px solid ${last.win ? 'var(--brand)' : 'var(--border, #555)'}"><b>${esc(last.title)}</b><div>${esc(last.text)}</div><div class="muted" title="Compromiso publicado antes de girar: el resultado se puede verificar">Tirada n.º ${int(last.nonce)} · verificable</div></div>` : ''}</div>`; }).join('') || '<p class="muted">Sin mini-juegos.</p>'}`}
         ${d.gamification.opt_out ? '' : `<h2>Tienda</h2><div class="row"><span class="chip brand">${int(d.gamification.coins)} monedas</span><span class="chip">${int(d.gamification.points ?? 0)} puntos de fidelidad</span></div>
           ${d.gamification.store.map((i) => `<div class="row"><span>${esc(i.name)}</span><span class="muted">${int(i.price_coins)} monedas${i.price_points ? ` o ${int(i.price_points)} puntos` : ''} · stock ${int(i.stock)}</span>${can('player.preferences') && i.stock > 0 && d.gamification.coins >= i.price_coins ? `<button class="ghost" data-redeem="${esc(i.id)}">Canjear</button>` : ''}${can('player.preferences') && i.stock > 0 && i.price_points && (d.gamification.points ?? 0) >= i.price_points ? `<button class="ghost" data-redeem="${esc(i.id)}" data-rcur="points">Canjear con puntos</button>` : ''}</div>`).join('')}
-          ${d.gamification.redemptions.length ? `<div class="muted">Canjes: ${d.gamification.redemptions.map((r) => `${esc(d.gamification.store.find((i) => i.id === r.item_id)?.name ?? 'Artículo')} (${r.status === 'fulfilled' ? 'entregado' : 'reembolsado'})`).join(' · ')}</div>` : ''}
+          <div role="status" aria-live="polite">${LAST_RECEIPT[P0] ? receiptHtml(LAST_RECEIPT[P0], d, true) : ''}</div>
+          ${d.gamification.redemptions.length ? `<details data-receipts><summary>Mis canjes (${d.gamification.redemptions.length})</summary>${[...d.gamification.redemptions].sort((a, b) => b.at.localeCompare(a.at)).map((r) => receiptHtml(r, d, false)).join('')}</details>` : ''}
           <h2>Predicciones</h2>${d.gamification.predictions.map((x) => `<div style="margin-bottom:8px"><b>${esc(x.question)}</b><div class="muted">${Date.parse(x.closes_at) > serverNow() ? 'Cierra' : 'Cerró'} el ${new Date(x.closes_at).toLocaleString('es-CO', { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</div><div class="row" style="margin:4px 0 0">${x.my_pick ? `<span class="chip brand">Tu elección: ${esc(x.my_pick)}</span>` : x.status === 'open' && Date.parse(x.closes_at) > serverNow() && can('player.preferences') ? x.options.map((o) => `<button class="ghost" data-pick="${esc(x.id)}" data-opt="${esc(o)}">${esc(o)}</button>`).join('') : '<span class="muted">Sin elección</span>'}${x.status === 'resolved' ? `<span class="muted">Resultado: ${esc(x.resolved_option)}</span>` : ''}</div></div>`).join('') || '<p class="muted">Sin predicciones.</p>'}`}
         <h2>Logros</h2><div class="row">${d.gamification.badge_catalog.map((b) => { const got = d.gamification.badges.find((x) => x.id === b.id); return `<span class="chip ${got ? 'brand' : ''}" style="${got ? '' : 'opacity:.75;border-style:dashed'}" title="${esc(b.description)}">${esc(b.name)}</span>`; }).join('')}</div>
         <h2>Preferencias</h2><label><input type="checkbox" id="optin" ${d.gamification.opt_out ? '' : 'checked'} ${can('player.preferences') ? '' : 'disabled'}> Recibir avisos de progreso y misiones</label>
@@ -3005,13 +3079,21 @@ const BIND = {
       const rid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()));
       const pid = encodeURIComponent(P0);
       GAM.loc = ['es', 'en', 'pt'].includes(d.profile.locale?.value) ? d.profile.locale.value : 'es';
+      GAM.missions = Object.fromEntries(d.gamification.missions.map((m) => [m.id, m]));
       renderGam(P0).then(() => rtStart(P0));
       document.querySelectorAll('[data-ibread]').forEach((b) => b.onclick = async () => { try { await api(`/players/${pid}/inbox/${encodeURIComponent(b.dataset.ibread)}/read`, { method: 'POST' }); load(); } catch (e) { flash(e.message, 'bad'); } });
       document.querySelectorAll('[data-ibarch]').forEach((b) => b.onclick = async () => { try { await api(`/players/${pid}/inbox/${encodeURIComponent(b.dataset.ibarch)}/archive`, { method: 'POST' }); flash('Mensaje archivado.', 'ok'); load(); } catch (e) { flash(e.message, 'bad'); } });
       if ($('#ibreadall')) $('#ibreadall').onclick = async () => { try { const r = await api(`/players/${pid}/inbox/read-all`, { method: 'POST' }); flash(`${r.marked} mensajes marcados como leídos.`, 'ok'); load(); } catch (e) { flash(e.message, 'bad'); } };
+      // canje: la confirmación y el recibo aparecen solo cuando el servidor lo registró; si la respuesta se pierde, el
+      // reintento usa la misma clave (no se cobra dos veces) y el botón no admite doble clic mientras espera
       document.querySelectorAll('[data-redeem]').forEach((b) => b.onclick = async () => {
-        try { const r = await api('/gamification/store/redeem', { method: 'POST', body: { player_id: $('#lp').value, item_id: b.dataset.redeem, request_id: rid(), ...(b.dataset.rcur ? { currency: b.dataset.rcur } : {}) } }); flash(r.status === 'fulfilled' ? 'Canje entregado.' : `Canje reembolsado: ${r.reason}`, r.status === 'fulfilled' ? 'ok' : 'warn'); load(); }
-        catch (e) { flash(e.message, 'bad'); }
+        const key = `${P0}|${b.dataset.redeem}|${b.dataset.rcur ?? 'coins'}`;
+        PENDING_REDEEM[key] ??= rid();
+        b.disabled = true; b.setAttribute('aria-busy', 'true'); b.textContent = 'Registrando…';
+        try { const r = await api('/gamification/store/redeem', { method: 'POST', body: { player_id: $('#lp').value, item_id: b.dataset.redeem, request_id: PENDING_REDEEM[key], ...(b.dataset.rcur ? { currency: b.dataset.rcur } : {}) } });
+          delete PENDING_REDEEM[key]; LAST_RECEIPT[P0] = r;
+          flash(r.status === 'fulfilled' ? 'Canje registrado: aquí está tu recibo.' : `Canje reembolsado: ${r.reason}`, r.status === 'fulfilled' ? 'ok' : 'warn'); load(); }
+        catch (e) { b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = 'Reintentar canje'; flash(`No se confirmó el canje (${e.message}). Puedes reintentar: no se cobrará dos veces.`, 'bad'); }
       });
       document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = async () => {
         try { await api(`/gamification/predictions/${b.dataset.pick}/pick`, { method: 'POST', body: { player_id: $('#lp').value, option: b.dataset.opt } }); flash(`Elección registrada: ${b.dataset.opt}. No se puede cambiar.`, 'ok'); load(); }

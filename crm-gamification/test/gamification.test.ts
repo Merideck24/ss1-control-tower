@@ -87,3 +87,27 @@ test('G3/G10: logros y preferencia por API con permisos y auditoría', async () 
   assert.equal(list.status, 200);
   void DAY;
 });
+
+test('Una misión sin marca no se guarda (no llegaría a ningún jugador)', () => {
+  const { app } = setup();
+  assert.throws(() => app.gamification.save(analyst, { id: 'sin_marca', name: 'n', description: 'd', kind: 'count', event_type: 'bet.settled', target: 2, reward: { xp: 10 }, ...W } as never), /marca/);
+  assert.throws(() => app.gamification.save(analyst, { id: 'otra_marca', brand_id: 'no-existe', name: 'n', description: 'd', kind: 'count', event_type: 'bet.settled', target: 2, reward: { xp: 10 }, ...W }), /marca/);
+});
+
+test('El progreso de una misión llega al canal en vivo del jugador (sin recargar)', () => {
+  const { app, clock, bet } = world();
+  onboard(app, clock, 'live', T); app.policy.markRgFeedSynced(T);
+  app.gamification.save(analyst, { id: 'ms_live', brand_id: 'rumbawin', name: 'n', description: 'd', kind: 'count', event_type: 'bet.settled', target: 2, reward: { xp: 10 }, ...W });
+  app.gamification.activate({ id: 'boss', tenant_id: T, canApprove: true }, 'ms_live');
+  const before = app.realtime.since(T, 'live').last;
+  const e1 = ev(T, 'live', 'bet.settled', { bet_id: 'b-live-1', stake: { amount_minor: 10_000, currency: 'COP' }, product: 'casino' }, clock.now().toISOString());
+  app.ingestor.ingest(e1);
+  const evs = app.realtime.since(T, 'live', before).events.filter((e) => e.type === 'mission.progress');
+  assert.equal(evs.length, 1);
+  assert.deepEqual({ id: evs[0].data.mission_id, value: evs[0].data.value, target: evs[0].data.target }, { id: 'ms_live', value: 1, target: 2 });
+  app.ingestor.ingest(e1); // el mismo evento reenviado: no cuenta ni publica
+  assert.equal(app.realtime.since(T, 'live', before).events.filter((e) => e.type === 'mission.progress').length, 1);
+  bet('live', 'b-live-2', 'casino');
+  const last = app.realtime.since(T, 'live', before).events.filter((e) => e.type === 'mission.progress').at(-1)!;
+  assert.equal(last.data.completed, true);
+});

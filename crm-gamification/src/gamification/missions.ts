@@ -63,6 +63,8 @@ export class GamificationService {
   #progress = new Map<string, Progress>(); // tenant::mission::player
   /** primer avance de un jugador en una misión (evento canónico mission.started) */
   onStarted?: (x: { tenant: string; player: string; mission: string; at: string }) => void;
+  /** Avance de una misión para el canal en vivo del jugador (el progreso se ve sin recargar). */
+  onProgress?: (x: { tenant: string; player: string; mission: string; value: number; target: number; completed: boolean; reward_status: string | null }) => void;
   #badges = new Map<string, { id: string; at: string }[]>(); // tenant::player
   #activityDays = new Map<string, Set<string>>(); // tenant::player → días con actividad (para logros)
   #deps: GamificationDeps;
@@ -71,6 +73,8 @@ export class GamificationService {
   // --- definición y ciclo de vida ---
   save(actor: { id: string; tenant_id: string }, m: Omit<Mission, 'status' | 'created_by' | 'approved_by' | 'tenant_id'>): Mission {
     if (!/^[\w-]{3,48}$/.test(m.id)) throw new DomainError('invalid_mission', 'id inválido');
+    if (!m.brand_id || typeof m.brand_id !== 'string') throw new DomainError('invalid_mission', 'Falta la marca: sin marca la misión no llegaría a ningún jugador.');
+    if (!this.#deps.loyalty.program(actor.tenant_id, m.brand_id)) throw new DomainError('invalid_mission', `La marca «${m.brand_id}» no existe en este tenant.`);
     if (!(m.target > 0)) throw new DomainError('invalid_mission', 'target debe ser > 0');
     if (!m.reward.xp && !m.reward.reward_id) throw new DomainError('invalid_mission', 'requiere recompensa (xp o reward_id)');
     if (Date.parse(m.ends_at) <= Date.parse(m.starts_at)) throw new DomainError('invalid_mission', 'la ventana termina antes de empezar');
@@ -148,6 +152,7 @@ export class GamificationService {
       this.#progress.set(key, pr);
       if (isNew && pr.value > 0) this.onStarted?.({ tenant: e.tenant_id, player: e.player_id, mission: m.id, at: e.occurred_at });
       if (pr.value >= m.target) this.#complete(m, pr, p);
+      this.onProgress?.({ tenant: e.tenant_id, player: e.player_id, mission: m.id, value: pr.value, target: m.target, completed: !!pr.completed_at, reward_status: pr.reward_status ?? null });
     }
     this.#evaluateBadges(p);
   }
