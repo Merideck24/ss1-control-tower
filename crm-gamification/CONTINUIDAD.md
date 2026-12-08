@@ -122,6 +122,15 @@ Rama `feature/control-tower-360` (integra `main` `e3b6453`). Detalle en [docs/36
   - `campaigns`;
   - `redemption`.
 
+**Segundo tramo (8 de diciembre de 2026): UX-7 a UX-10.** Commits `2036d73`, `7a98c6d` y el de rendimiento y documentación que sigue.
+- **Embudo de misión** con siguiente acción: la caída entre asignación e inicio lleva a «Revisar la entrega de la misión».
+- **Siguiente acción en los seis reportes que faltaban:** impacto de recorridos, fuentes, tratamiento vs. control, experimentos, abuso de bonos y cola de fallas.
+- **Filtros de la cola de fallas en la URL.**
+- **Tiempo en cada paso del recorrido:** mediana y p90, con el paso más lento resaltado.
+- **Carga y fluidez en un teléfono de gama media emulado:** `npm run perf:probe`, con antes y después en `docs/360/ux/rendimiento_*.json`. Corrección: las recomendaciones de Analítica y BI ya no retrasan la vista.
+- **Pruebas nuevas:** `test/mission_funnel.test.ts`, `test/next_action_reports.test.ts`, `test/journey_dwell.test.ts`; e2e `mission_funnel` y `report_actions`.
+- **Falta:** medir en un teléfono físico. El tiempo de bloqueo del Control Tower (unos 3 s en la demo) no bajó.
+
 **Pendiente:**
 - La ronda 2 con 5 operadores ([docs/usabilidad/GUION.md](docs/usabilidad/GUION.md), §9), en 0 de 5 sesiones.
 - Las notas de la matriz no cambian hasta tener esas sesiones.

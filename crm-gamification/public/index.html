@@ -866,6 +866,22 @@ function dwellCell(s) { const d = s.dwell; if (!d) return '—'; const base = d.
 function naBlock(key, na, origin) { if (!na) return ''; NA_PENDING.push([key, na, origin]); return nextActionHtml(na, key); }
 function naFlush() { while (NA_PENDING.length) { const [k, na, o] = NA_PENDING.shift(); if (document.querySelector(`[data-nextaction="${k}"]`)) nextActionBind(k, na, o); } }
 /** Pide la siguiente acción de varios reportes a la vez; si un reporte no está permitido para el rol, no aparece. */
+// bloque diferido: se muestra un espacio reservado y la recomendación se pide cuando la vista ya está pintada
+const NA_LATER = [];
+function naLater(key, extra, origin) { NA_LATER.push([key, extra, origin]); return `<div data-na-later="${esc(key)}" aria-busy="true"><p class="muted">Preparando la siguiente acción recomendada…</p></div>`; }
+function naLaterFlush() {
+  const jobs = NA_LATER.splice(0); if (!jobs.length) return;
+  requestAnimationFrame(() => setTimeout(async () => {
+    for (const [key, extra, origin] of jobs) {
+      const slot = document.querySelector(`[data-na-later="${key}"]`); if (!slot) continue; // el operador ya cambió de pantalla
+      const na = await api(`/reports/next-action?${new URLSearchParams({ report: key, ...extra })}`).catch(() => null);
+      const now = document.querySelector(`[data-na-later="${key}"]`); if (!now) continue;
+      if (!na) { now.innerHTML = '<p class="muted">No se pudo preparar la siguiente acción. Recarga para reintentar.</p>'; now.removeAttribute('aria-busy'); continue; }
+      now.outerHTML = nextActionHtml(na, key); nextActionBind(key, na, origin);
+      document.dispatchEvent(new CustomEvent('na:ready', { detail: key }));
+    }
+  }, 0));
+}
 async function naFetch(reports, extra = {}) {
   const res = await Promise.all(reports.map((r) => api(`/reports/next-action?${new URLSearchParams({ report: r, ...extra })}`).catch(() => null)));
   return Object.fromEntries(reports.map((r, i) => [r, res[i]]));
@@ -1054,7 +1070,7 @@ async function show() {
   try { clearTimeout(B.timer); } catch { /* B aún no existe en el primer render */ } // ni trabajo pendiente de la vista anterior
   try { if (current !== 'loyalty') rtStop(); } catch { /* aún sin tiempo real */ }
   v.innerHTML = '<p class="muted">Cargando…</p>';
-  try { NA_PENDING.length = 0; v.innerHTML = await VIEWS[current](); BIND[current]?.(); naFlush(); addCsvButtons(v); nameTables(v); pageToc(v); v.querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => { if (b.dataset.lb) { LBQ.board = b.dataset.lb; LBQ.page = 1; } document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click(); }); }
+  try { NA_PENDING.length = 0; NA_LATER.length = 0; v.innerHTML = await VIEWS[current](); BIND[current]?.(); naFlush(); naLaterFlush(); addCsvButtons(v); nameTables(v); pageToc(v); v.querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => { if (b.dataset.lb) { LBQ.board = b.dataset.lb; LBQ.page = 1; } document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click(); }); }
   catch (e) { v.innerHTML = `<div class="card bad">Error: ${esc(e.message)}</div>`; }
 }
 
@@ -1568,8 +1584,8 @@ const VIEWS = {
   },
   async analytics() {
     const [rs, md, nb, ab, sp, chs, ji, srcq] = await Promise.all([api('/analytics/campaigns'), api('/models'), api('/nba/summary'), can('abuse.read') ? api('/risk/bonus-abuse') : null, api('/experiments/splits'), api('/channels/status'), api('/analytics/journey-impact'), can('performance.read') ? api('/analytics/sources') : null]);
-    const NAR = await naFetch(['journey_impact', 'campaign_uplift', 'experiments', ...(can('performance.read') ? ['acq_sources'] : []), ...(can('abuse.read') ? ['bonus_abuse'] : [])], { days: '30' });
-    const naA = (k, label) => naBlock(k, NAR[k], { type: 'report', id: k, label, route: 'analytics', context: { reporte: k } });
+    // la siguiente acción llega después de mostrar los reportes: el operador no espera a que se recalculen (UX-10)
+    const naA = (k, label) => naLater(k, { days: '30' }, { type: 'report', id: k, label, route: 'analytics', context: { reporte: k } });
     const f3 = (x) => x === null || x === undefined ? '—' : x.toLocaleString('es-CO', { maximumFractionDigits: 3, minimumFractionDigits: 3 });
     const models = `<div class="card scroll"><h2>Modelos predictivos</h2>
       <p class="muted" style="margin-top:0">${md.notes.map(esc).join(' ')}</p>
@@ -1920,9 +1936,12 @@ const VIEWS = {
     // contexto que llega por la URL (desde una recomendación, un seguimiento o un enlace compartido)
     const C = CTX(); if (C.days) BIQ.days = Number(C.days); if (C.granularity) BIQ.g = C.granularity; if (C.dimension) BIQ.dim = C.dimension;
     const F = BIQ; const q = new URLSearchParams({ granularity: F.g, days: String(F.days), ...(F.brand ? { brand: F.brand } : {}) });
-    const [k, rep, rk, naP, naR] = await Promise.all([api('/bi/kpis'), api('/bi/report?' + q), api(`/bi/rankings?dimension=${F.dim}&days=${F.days}${F.brand ? '&brand=' + encodeURIComponent(F.brand) : ''}`),
-      api(`/reports/next-action?report=bi_period&days=${F.days}&granularity=${F.g}`).catch(() => null), api(`/reports/next-action?report=bi_ranking&days=${F.days}&dimension=${F.dim}`).catch(() => null)]);
-    BIQ.na = { period: naP, ranking: naR };
+    const [k, rep, rk] = await Promise.all([api('/bi/kpis'), api('/bi/report?' + q), api(`/bi/rankings?dimension=${F.dim}&days=${F.days}${F.brand ? '&brand=' + encodeURIComponent(F.brand) : ''}`)]);
+    // las recomendaciones llegan después de pintar el reporte (UX-10): el operador no espera a que se calculen
+    BIQ.na = null;
+    const biCtx = { days: String(F.days), granularity: F.g, dimension: F.dim };
+    const naPeriod = naLater('bi_period', { days: String(F.days), granularity: F.g }, { type: 'report', id: `bi:period:${F.g}:${F.days}`, label: `BI · reporte ${F.g === 'day' ? 'diario' : F.g === 'week' ? 'semanal' : 'mensual'} · ${F.days} días`, route: 'business-intelligence', context: biCtx });
+    const naRanking = naLater('bi_ranking', { days: String(F.days), dimension: F.dim }, { type: 'report', id: `bi:ranking:${F.dim}:${F.days}`, label: `BI · ranking por ${F.dim} · ${F.days} días`, route: 'business-intelligence', context: biCtx });
     const sel = (id, v, opts) => `<select id="${id}">${opts.map(([val, l]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     const TAG = { potencial: 'brand', emergente: 'ok', 'atípico': 'warn', 'muestra insuficiente': '' };
     const DIM = { game: 'Juego', category: 'Categoría', provider: 'Proveedor', site: 'Site (marca)' };
@@ -1930,13 +1949,13 @@ const VIEWS = {
     return `<div class="card"><h2>Business Intelligence</h2><p class="muted">${esc(k.data_source)} Los períodos se cierran a medianoche de Bogotá. Las cifras no se publican como conciliadas hasta que la conciliación con el reporte financiero de SS1 dé cero diferencias.</p>
       <div class="row"><label>Período ${sel('big', F.g, [['day', 'Diario'], ['week', 'Semanal'], ['month', 'Mensual']])}</label><label>Últimos ${sel('bid', F.days, [[7, '7 días'], [30, '30 días'], [90, '90 días']])}</label><label>Ranking por ${sel('bidim', F.dim, Object.entries(DIM))}</label></div>
       <div class="grid"><div><div class="kpi">${moneyC(tot.dep)}</div><div class="muted">depósitos netos de reversos</div></div><div><div class="kpi">${moneyC(tot.ggr)}</div><div class="muted">GGR</div></div><div><div class="kpi">${tot.to ? pct(tot.w / tot.to) : '—'}</div><div class="muted">RTP</div></div><div><div class="kpi">${moneyC(tot.bon)}</div><div class="muted">costo de bonos</div></div><div><div class="kpi">${moneyC(tot.ngr)}</div><div class="muted">NGR</div></div></div>
-      <p><span class="chip warn">Sin conciliar</span> <span class="muted">Concilia abajo con el reporte Financial Transactions.</span></p>${nextActionHtml(naP, 'bi_period')}</div><br>
+      <p><span class="chip warn">Sin conciliar</span> <span class="muted">Concilia abajo con el reporte Financial Transactions.</span></p>${naPeriod}</div><br>
     <div class="card scroll"><h2>Reporte ${esc({ day: 'diario', week: 'semanal', month: 'mensual' }[F.g])}</h2><table><caption class="sr-only">Reporte por período</caption><tr><th>Período</th><th class="num">Depósitos</th><th class="num">Retiros</th><th class="num">Apostado</th><th class="num">GGR</th><th class="num">RTP</th><th class="num">Bonos</th><th class="num">NGR</th><th class="num">Activos</th><th class="num">FTD</th><th class="num">Registros</th></tr>
       ${rep.rows.slice(-31).reverse().map((r) => `<tr><td>${esc(r.period)}${r.currency !== 'COP' ? ' · ' + esc(r.currency) : ''}</td><td class="num">${moneyC(r.deposits, r.currency)}</td><td class="num">${moneyC(r.withdrawals, r.currency)}</td><td class="num">${moneyC(r.turnover, r.currency)}</td><td class="num">${moneyC(r.ggr, r.currency)}</td><td class="num">${r.rtp === null ? '—' : pct(r.rtp)}</td><td class="num">${moneyC(r.bonus_cost, r.currency)}</td><td class="num">${moneyC(r.ngr, r.currency)}</td><td class="num">${int(r.active_players)}</td><td class="num">${int(r.ftd)}</td><td class="num">${int(r.registrations)}</td></tr>`).join('') || '<tr><td colspan="11" class="muted">Sin datos en el período.</td></tr>'}</table></div><br>
     <div class="card scroll"><h2>Ranking por ${esc(DIM[F.dim].toLowerCase())}</h2><p class="muted">${esc(rk.rules.normalization)} Mínimo de muestra: ${int(rk.rules.min_players)} jugadores y ${int(rk.rules.min_bets)} apuestas. ${esc(rk.rules.atypical)}</p>
       <table><caption class="sr-only">Ranking</caption><tr><th>${esc(DIM[F.dim])}</th><th class="num">Jugadores</th><th class="num">GGR</th><th class="num">GGR por jugador</th><th class="num">RTP</th><th class="num">Adquisición</th><th class="num">Retención</th><th class="num">Crecimiento</th><th>Lectura</th></tr>
       ${rk.rows.map((r) => `<tr><td>${esc(r.key)}</td><td class="num">${int(r.players)}</td><td class="num">${moneyC(r.ggr)}</td><td class="num">${moneyC(r.ggr_per_player)}</td><td class="num">${r.rtp === null ? '—' : pct(r.rtp)}</td><td class="num">${pct(r.acquisition_pct)}</td><td class="num">${r.retention_pct === null ? '—' : pct(r.retention_pct)}</td><td class="num">${r.growth_pct === null ? '—' : pct(r.growth_pct)}</td><td>${r.tags.map((t) => `<span class="chip ${TAG[t] ?? ''}">${esc(t)}</span>`).join(' ')}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Sin apuestas con este dato en el período.</td></tr>'}</table>
-      ${nextActionHtml(naR, 'bi_ranking')}
+      ${naRanking}
       <details><summary>Cómo se calcula cada lectura</summary><dl class="defs">${['acquisition', 'retention', 'growth', 'hidden_potential', 'emerging', 'exclusions'].map((x) => `<dt>${esc(x)}</dt><dd>${esc(rk.rules[x])}</dd>`).join('')}</dl></details></div><br>
     <div class="card scroll"><h2>Definiciones de KPI</h2><table><caption class="sr-only">Catálogo de KPI</caption><tr><th>KPI</th><th>Fórmula</th><th>Fuente</th><th>Responsable</th><th>Estado</th></tr>${k.kpis.map((x) => `<tr><td>${esc(x.label)}</td><td>${esc(x.formula)}</td><td class="muted">${esc(x.source)}</td><td>${esc(x.owner)}</td><td><span class="chip ${x.status === 'aprobada' ? 'ok' : 'warn'}">${x.status === 'aprobada' ? 'Aprobada' : 'Propuesta: falta aprobación de Finanzas'}</span></td></tr>`).join('')}</table>
       <p class="muted">Zona horaria ${esc(k.kpis[0].timezone)} · corte: ${esc(k.kpis[0].cutoff)} · moneda: ${esc(k.kpis[0].currency)}.</p></div><br>
@@ -3312,7 +3331,7 @@ const BIND = {
   analytics() {
     // acceso directo de una recomendación: lleva al reporte y marca la fila (fuente) señalada
     const C = CTX();
-    if (C.reporte) requestAnimationFrame(() => { const card = document.querySelector(`[data-nextaction="${CSS.escape(C.reporte)}"]`)?.closest('.card'); const row = C.fuente ? document.querySelector(`tr[data-fuente="${CSS.escape(C.fuente)}"]`) : null; (row ?? card)?.scrollIntoView({ block: 'center' }); (row ?? card)?.setAttribute('tabindex', '-1'); (row ?? card)?.focus({ preventScroll: true }); });
+    if (C.reporte) requestAnimationFrame(() => { const card = document.querySelector(`[data-nextaction="${CSS.escape(C.reporte)}"], [data-na-later="${CSS.escape(C.reporte)}"]`)?.closest('.card'); const row = C.fuente ? document.querySelector(`tr[data-fuente="${CSS.escape(C.fuente)}"]`) : null; (row ?? card)?.scrollIntoView({ block: 'center' }); (row ?? card)?.setAttribute('tabindex', '-1'); (row ?? card)?.focus({ preventScroll: true }); });
     document.querySelectorAll('[data-nba]').forEach((b) => b.onclick = () => openSegmentWith(JSON.parse(b.dataset.nba)));
     document.querySelectorAll('[data-abr]').forEach((b) => b.onclick = async () => {
       try { await api(`/risk/bonus-abuse/${encodeURIComponent(b.dataset.abr)}/review`, { method: 'POST', body: { status: b.dataset.st, note: $('#abnote').value } });

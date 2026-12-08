@@ -1,0 +1,199 @@
+{
+  "at": "2026-12-08T01:36:48.441Z",
+  "page": "dist/index.html (commit 9b117c2, línea base UX-0)",
+  "device": "Moto G4 (emulado) · CPU 4 veces más lenta",
+  "runs_per_screen": 3,
+  "js_errors": [],
+  "results": {
+    "boot": {
+      "ms": 12323,
+      "tbt_ms": 11731
+    },
+    "screens": [
+      {
+        "screen": "Control Tower",
+        "ms": 3153,
+        "long_tasks": 5,
+        "tbt_ms": 2833,
+        "scroll_slow_pct": 0
+      },
+      {
+        "screen": "Analítica",
+        "ms": 893,
+        "long_tasks": 2,
+        "tbt_ms": 726,
+        "scroll_slow_pct": 0
+      },
+      {
+        "screen": "Gamificación",
+        "ms": 165,
+        "long_tasks": 1,
+        "tbt_ms": 23,
+        "scroll_slow_pct": 0,
+        "anim_slow_pct": 0,
+        "anim_max_frame_ms": 17
+      },
+      {
+        "screen": "Constructor",
+        "ms": 164,
+        "long_tasks": 1,
+        "tbt_ms": 22,
+        "scroll_slow_pct": 0
+      },
+      {
+        "screen": "Perfil 360",
+        "ms": 122,
+        "long_tasks": 0,
+        "tbt_ms": 0,
+        "scroll_slow_pct": 0
+      },
+      {
+        "screen": "Business Intelligence",
+        "ms": 252,
+        "long_tasks": 2,
+        "tbt_ms": 80,
+        "scroll_slow_pct": 0
+      }
+    ]
+  },
+  "runs": [
+    {
+      "boot": {
+        "ms": 12323,
+        "tbt_ms": 11731
+      },
+      "screens": {
+        "Control Tower": {
+          "ms": 2941,
+          "long_tasks": 5,
+          "tbt_ms": 2630,
+          "scroll_slow_pct": 0
+        },
+        "Analítica": {
+          "ms": 893,
+          "long_tasks": 2,
+          "tbt_ms": 726,
+          "scroll_slow_pct": 0
+        },
+        "Gamificación": {
+          "ms": 173,
+          "long_tasks": 1,
+          "tbt_ms": 23,
+          "scroll_slow_pct": 0,
+          "anim_slow_pct": 0,
+          "anim_max_frame_ms": 17
+        },
+        "Constructor": {
+          "ms": 165,
+          "long_tasks": 1,
+          "tbt_ms": 24,
+          "scroll_slow_pct": 0
+        },
+        "Perfil 360": {
+          "ms": 122,
+          "long_tasks": 0,
+          "tbt_ms": 0,
+          "scroll_slow_pct": 0
+        },
+        "Business Intelligence": {
+          "ms": 302,
+          "long_tasks": 2,
+          "tbt_ms": 130,
+          "scroll_slow_pct": 0
+        }
+      }
+    },
+    {
+      "boot": {
+        "ms": 10786,
+        "tbt_ms": 10196
+      },
+      "screens": {
+        "Control Tower": {
+          "ms": 3153,
+          "long_tasks": 5,
+          "tbt_ms": 2833,
+          "scroll_slow_pct": 0
+        },
+        "Analítica": {
+          "ms": 1103,
+          "long_tasks": 2,
+          "tbt_ms": 934,
+          "scroll_slow_pct": 0
+        },
+        "Gamificación": {
+          "ms": 165,
+          "long_tasks": 1,
+          "tbt_ms": 33,
+          "scroll_slow_pct": 0,
+          "anim_slow_pct": 0,
+          "anim_max_frame_ms": 17
+        },
+        "Constructor": {
+          "ms": 156,
+          "long_tasks": 1,
+          "tbt_ms": 22,
+          "scroll_slow_pct": 0
+        },
+        "Perfil 360": {
+          "ms": 107,
+          "long_tasks": 0,
+          "tbt_ms": 0,
+          "scroll_slow_pct": 0
+        },
+        "Business Intelligence": {
+          "ms": 217,
+          "long_tasks": 2,
+          "tbt_ms": 53,
+          "scroll_slow_pct": 0
+        }
+      }
+    },
+    {
+      "boot": {
+        "ms": 12602,
+        "tbt_ms": 11941
+      },
+      "screens": {
+        "Control Tower": {
+          "ms": 3858,
+          "long_tasks": 5,
+          "tbt_ms": 3535,
+          "scroll_slow_pct": 0
+        },
+        "Analítica": {
+          "ms": 808,
+          "long_tasks": 2,
+          "tbt_ms": 639,
+          "scroll_slow_pct": 0
+        },
+        "Gamificación": {
+          "ms": 143,
+          "long_tasks": 1,
+          "tbt_ms": 17,
+          "scroll_slow_pct": 0,
+          "anim_slow_pct": 0,
+          "anim_max_frame_ms": 17
+        },
+        "Constructor": {
+          "ms": 164,
+          "long_tasks": 1,
+          "tbt_ms": 12,
+          "scroll_slow_pct": 0
+        },
+        "Perfil 360": {
+          "ms": 125,
+          "long_tasks": 0,
+          "tbt_ms": 0,
+          "scroll_slow_pct": 0
+        },
+        "Business Intelligence": {
+          "ms": 252,
+          "long_tasks": 2,
+          "tbt_ms": 80,
+          "scroll_slow_pct": 0
+        }
+      }
+    }
+  ]
+}

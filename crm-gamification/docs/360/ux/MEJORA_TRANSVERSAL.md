@@ -252,10 +252,99 @@ El período del Control Tower viaja en la URL. Antes se perdía al recargar.
 - No se superpone el período anterior en la misma gráfica.
 - La retención por cohorte mensual está en tabla, no en gráfica.
 
+### 2.8 Embudo de misión (UX-7)
+
+**Tarea mejorada:** en Gamificación, cada misión tiene un embudo **asignada → iniciada → completada → recompensa confirmada**, con unidad (jugadores), período (7, 30 o 90 días) y base (asignados). Responde al segmento activo. Período, misión, segmento y etapa viajan en la URL.
+
+**Siguiente acción recomendada**, con el ejemplo del pedido: si la mayor caída está entre asignación e inicio, propone «Revisar la entrega de la misión: dónde y cuándo la ve el jugador». El acceso directo abre esa etapa resaltada y explicada.
+- Si hay recompensas fallidas o en duda, propone un seguimiento para operaciones.
+- Las supresiones por juego responsable o consentimiento son protecciones, no fallas.
+- Con pocos datos, la acción es ampliar el período o verificar la fuente.
+- Nunca atribuye una causa ni sugiere aumentar la presión para jugar.
+
+**Antes:** la misión mostraba solo su configuración; no había forma de ver dónde se pierden los jugadores. **Después:** 4 etapas con barras que animan el cambio de filtro, tabla de datos y recomendación con medición.
+
+**Límite declarado en la interfaz:** «asignada» se calcula con los jugadores elegibles hoy, más quienes ya iniciaron. No es un registro histórico de asignación.
+
+**Evidencia:**
+- `test/mission_funnel.test.ts`: 4 pruebas (etapas, segmento, permisos, pocos datos, fallas de recompensa).
+- `test/e2e/demo/mission_funnel.spec.ts`: 16 comprobaciones (contexto en la URL y tras recargar, acceso directo, seguimiento y regreso al origen, axe, 390 px, movimiento reducido).
+
+**Brecha que queda:** sin registro histórico de asignación, la primera etapa es una aproximación.
+
+### 2.9 Siguiente acción en los reportes restantes (UX-8)
+
+**Tarea mejorada:** los seis reportes que aún no la tenían ahora traen hallazgo, acción, fundamento con limitaciones, acceso directo y medición:
+
+| Reporte | Ejemplo con la demo | Acceso directo |
+|---|---|---|
+| Impacto de recorridos | Ningún recorrido difiere de su control con fiabilidad → esperar muestra | Constructor, en el recorrido |
+| Fuentes de adquisición | «TikTok · Alcance» con calidad baja → revisar la inversión | Analítica, en la sección y con la fila de la fuente marcada |
+| Tratamiento vs. control | Una campaña sin grupo de control → agregarlo | Constructor, en el recorrido |
+| Experimentos | Sin ganadora (45 %) → seguir midiendo | Constructor, en el nodo del experimento |
+| Abuso de bonos | 5 jugadores en nivel «Alto» → revisar caso por caso; nunca bloquea depósitos ni el juego | Analítica |
+| Cola de fallas | 35 de 60 fallas sin contacto para SMS → corregir la causa; inciertas → conciliar antes de reprocesar | Cola filtrada por motivo y canal |
+
+**Contrato:** cada recomendación usa el mismo cálculo y los mismos permisos que su reporte. Un rol sin acceso al reporte recibe 403.
+
+**Cola de fallas:** los filtros pasaron a la URL. Antes se perdían al recargar y el acceso directo no podía aplicarlos.
+
+**Evidencia:**
+- `test/next_action_reports.test.ts`: 7 pruebas.
+- `test/e2e/demo/report_actions.spec.ts`: 18 comprobaciones (bloques completos, acceso directo con sección y fila, recarga, filtros de la cola, seguimiento, axe, 390 px).
+
+### 2.10 Tiempo en cada paso del recorrido (UX-9)
+
+**Tarea mejorada:** el embudo del recorrido (Constructor → Seguimiento) muestra el **tiempo en cada paso** (mediana y p90), calculado con las trazas de las instancias, desde la llegada al paso hasta el paso siguiente.
+- Las instancias que siguen en el paso cuentan aparte («esperando ahora»).
+- Las esperas configuradas se marcan «(configurada)» y no compiten por paso más lento.
+- El paso más lento (mayor mediana, con al menos 5 instancias) se resalta, sin afirmar la causa.
+
+**Antes:** solo llegadas, fallas y supresiones por paso. **Después:** también dónde se demoran las instancias.
+
+**En la demo:** la espera configurada dura 24,5 h (p90 24,9 h). Los demás pasos tardan menos de un minuto, así que no se señala ningún paso lento: es el resultado correcto para esos datos.
+
+**Evidencia:** `test/journey_dwell.test.ts` (3 pruebas) y la comprobación U.2b de `test/e2e/demo/closeui.spec.ts`.
+
+**Brecha que queda:** el tiempo se muestra en la tabla del embudo, no sobre el lienzo del editor.
+
+### 2.11 Carga y fluidez en un dispositivo representativo (UX-10)
+
+**Cómo se midió:** `scripts/perf-probe.mjs`, contra la línea base (`9b117c2`) y el estado actual, con la misma demo y los mismos datos sintéticos.
+- Dispositivo: Moto G4 emulado por Playwright (360×640, táctil), con la CPU 4 veces más lenta.
+- Por pantalla: tiempo hasta que la vista termina de cargar al cambiar de pantalla, tiempo de bloqueo (suma de lo que pasa de 50 ms en cada tarea larga) y cuadros de más de 33 ms al desplazarse.
+- Mediana de 3 corridas. La variación entre corridas es de 10 a 15 %.
+- Datos: [rendimiento_antes.json](rendimiento_antes.json) y [rendimiento_despues.json](rendimiento_despues.json).
+
+| Pantalla | Cambio antes | Cambio después | Bloqueo antes | Bloqueo después | Cuadros lentos antes | Después |
+|---|---|---|---|---|---|---|
+| Control Tower | 3.153 ms | 1.382 ms | 2.833 ms | 3.237 ms | 0 % | 0 % |
+| Analítica | 893 ms | 1.013 ms | 726 ms | 791 ms | 0 % | 1 % |
+| Gamificación | 165 ms | 239 ms | 23 ms | 66 ms | 0 % | 0 % |
+| Constructor | 164 ms | 148 ms | 22 ms | 21 ms | 0 % | 0 % |
+| Perfil 360 | 122 ms | 108 ms | 0 ms | 0 ms | 0 % | 0 % |
+| Business Intelligence | 252 ms | 278 ms | 80 ms | 67 ms | 0 % | 0 % |
+
+**Arranque de la demo:** 12.323 ms antes y 13.263 ms después. Es la demo, cuyo servidor corre en el navegador y genera sus datos sintéticos al abrir. Una instalación con servidor no paga ese costo en el teléfono.
+
+**Corrección encontrada al medir:** UX-8 hacía esperar a Analítica las seis recomendaciones antes de mostrar los reportes (1.257 ms frente a 1.027 ms de la línea base). Ahora los reportes se muestran primero y cada recomendación ocupa un espacio reservado («Preparando la siguiente acción recomendada…») hasta que llega. Lo mismo para Business Intelligence.
+- Analítica: 1.013 ms después, frente a 893 y 1.027 ms en dos corridas de la línea base. Queda dentro de la variación, en su borde alto.
+- Control Tower: la vista aparece en 1,4 s en lugar de 3,2 s.
+- Gamificación: +74 ms por el embudo de misión nuevo. Sigue por debajo de un cuarto de segundo.
+- Business Intelligence: dentro de la variación.
+
+**Fluidez:**
+- Desplazamiento: 0 a 1 % de cuadros lentos en todas las pantallas.
+- Animación del embudo de misión al cambiar el período: ningún cuadro lento en las corridas medidas. Con movimiento reducido no hay animación.
+
+**Límites:**
+- La emulación no reproduce la GPU ni la red de un teléfono real. Falta medir en un equipo físico de gama media.
+- El tiempo de bloqueo del Control Tower (unos 3 s) no bajó. La vista aparece antes, pero el cálculo sigue en el hilo principal de la demo.
+
 ## 3. Notas: sin cambios, y por qué
 
 Las notas de la [matriz de 35 capacidades](../MATRIZ_35.md) **no cambian** con este incremento:
-- La matriz puntúa la **presencia y profundidad de capacidades** frente a fuentes públicas de los referentes. Este incremento mejora sobre todo la **facilidad y la continuidad** del trabajo del operador: la sonda pasa de 1 de 9 a 9 de 9.
+- La matriz puntúa la **presencia y profundidad de capacidades** frente a fuentes públicas de los referentes. Este incremento mejora sobre todo la **facilidad y la continuidad** del trabajo del operador: la sonda pasa de 1 de 9 a 9 de 9. UX-7 a UX-10 amplían esa continuidad (embudo de misión, siguiente acción en todos los reportes, tiempo por paso) sin agregar una capacidad que la matriz no tuviera ya puntuada.
 - Subir una nota por facilidad de uso exige evidencia con personas. La regla de la matriz es «solo con una prueba que pasa antes de declararla», y la prueba con operadores (§4) sigue en 0 de 5.
 - Dos capacidades nuevas podrían justificar décimas en el futuro, una vez validadas con operadores:
   - la campaña guiada (módulo C, ya en 8,0);
@@ -287,8 +376,11 @@ npx playwright test --project=demo --trace off
 E2E_DATABASE_URL=postgres://… npx playwright test --project=stack --trace off
 ```
 
-**Resultado en este incremento:**
-- 294 pruebas unitarias.
-- 43 pruebas e2e pasan (demo y PostgreSQL).
-- 2 se omiten a propósito: el reproceso de la cola de fallas se difiere en horario silencioso de Bogotá, que es lo correcto.
+```bash
+node scripts/perf-probe.mjs dist/index.html docs/360/ux/rendimiento_despues.json
+```
+
+**Resultado en este incremento (UX-7 a UX-10):**
+- 312 pruebas unitarias pasan.
+- 47 pruebas e2e pasan: 25 con la demo y 22 con PostgreSQL. Las 2 que se difieren en horario silencioso de Bogotá corrieron esta vez por la hora.
 - Lint y typecheck limpios.
