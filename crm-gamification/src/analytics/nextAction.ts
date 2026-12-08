@@ -106,3 +106,47 @@ export function nextForFunnel(f: { journey_id: string; name: string; steps: { no
     measure: { kpi: `llegada a «${s.label}» y fallas de entrega`, horizon_days: 7, how_to_return: 'El seguimiento guarda el recorrido y el paso como origen.' },
   };
 }
+
+export type MissionStage = { key: 'assigned' | 'started' | 'completed' | 'rewarded'; label: string; count: number; failed?: number; suppressed?: number; pending?: number };
+/**
+ * Embudo de una misión: asignada (elegibles hoy, más quienes ya iniciaron) → iniciada en el período → completada →
+ * recompensa confirmada. Recompensas fallidas o en duda son fallas de entrega; las supresiones por política son
+ * protecciones (juego responsable, consentimiento) y no se cuentan como fallas.
+ */
+export function nextForMission(f: { mission_id: string; name: string; stages: MissionStage[] }, ctx: { days: number; audiencia?: string }): NextAction {
+  const n = (x: number) => x.toLocaleString('es-CO');
+  const c = { days: String(ctx.days), mision: f.mission_id, ...(ctx.audiencia ? { audiencia: ctx.audiencia } : {}) };
+  const [assigned, started, completed, rewarded] = f.stages;
+  if (assigned.count < 20 || started.count < 5) {
+    const why = `${n(assigned.count)} asignados y ${n(started.count)} inicios en ${ctx.days} días.`;
+    return { ...insufficient('mission_funnel', why, c, 'gamification'), action: { label: 'Ampliar el período o verificar la fuente de eventos de juego antes de decidir', who: ['crm_analyst', 'tenant_admin'], screen: 'Gamificación · Misiones' }, link: { kind: 'detail', tab: 'gamification', label: 'Ampliar a 90 días', ctx: { ...c, days: '90' } } };
+  }
+  const failed = (rewarded.failed ?? 0), supp = rewarded.suppressed ?? 0;
+  const lims = [NO_CAUSE, 'La asignación se mide con los jugadores elegibles hoy (marca, vigencia, segmento, juego responsable y preferencias), más quienes ya iniciaron: no es un registro histórico de asignación.'];
+  if (supp) lims.push(`${supp} recompensas suprimidas por política (juego responsable o consentimiento): son protecciones, no fallas.`);
+  const drops = [1, 2, 3].map((i) => ({ i, a: f.stages[i - 1].count, b: f.stages[i].count, d: f.stages[i - 1].count ? (f.stages[i - 1].count - f.stages[i].count) / f.stages[i - 1].count : 0 }));
+  const worst = drops.reduce((x, y) => (y.d > x.d ? y : x));
+  const measure = (kpi: string) => ({ kpi, horizon_days: 7, how_to_return: 'Gamificación · Misiones: el embudo se abre con la misión, el período y el segmento de esta recomendación.' });
+  // con fallas de entrega de recompensas, lo primero es operativo
+  if (failed > 0) return {
+    report: 'mission_funnel', sufficient: true,
+    finding: { what: `${n(failed)} de ${n(completed.count)} recompensas de «${f.name}» no se entregaron`, change_pct: completed.count ? -+(failed / completed.count).toFixed(3) : null, value: failed, reference: `misiones completadas en ${ctx.days} días (${n(completed.count)})` },
+    action: { label: `Revisar la entrega de la recompensa: ${failed} fallas o en duda`, who: ['tenant_admin', 'crm_analyst'], screen: 'Gamificación · Misiones' },
+    basis: { data: `${n(completed.count)} completadas, ${n(rewarded.count)} recompensas confirmadas, ${n(failed)} fallidas o en duda${rewarded.pending ? ` y ${rewarded.pending} pendientes` : ''}.`, limitations: lims },
+    link: { kind: 'detail', tab: 'gamification', label: 'Abrir la etapa de recompensa', ctx: { ...c, etapa: 'rewarded' } },
+    followup: { title: `Revisar ${failed} recompensas no entregadas de la misión «${f.name}»`, owner: 'operaciones', due_days: 1 },
+    measure: measure('recompensas confirmadas sobre completadas'),
+  };
+  if (worst.d <= 0) return { report: 'mission_funnel', sufficient: true, finding: { what: 'Sin caídas entre etapas', change_pct: 0, reference: 'etapa anterior' }, action: { label: 'Mantener la misión', who: ['crm_analyst'], screen: 'Gamificación · Misiones' }, basis: { data: `${n(assigned.count)} asignados.`, limitations: lims }, link: { kind: 'detail', tab: 'gamification', label: 'Abrir la misión', ctx: c }, measure: measure('inicios sobre asignados') };
+  const step = [null, { etapa: 'started', what: 'entre la asignación y el inicio', action: 'Revisar la entrega de la misión: dónde y cuándo la ve el jugador', kpi: 'inicios sobre asignados' },
+    { etapa: 'completed', what: 'entre el inicio y la finalización', action: 'Revisar si la meta y el plazo de la misión son alcanzables (sin aumentar la presión para jugar)', kpi: 'completadas sobre iniciadas' },
+    { etapa: 'rewarded', what: 'entre la finalización y la recompensa', action: 'Revisar la configuración y el presupuesto de la recompensa', kpi: 'recompensas confirmadas sobre completadas' }][worst.i]!;
+  return {
+    report: 'mission_funnel', sufficient: true,
+    finding: { what: `La mayor caída de «${f.name}» está ${step.what}: ${Math.round(worst.d * 100)} % no avanza`, change_pct: -+worst.d.toFixed(3), value: worst.b, reference: `etapa anterior (${n(worst.a)} → ${n(worst.b)})` },
+    action: { label: step.action, who: ['crm_analyst'], screen: 'Gamificación · Misiones' },
+    basis: { data: `${n(assigned.count)} asignados, ${n(started.count)} iniciaron, ${n(completed.count)} completaron y ${n(rewarded.count)} recompensas confirmadas en ${ctx.days} días.`, limitations: lims },
+    link: { kind: 'detail', tab: 'gamification', label: 'Abrir esa etapa de la misión', ctx: { ...c, etapa: step.etapa } },
+    measure: measure(step.kpi),
+  };
+}

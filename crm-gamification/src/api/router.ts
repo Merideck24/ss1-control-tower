@@ -15,7 +15,7 @@ import type { Actor, Role } from '../journeys/registry.ts';
 import { simulateJourney } from '../journeys/runtime.ts';
 import { profileView } from '../profile/projection.ts';
 import { journeyState } from '../profile/journeyState.ts';
-import { runSegment, validateRules, SEGMENT_FIELDS } from '../segments/segmentEngine.ts';
+import { runSegment, validateRules, SEGMENT_FIELDS, evaluate, type RuleNode } from '../segments/segmentEngine.ts';
 import { DomainError, HOUR, toCsv } from '../shared/util.ts';
 import { DISQUALIFY_CODES } from '../gamification/contests.ts';
 import { ACTIVITY_EVENTS, challengeImpact } from '../analytics/gamImpact.ts';
@@ -30,7 +30,8 @@ import { PERM_SCOPES } from '../integration/serviceKeys.ts';
 import { findEndpoint, SCOPES } from './catalog.ts';
 import { RECOGNITION_LADDER } from '../gamification/recognition.ts';
 import { BI_KPIS, parseFinancialCsv, periodReport, rankings, reconcile, type RankDim } from '../analytics/bi.ts';
-import { nextForFunnel, nextForPeriods, nextForRanking } from '../analytics/nextAction.ts';
+import { nextForFunnel, nextForMission, nextForPeriods, nextForRanking, type MissionStage } from '../analytics/nextAction.ts';
+import { nextForAbuse, nextForCampaigns, nextForExperiments, nextForFailures, nextForJourneyImpact, nextForSources } from '../analytics/nextActionReports.ts';
 import { FieldErrors } from '../crm/followups.ts';
 import { CampaignService, OBJECTIVES, REASON_LABEL, reasonKey, STEPS, type Campaign } from '../crm/campaigns.ts';
 import { buildOpenApi, API_VERSION } from './openapi.ts';
@@ -1126,7 +1127,43 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
           return { node: n.id, label: label(n as never), reached: new Set(inst.filter((i) => i.trace.some((t) => t.node === n.id)).map((i) => i.instance_id)).size, failed: hits.filter((t) => t.outcome === 'failed').length, suppressed: hits.filter((t) => t.outcome === 'suppressed').length };
         })];
         out = { ...nextForFunnel({ journey_id: jid, name: def.name, steps }, { days }), steps };
-      } else return { status: 422, body: { error: 'invalid_report', message: 'report: bi_period, bi_ranking o journey_funnel.' } };
+      } else if (rep === 'mission_funnel') {
+        const mid = String(req.query.get('mission') ?? '');
+        const m = app.gamification.list(T).find((x) => x.id === mid);
+        if (!m) return { status: 404, body: { error: 'not_found', message: 'Misión inexistente.' } };
+        const aud = req.query.get('audiencia') || undefined;
+        let rule: RuleNode | undefined;
+        try { rule = aud ? JSON.parse(aud) as RuleNode : undefined; } catch { return { status: 422, body: { error: 'invalid_segment', message: 'audiencia: regla de segmento en JSON.' } }; }
+        const nowD = app.clock.now(), nowIso = nowD.toISOString();
+        const inSeg = (pid: string) => { const p = app.ingestor.get(T, pid); return !!p && (!brand || p.brand_id === brand) && (!rule || evaluate(rule, p, nowD)); };
+        const prs = app.gamification.progressOf(T, mid).filter((x) => inSeg(x.player_id));
+        const startedP = prs.filter((x) => Date.parse(x.started_at ?? '') >= from && x.value > 0);
+        const assignedIds = new Set([...app.ingestor.all(T).filter((p) => inSeg(p.player_id) && app.gamification.eligible(m, p, nowIso)).map((p) => p.player_id), ...startedP.map((x) => x.player_id)]);
+        const done = startedP.filter((x) => x.completed_at);
+        const st = (x: { reward_status?: string }) => x.reward_status ?? '';
+        const stages: MissionStage[] = [
+          { key: 'assigned', label: 'Asignada', count: assignedIds.size },
+          { key: 'started', label: 'Iniciada', count: startedP.length },
+          { key: 'completed', label: 'Completada', count: done.length },
+          { key: 'rewarded', label: 'Recompensa confirmada', count: done.filter((x) => ['confirmed', 'xp_awarded'].includes(st(x))).length, failed: done.filter((x) => ['failed', 'uncertain'].includes(st(x))).length, suppressed: done.filter((x) => st(x).startsWith('suppressed')).length, pending: done.filter((x) => st(x) === 'reserved').length },
+        ];
+        out = { ...nextForMission({ mission_id: mid, name: m.name, stages }, { days, ...(aud ? { audiencia: aud } : {}) }), stages };
+      } else if (['journey_impact', 'acq_sources', 'campaign_uplift', 'experiments', 'bonus_abuse', 'failures'].includes(rep)) {
+        // mismo cálculo y mismos permisos que el reporte que la muestra
+        const SRC: Record<string, string> = { journey_impact: '/analytics/journey-impact', acq_sources: '/analytics/sources', campaign_uplift: '/analytics/campaigns', experiments: '/experiments/splits', bonus_abuse: '/risk/bonus-abuse', failures: '/failures' };
+        const q = new URLSearchParams(rep === 'acq_sources' ? { days: String(Math.min(90, Math.max(7, days))) } : {});
+        for (const k of ['reason', 'channel', 'brand']) { const v = req.query.get(k); if (rep === 'failures' && v) q.set(k, v); }
+        const sub = await route(app, { ...req, path: SRC[rep], query: q }, opts);
+        if (sub.status !== 200) return sub;
+        const b = sub.body as never as Record<string, unknown>;
+        const names = Object.fromEntries(app.registry.list(T).map((j) => [j.id, j.name]));
+        out = rep === 'journey_impact' ? nextForJourneyImpact({ window_days: Number(b.window_days), journeys: b.journeys as never, names })
+          : rep === 'acq_sources' ? nextForSources({ days: Number(b.days), sources: b.sources as never })
+          : rep === 'campaign_uplift' ? nextForCampaigns({ campaigns: b as never, names })
+          : rep === 'experiments' ? nextForExperiments({ splits: b.splits as never })
+          : rep === 'bonus_abuse' ? nextForAbuse(b as never)
+          : nextForFailures({ items: b.items as never });
+      } else return { status: 422, body: { error: 'invalid_report', message: 'report: bi_period, bi_ranking, journey_funnel, mission_funnel, journey_impact, acq_sources, campaign_uplift, experiments, bonus_abuse o failures.' } };
       return ok({ ...out, context: { days, brand: brand ?? null, report: rep } });
     }
     // Seguimientos: responsable, vencimiento, estado y resultado, con el origen para volver al contexto

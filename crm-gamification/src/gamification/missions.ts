@@ -24,7 +24,7 @@ export type Mission = {
   status: 'draft' | 'pending_approval' | 'active' | 'paused' | 'ended';
   created_by: string; approved_by?: string;
 };
-export type Progress = { mission_id: string; player_id: string; value: number; days: string[]; counted: string[]; deposits: Record<string, number>; completed_at?: string; reward_status?: string; disputed?: boolean };
+export type Progress = { mission_id: string; player_id: string; started_at?: string; value: number; days: string[]; counted: string[]; deposits: Record<string, number>; completed_at?: string; reward_status?: string; disputed?: boolean };
 export type GamificationDeps = { clock: Clock; audit: AuditLog; loyalty: LoyaltyService; rewards: RewardService; policy: PolicyEngine; profile: (t: string, p: string) => PlayerProfile | undefined };
 
 export type Badge = { id: string; name: string; description: string; test: (ctx: BadgeCtx) => boolean };
@@ -141,7 +141,7 @@ export class GamificationService {
       if (m.product && (e as EventEnvelope<'bet.settled'>).payload.product !== m.product) continue;
       if (e.event_type === 'bet.settled' && stake <= 0 && m.kind !== 'sum') continue; // no suma rondas ni días de racha
       const key = `${e.tenant_id}::${m.id}::${e.player_id}`;
-      const pr = this.#progress.get(key) ?? { mission_id: m.id, player_id: e.player_id, value: 0, days: [], counted: [], deposits: {} };
+      const pr = this.#progress.get(key) ?? { mission_id: m.id, player_id: e.player_id, started_at: e.occurred_at, value: 0, days: [], counted: [], deposits: {} };
       if (pr.completed_at || pr.counted.includes(e.event_id)) continue;
       pr.counted.push(e.event_id);
       if (e.event_type === 'deposit.settled') { const d = (e as EventEnvelope<'deposit.settled'>).payload; pr.deposits[d.deposit_id] = d.amount_minor; }
@@ -204,6 +204,11 @@ export class GamificationService {
     const badges = (this.#badges.get(`${tenant}::${player}`) ?? []).map((b) => ({ ...BADGES.find((x) => x.id === b.id)!, test: undefined, at: b.at }));
     return { opt_out: this.#deps.loyalty.isOptedOut(tenant, player), missions, badges, badge_catalog: BADGES.map((b) => ({ id: b.id, name: b.name, description: b.description })) };
   }
+  /** Progreso de todos los jugadores en una misión (para el embudo). */
+  progressOf(tenant: string, mission: string): Progress[] {
+    return [...this.#progress.entries()].filter(([k]) => k.startsWith(`${tenant}::${mission}::`)).map(([, v]) => v);
+  }
+
   stats(tenant: string) {
     return this.list(tenant).map((m) => {
       const prs = [...this.#progress.values()].filter((x) => x.mission_id === m.id && this.#progress.get(`${tenant}::${m.id}::${x.player_id}`) === x);

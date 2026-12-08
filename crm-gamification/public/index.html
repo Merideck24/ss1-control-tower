@@ -231,6 +231,8 @@
   tr.total td { font-weight: 500; color: var(--ink); border-top: 2px solid var(--brand); background: var(--brand-soft); }
   .funnel-row { display: grid; grid-template-columns: 130px 1fr 120px; gap: 12px; align-items: center; margin: 8px 0; }
   .funnel-row .bar { height: 12px; }
+  .mf-bar { width: var(--w); min-width: 2px; background: var(--brand); border-radius: 4px; transition: width .45s ease; } .mf-row > .linkish { text-align: left; text-transform: none; letter-spacing: 0; } .mf-row { border-radius: 6px; padding: 2px 4px; } .mf-row.mf-sel { outline: 2px solid var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); } .mf-help { border-left: 3px solid var(--brand); padding-left: 8px; }
+  @media (prefers-reduced-motion: reduce) { .mf-bar { transition: none; } }
   details summary { cursor: pointer; color: var(--brand); margin-top: 6px; }
   .chart { position: relative; min-width: 0; }
   .chart svg { display: block; width: 100%; overflow: visible; }
@@ -795,7 +797,50 @@ const CW = { opt: null, cur: null, rules: null, req: null };
 const ROLE_LABEL = { crm_analyst: 'Analista CRM', approver: 'Aprobador', support: 'Soporte', rg_officer: 'Juego responsable', tenant_admin: 'Admin de tenant', auditor: 'Auditor' };
 const NA_TAB = { tower: 'Control Tower', bi: 'Business Intelligence', analytics: 'Analítica', builder: 'Constructor', campaigns: 'Campañas' };
 /** Bloque visible con hallazgo, acción, fundamento, acceso directo y medición. `origin` se guarda en el seguimiento. */
-const NA_SCOPE = { bi_period: 'período', bi_ranking: 'ranking', journey_funnel: 'embudo del recorrido', tower: 'torre de control' };
+const NA_SCOPE = { bi_period: 'período', bi_ranking: 'ranking', journey_funnel: 'embudo del recorrido', tower: 'torre de control', mission_funnel: 'embudo de la misión', journey_impact: 'impacto de recorridos', acq_sources: 'fuentes de adquisición', campaign_uplift: 'tratamiento vs. control', experiments: 'experimentos', bonus_abuse: 'abuso de bonos', failures: 'cola de fallas' };
+/** Embudo de una misión: asignada → iniciada → completada → recompensa confirmada, con su siguiente acción. */
+const MF_STAGE_HELP = { assigned: 'Jugadores elegibles hoy (marca, vigencia, segmento, juego responsable y preferencias) más quienes ya iniciaron.', started: 'Iniciaron la misión en el período: al menos un evento contado.', completed: 'Completaron la meta.', rewarded: 'La recompensa quedó confirmada. Las supresiones por política son protecciones, no fallas.' };
+function missionFunnelCard(missions) {
+  const C = CTX(); const pick = missions.some((m) => m.id === C.mision) ? C.mision : (missions.find((m) => m.status === 'active') ?? missions[0]).id;
+  const days = ['7', '30', '90'].includes(C.days) ? C.days : '30';
+  return `<div class="card" id="mfcard"><h2>Embudo de misión</h2>
+    <div class="row"><label>Misión <select id="mfmission">${missions.map((m) => `<option value="${esc(m.id)}"${m.id === pick ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
+      <label>Período <select id="mfdays">${['7', '30', '90'].map((d) => `<option value="${d}"${d === days ? ' selected' : ''}>Últimos ${d} días</option>`).join('')}</select></label>
+      ${C.audiencia ? `<span class="chip brand" data-mf-seg>Segmento activo</span><button type="button" class="ghost" data-mf-segclear>Quitar el segmento</button>` : '<span class="muted">Todos los jugadores de la marca</span>'}</div>
+    <div id="mfout" aria-live="polite"><p class="muted">Cargando…</p></div></div><br>`;
+}
+async function missionFunnelLoad() {
+  const out = $('#mfout'); if (!out) return;
+  const C = CTX(); const mid = $('#mfmission').value, days = $('#mfdays').value;
+  const q = new URLSearchParams({ report: 'mission_funnel', mission: mid, days }); if (C.audiencia) q.set('audiencia', C.audiencia);
+  let na; try { na = await api(`/reports/next-action?${q}`); } catch (e) { out.innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
+  const top = na.stages[0].count || 0, sel = C.mision === mid ? C.etapa : undefined;
+  const prev = MF_LAST[mid + days + (C.audiencia ?? '')];
+  out.innerHTML = `<figure class="funnel" aria-labelledby="mf-cap"><figcaption id="mf-cap"><b>${esc($('#mfmission').selectedOptions[0].textContent)}</b> <span class="muted">Unidad: jugadores · Período: últimos ${esc(days)} días · Base: asignados (${int(top)})${C.audiencia ? ' · solo el segmento activo' : ''}</span></figcaption>
+    ${na.stages.map((st) => { const w = top ? Math.round((st.count / top) * 100) : 0; return `<div class="funnel-row mf-row${sel === st.key ? ' mf-sel' : ''}" data-mf-stage="${st.key}">
+      <button type="button" class="linkish" data-mf-pick="${st.key}" aria-pressed="${sel === st.key}">${esc(st.label)}</button>
+      <div class="bar mf-bar" role="img" aria-label="${esc(st.label)}: ${int(st.count)} (${top ? pct(st.count / top, 0) : '—'} de los asignados)" style="--w:${prev?.[st.key] ?? w}%" data-w="${w}"></div>
+      <span class="num"><b>${int(st.count)}</b> · ${top ? pct(st.count / top, 0) : '—'}${st.failed ? ` · <span class="bad">${int(st.failed)} fallas</span>` : ''}${st.suppressed ? ` · ${int(st.suppressed)} suprimidas` : ''}${st.pending ? ` · ${int(st.pending)} pendientes` : ''}</span></div>`; }).join('')}
+    <details><summary>Ver datos en tabla</summary><table class="funnel-t"><caption class="sr-only">Embudo de la misión</caption><tr><th>Etapa</th><th class="num">Jugadores</th><th class="num">% de asignados</th><th class="num">Fallas</th><th class="num">Suprimidas</th><th class="num">Pendientes</th></tr>
+      ${na.stages.map((st) => `<tr><th scope="row">${esc(st.label)}</th><td class="num">${int(st.count)}</td><td class="num">${top ? pct(st.count / top, 0) : '—'}</td><td class="num">${int(st.failed ?? 0)}</td><td class="num">${int(st.suppressed ?? 0)}</td><td class="num">${int(st.pending ?? 0)}</td></tr>`).join('')}</table></details>
+    ${sel ? `<p class="mf-help" data-mf-help><b>${esc(na.stages.find((x) => x.key === sel)?.label ?? '')}:</b> ${esc(MF_STAGE_HELP[sel] ?? '')}</p>` : ''}</figure>
+    ${nextActionHtml(na, 'mission_funnel')}`;
+  MF_LAST[mid + days + (C.audiencia ?? '')] = Object.fromEntries(na.stages.map((st) => [st.key, top ? Math.round((st.count / top) * 100) : 0]));
+  // las barras pasan del valor anterior al nuevo: muestra qué cambió al filtrar (sin animación con movimiento reducido)
+  requestAnimationFrame(() => out.querySelectorAll('.mf-bar').forEach((b) => b.style.setProperty('--w', `${b.dataset.w}%`)));
+  nextActionBind('mission_funnel', na, { type: 'report', id: `mission_funnel:${mid}`, label: `Embudo de la misión ${$('#mfmission').selectedOptions[0].textContent} · ${days} días`, route: 'gamification', context: { mision: mid, days, ...(C.audiencia ? { audiencia: C.audiencia } : {}) } });
+  out.querySelectorAll('[data-mf-pick]').forEach((b) => b.onclick = () => { const cur = CTX(); setRoute({ ctx: { ...cur, mision: mid, days, etapa: cur.etapa === b.dataset.mfPick && cur.mision === mid ? undefined : b.dataset.mfPick } }); missionFunnelLoad(); });
+  if (sel) requestAnimationFrame(() => out.querySelector('.mf-sel')?.scrollIntoView({ block: 'nearest' }));
+}
+const MF_LAST = {};
+function missionFunnelBind() {
+  if (!$('#mfcard')) return;
+  const sync = () => { const cur = CTX(); const mid = $('#mfmission').value; setRoute({ ctx: { ...cur, mision: mid, days: $('#mfdays').value, etapa: cur.mision === mid ? cur.etapa : undefined } }); missionFunnelLoad(); };
+  $('#mfmission').onchange = sync; $('#mfdays').onchange = sync;
+  const clr = $('[data-mf-segclear]'); if (clr) clr.onclick = () => { const { audiencia, ...rest } = CTX(); setRoute({ ctx: rest }); show(); };
+  if (CTX().mision) $('#mfcard').scrollIntoView({ block: 'start' });
+  missionFunnelLoad();
+}
 function nextActionHtml(na, key, level = 3) {
   if (!na) return '';
   const h = `h${level}`;
@@ -813,6 +858,15 @@ function nextActionHtml(na, key, level = 3) {
 }
 const NA = {};
 let TOWER_NA = null;
+/** Bloques que una vista dibuja con su HTML; se conectan después de insertarla en la página. */
+const NA_PENDING = [];
+function naBlock(key, na, origin) { if (!na) return ''; NA_PENDING.push([key, na, origin]); return nextActionHtml(na, key); }
+function naFlush() { while (NA_PENDING.length) { const [k, na, o] = NA_PENDING.shift(); if (document.querySelector(`[data-nextaction="${k}"]`)) nextActionBind(k, na, o); } }
+/** Pide la siguiente acción de varios reportes a la vez; si un reporte no está permitido para el rol, no aparece. */
+async function naFetch(reports, extra = {}) {
+  const res = await Promise.all(reports.map((r) => api(`/reports/next-action?${new URLSearchParams({ report: r, ...extra })}`).catch(() => null)));
+  return Object.fromEntries(reports.map((r, i) => [r, res[i]]));
+}
 /** Conecta un bloque: el acceso directo abre el destino con el contexto; el seguimiento guarda este reporte como origen. */
 function nextActionBind(key, na, origin) {
   NA[key] = na;
@@ -997,7 +1051,7 @@ async function show() {
   try { clearTimeout(B.timer); } catch { /* B aún no existe en el primer render */ } // ni trabajo pendiente de la vista anterior
   try { if (current !== 'loyalty') rtStop(); } catch { /* aún sin tiempo real */ }
   v.innerHTML = '<p class="muted">Cargando…</p>';
-  try { v.innerHTML = await VIEWS[current](); BIND[current]?.(); addCsvButtons(v); nameTables(v); pageToc(v); v.querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => { if (b.dataset.lb) { LBQ.board = b.dataset.lb; LBQ.page = 1; } document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click(); }); }
+  try { NA_PENDING.length = 0; v.innerHTML = await VIEWS[current](); BIND[current]?.(); naFlush(); addCsvButtons(v); nameTables(v); pageToc(v); v.querySelectorAll('[data-gotab]').forEach((b) => b.onclick = () => { if (b.dataset.lb) { LBQ.board = b.dataset.lb; LBQ.page = 1; } document.querySelector(`#tabs [data-k="${b.dataset.gotab}"]`)?.click(); }); }
   catch (e) { v.innerHTML = `<div class="card bad">Error: ${esc(e.message)}</div>`; }
 }
 
@@ -1480,6 +1534,7 @@ const VIEWS = {
     return `<div class="card scroll"><h2>Misiones</h2><table><tr><th>Misión</th><th>Meta</th><th>Recompensa</th><th>Estado</th><th class="num">Participan</th><th class="num">Completan</th><th class="num">Tasa</th><th class="num">XP</th><th class="num">Costo bonos</th><th><span class="sr-only">Acciones</span></th></tr>
       ${g.missions.map((m) => `<tr><td>${esc(m.name)}<br><span class="muted">${esc(m.description)}</span>${m.disputed ? `<br><span class="warn">${m.disputed} en revisión por reverso</span>` : ''}</td><td>${target(m)}</td><td>${reward(m)}</td><td><span class="chip ${m.status === 'active' ? 'brand' : ''}">${ST[m.status] ?? esc(m.status)}</span></td><td class="num">${int(m.participants)}</td><td class="num">${int(m.completions)}</td><td class="num">${pct(m.completion_rate, 0)}</td><td class="num">${int(m.xp_awarded)}</td><td class="num">${moneyC(m.reward_cost_minor)}</td><td class="num">${act(m)}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin misiones.</td></tr>'}</table>
       <p class="muted">No participan jugadores con la gamificación desactivada ni con restricción de juego responsable. Las misiones con bono requieren aprobación de otra persona y el bono pasa por política y presupuesto. Un reverso de depósito corrige el progreso; si la misión ya estaba completada queda en revisión.</p></div><br>
+      ${can('analytics.read') && g.missions.length ? missionFunnelCard(g.missions) : ''}
       ${can('journeys.draft') ? `<div class="card"><h2>Nueva misión</h2>${missionFormHtml(sample, MISSION_REWARDS)}
         <details class="tech"><summary>Editar como JSON (avanzado)</summary><textarea id="mdraft" rows="10" aria-label="Definición de la misión (JSON)">${esc(JSON.stringify(sample, null, 2))}</textarea>
         <div class="row"><button type="button" class="ghost" id="mapply">Aplicar el JSON al formulario</button></div></details>
@@ -1510,6 +1565,8 @@ const VIEWS = {
   },
   async analytics() {
     const [rs, md, nb, ab, sp, chs, ji, srcq] = await Promise.all([api('/analytics/campaigns'), api('/models'), api('/nba/summary'), can('abuse.read') ? api('/risk/bonus-abuse') : null, api('/experiments/splits'), api('/channels/status'), api('/analytics/journey-impact'), can('performance.read') ? api('/analytics/sources') : null]);
+    const NAR = await naFetch(['journey_impact', 'campaign_uplift', 'experiments', ...(can('performance.read') ? ['acq_sources'] : []), ...(can('abuse.read') ? ['bonus_abuse'] : [])], { days: '30' });
+    const naA = (k, label) => naBlock(k, NAR[k], { type: 'report', id: k, label, route: 'analytics', context: { reporte: k } });
     const f3 = (x) => x === null || x === undefined ? '—' : x.toLocaleString('es-CO', { maximumFractionDigits: 3, minimumFractionDigits: 3 });
     const models = `<div class="card scroll"><h2>Modelos predictivos</h2>
       <p class="muted" style="margin-top:0">${md.notes.map(esc).join(' ')}</p>
@@ -1524,7 +1581,7 @@ const VIEWS = {
       ${nb.actions.map((a) => `<tr><td>${esc(a.label)}</td><td class="num">${int(a.players)}</td><td class="num">${moneyC(a.expected_value_minor)}</td><td class="num">${a.action === 'no_contact' || !can('segments.preview') ? '' : `<button class="ghost" data-nba='${esc(JSON.stringify({ field: 'nba.action', op: 'eq', value: a.action }))}'>Ver segmento</button>`}</td></tr>`).join('')}</table>
       <p class="muted">${esc(nb.note)} ${int(nb.with_blocked_candidates)} jugadores tenían alguna acción bloqueada por política (consentimiento, frecuencia, juego responsable), que nunca se recomienda.</p></div><br>`;
     const TIER = { ok: ['ok', 'Normal'], watch: ['warn', 'Vigilar'], high: ['bad', 'Alto'] };
-    const abuseCard = !ab ? '' : `<div class="card scroll"><h2>Abuso de bonos</h2>
+    const abuseCard = !ab ? '' : `<div class="card scroll"><h2>Abuso de bonos</h2>${naA('bonus_abuse', 'Abuso de bonos')}
       <div class="row"><span class="chip bad">${int(ab.tiers.high)} riesgo alto</span><span class="chip">${int(ab.tiers.watch)} vigilar</span><span class="chip">${int(ab.tiers.ok)} normales</span><span class="chip brand">${int(ab.tiers.valuable)} valiosos (bono escalable)</span>
         <span class="muted">${int(ab.held_grants)} bonos retenidos para revisión · ${int(ab.scaled_grants.down)} reducidos · ${int(ab.scaled_grants.up)} escalados</span>
         ${ab.tiers.high && can('segments.preview') ? `<button class="ghost" data-nba='${esc(JSON.stringify({ field: 'abuse.tier', op: 'eq', value: 'high' }))}'>Ver segmento</button>` : ''}</div>
@@ -1537,7 +1594,7 @@ const VIEWS = {
           ${can('abuse.review') ? `<button class="ghost" data-abr="${esc(a.player_id)}" data-st="cleared">Descartar</button> <button class="ghost" data-abr="${esc(a.player_id)}" data-st="confirmed">Confirmar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin jugadores marcados.</td></tr>'}</table>
       <p class="muted">${esc(ab.note)} Reglas ${esc(ab.rules.version)}; una revisión vale ${ab.rules.review_valid_days} días. Usa <code>abuse.tier</code> y <code>abuse.score</code> en Segmentos.</p></div><br>`;
     const PH = { fixed: 'Reparto fijo', warmup: 'Calentamiento', optimizing: 'Optimizando' };
-    const splitCard = !sp.splits.length ? '' : `<div class="card scroll"><h2>Experimentos A/B/n en recorridos</h2>${sp.splits.map((x) => `
+    const splitCard = !sp.splits.length ? '' : `<div class="card scroll"><h2>Experimentos A/B/n en recorridos</h2>${naA('experiments', 'Experimentos A/B/n en recorridos')}${sp.splits.map((x) => `
       <div class="row"><b>${esc(x.journey)}</b><span class="chip">v${x.version} · ${esc(x.node)}</span><span class="chip brand">${PH[x.phase]}</span><span class="muted">conversión: ${esc(x.metric.event)} en ${x.metric.window_hours} h${x.mode === 'bandit' ? ` · exploración mínima ${x.min_explore_pct} %` : ''}</span></div>
       <table><tr><th>Variante</th><th class="num">Asignados</th><th class="num">Cerrados</th><th class="num">Conversiones</th><th class="num">Tasa (IC 95 %)</th><th class="num">Prob. de ser la mejor</th><th class="num">Reparto actual</th></tr>
       ${x.variants.map((v) => `<tr><td>${esc(v.label)}</td><td class="num">${int(v.assigned)}</td><td class="num">${int(v.decided)}</td><td class="num">${int(v.conversions)}</td>
@@ -1548,7 +1605,7 @@ const VIEWS = {
       ${chs.channels.map((c) => `<tr><td>${esc(CHN[c.channel] ?? c.channel)}</td><td class="num">${int(c.accepted)}</td><td class="num">${int(c.failed)}</td><td class="num">${int(c.suppressed)}</td><td class="num">${int(c.deferred)}</td><td class="muted">${c.top_reasons.map((r) => `${lbl(r.reason)} (${int(r.n)})`).join(' · ')}</td></tr>`).join('')}</table>
       <p class="muted">Bandeja in-app: ${int(chs.inbox.delivered)} mensajes en la bandeja, ${int(chs.inbox.read)} abiertos por el jugador (${chs.inbox.delivered ? pct(chs.inbox.read / chs.inbox.delivered, 0) : '—'}). Una apertura se cuenta cuando el jugador abre o archiva el mensaje en su bandeja. Transporte SMS/WhatsApp/Telegram: ${esc(chs.transport)}. ${esc(chs.note)}</p></div><br>`;
     const JN = (n) => n === null || n === undefined ? '—' : `${n >= 0 ? '+' : '−'}${moneyC(Math.abs(n))}`;
-    const impactCard = `<div class="card scroll"><h2>Ranking de recorridos por impacto</h2><table><tr><th>#</th><th>Recorrido</th><th class="num">Tratados / control</th><th class="num">Depósito tras entrar</th><th class="num">NGR por jugador (trat. / ctrl.)</th><th class="num">Incremento por jugador (IC 95 %)</th><th class="num">Costo</th><th class="num">ROI</th></tr>
+    const impactCard = `<div class="card scroll"><h2>Ranking de recorridos por impacto</h2>${naA('journey_impact', 'Ranking de recorridos por impacto')}<table><tr><th>#</th><th>Recorrido</th><th class="num">Tratados / control</th><th class="num">Depósito tras entrar</th><th class="num">NGR por jugador (trat. / ctrl.)</th><th class="num">Incremento por jugador (IC 95 %)</th><th class="num">Costo</th><th class="num">ROI</th></tr>
       ${ji.journeys.map((r, i) => `<tr><td>${r.rank_score === null ? '—' : i + 1}</td><td>${esc(r.name)}${r.lift.note ? `<br><span class="warn">${esc(r.lift.note)}</span>` : ''}</td><td class="num">${int(r.treatment.n)} / ${int(r.control.n)}${r.maturing ? `<br><span class="muted">${int(r.maturing)} madurando</span>` : ''}</td>
         <td class="num">${pct(r.treatment.deposit_rate, 0)} / ${r.control.n ? pct(r.control.deposit_rate, 0) : '—'}</td><td class="num">${moneyC(r.treatment.ngr_per_player_minor)} / ${r.control.n ? moneyC(r.control.ngr_per_player_minor) : '—'}</td>
         <td class="num"><b class="${r.lift.ngr_ci95_minor && r.lift.ngr_ci95_minor[0] > 0 ? 'ok' : r.lift.ngr_ci95_minor && r.lift.ngr_ci95_minor[1] < 0 ? 'bad' : ''}">${JN(r.lift.ngr_per_player_minor)}</b>${r.lift.ngr_ci95_minor ? `<br><span class="muted">[${JN(r.lift.ngr_ci95_minor[0])}; ${JN(r.lift.ngr_ci95_minor[1])}]</span>` : ''}</td>
@@ -1556,11 +1613,11 @@ const VIEWS = {
       ${ji.rewards.length ? `<p><b>Recompensas:</b> ${ji.rewards.map((w) => `${lbl(w.reward_id)}: ${w.ngr_per_cost === null ? 'sin medición' : `${w.ngr_per_cost >= 0 ? '+' : '−'}$${num(Math.abs(w.ngr_per_cost), 2)} de NGR incremental por cada $1 de bono`}${w.reliable ? '' : ' (muestra insuficiente)'}`).join(' · ')}</p>` : ''}
       <p class="muted">${esc(ji.note)} Verde: el intervalo está por encima de cero; rojo: por debajo. El orden descuenta la incertidumbre.</p></div><br>`;
     const VD = { buena: ['ok', 'Buena'], vigilar: ['warn', 'Vigilar'], mala: ['bad', 'Mala'], sin_datos: ['muted', 'Sin datos'] };
-    const srcCard = !srcq ? '' : `<div class="card scroll"><h2>Calidad de fuentes de adquisición · ${srcq.days} días</h2><table><tr><th>Fuente</th><th class="num">Registros</th><th class="num">Primer depósito</th><th class="num">Valor previsto 30 d</th><th class="num">Activos a 7 d</th><th class="num">Abuso</th><th class="num">Riesgo JR</th><th class="num" title="Cohortes registradas en la ventana de esta tabla">Costo por FTD (${srcq.days} d)</th><th>Veredicto</th></tr>
-      ${srcq.sources.map((s) => `<tr><td>${esc(s.name)}<br><span class="muted">${esc(s.channel)}</span></td><td class="num">${int(s.registrations)}</td><td class="num">${pct(s.ftd_rate, 0)}</td><td class="num">${s.predicted_value_30d_minor === null ? '—' : moneyC(s.predicted_value_30d_minor)}</td><td class="num">${s.d7_active_rate === null ? '—' : pct(s.d7_active_rate, 0)}</td><td class="num">${pct(s.abuse_share, 0)}</td><td class="num">${pct(s.rg_share, 0)}</td><td class="num">${s.cost_per_ftd_minor === null ? '—' : moneyC(s.cost_per_ftd_minor)}</td>
+    const srcCard = !srcq ? '' : `<div class="card scroll"><h2>Calidad de fuentes de adquisición · ${srcq.days} días</h2>${naA('acq_sources', 'Calidad de fuentes de adquisición')}<table><tr><th>Fuente</th><th class="num">Registros</th><th class="num">Primer depósito</th><th class="num">Valor previsto 30 d</th><th class="num">Activos a 7 d</th><th class="num">Abuso</th><th class="num">Riesgo JR</th><th class="num" title="Cohortes registradas en la ventana de esta tabla">Costo por FTD (${srcq.days} d)</th><th>Veredicto</th></tr>
+      ${srcq.sources.map((s) => `<tr data-fuente="${esc(s.campaign_id)}"${CTX().fuente === s.campaign_id ? ' class="row-sel"' : ''}><td>${esc(s.name)}<br><span class="muted">${esc(s.channel)}</span></td><td class="num">${int(s.registrations)}</td><td class="num">${pct(s.ftd_rate, 0)}</td><td class="num">${s.predicted_value_30d_minor === null ? '—' : moneyC(s.predicted_value_30d_minor)}</td><td class="num">${s.d7_active_rate === null ? '—' : pct(s.d7_active_rate, 0)}</td><td class="num">${pct(s.abuse_share, 0)}</td><td class="num">${pct(s.rg_share, 0)}</td><td class="num">${s.cost_per_ftd_minor === null ? '—' : moneyC(s.cost_per_ftd_minor)}</td>
         <td><span class="${VD[s.verdict][0]}">${VD[s.verdict][1]}</span><br><span class="muted">${s.reasons.map(esc).join('; ')}</span></td></tr>`).join('')}</table>
       <p class="muted">Promedio del período: primer depósito ${pct(srcq.baseline.ftd_rate, 0)}, valor previsto ${srcq.baseline.predicted_value_30d_minor === null ? '—' : moneyC(srcq.baseline.predicted_value_30d_minor)}, activos a 7 días ${srcq.baseline.d7_active_rate === null ? '—' : pct(srcq.baseline.d7_active_rate, 0)}. ${esc(srcq.note)}</p></div><br>`;
-    return `${models}${impactCard}${srcCard}${nbaCard}${chCard}${splitCard}${abuseCard}<div class="card scroll"><h2>Tratamiento vs. control (depósito en 14 días tras entrar)</h2><table><tr><th>Campaña</th><th>Métrica</th><th>Tratamiento</th><th>Control</th><th>Conversión observada</th><th>Incremento estimado (IC 95 %)</th><th>Costo</th></tr>
+    return `${models}${impactCard}${srcCard}${nbaCard}${chCard}${splitCard}${abuseCard}<div class="card scroll"><h2>Tratamiento vs. control (depósito en 14 días tras entrar)</h2>${naA('campaign_uplift', 'Tratamiento vs. control')}<table><tr><th>Campaña</th><th>Métrica</th><th>Tratamiento</th><th>Control</th><th>Conversión observada</th><th>Incremento estimado (IC 95 %)</th><th>Costo</th></tr>
       ${rs.map((r) => `<tr><td>${esc(r.campaign)}</td><td>${esc(r.primary_metric)}</td><td class="num">${int(r.treatment.conversions)}/${int(r.treatment.n)}</td><td class="num">${r.control.n ? `${int(r.control.conversions)}/${int(r.control.n)}` : '—'}</td><td class="num">${pct(r.observed_conversion)}</td>
         <td>${r.estimated_lift.absolute === null ? '—' : `${pp(r.estimated_lift.absolute)} [${pp(r.estimated_lift.ci95[0])}; ${pp(r.estimated_lift.ci95[1])}]`}${r.estimated_lift.reliable ? '' : `<br><span class="warn">${esc(r.estimated_lift.note)}</span>`}</td><td>${money(r.cost_minor, r.currency)}</td></tr>`).join('')}
     </table><p class="muted">La conversión observada no es incremento. El incremento se estima contra un grupo de control asignado por jugador de forma estable.</p></div>`;
@@ -1911,13 +1968,15 @@ const VIEWS = {
       ${can('alerts.configure') ? `<div class="row"><button class="ghost" data-wrot="${esc(g.id)}">Rotar semilla (revela la anterior)</button></div>` : ''}</div><br>`; }).join('')}`;
   },
   async failures() {
+    // los filtros viajan en la URL: sobreviven a la recarga y el acceso directo de una recomendación los aplica
+    const C = CTX(); for (const k of ['brand', 'journey', 'channel', 'status', 'reason', 'from', 'to']) FQ[k] = C[k] ?? ''; FQ.resolved = C.resueltas === '1';
     const F = FQ;
     const qs = new URLSearchParams(Object.entries({ brand: F.brand, journey: F.journey, channel: F.channel, status: F.status, reason: F.reason, from: F.from, to: F.to ? F.to + 'T23:59:59Z' : '', resolved: F.resolved ? '1' : '' }).filter(([, v]) => v));
-    const [q, brands, js] = await Promise.all([api('/failures?' + qs), api('/brands').catch(() => []), api('/journeys').catch(() => [])]);
+    const [q, brands, js, naF] = await Promise.all([api('/failures?' + qs), api('/brands').catch(() => []), api('/journeys').catch(() => []), api(`/reports/next-action?${new URLSearchParams({ report: 'failures', ...(F.reason ? { reason: F.reason } : {}), ...(F.channel ? { channel: F.channel } : {}), ...(F.brand ? { brand: F.brand } : {}) })}`).catch(() => null)]);
     const jids = [...new Set(js.map((j) => j.id))];
     const opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
     const CLS = { transitoria: 'warn', requiere_correccion: 'bad', incierta: 'warn' };
-    return `<div class="card"><h2>Cola de fallas de entrega</h2>
+    return `<div class="card"><h2>Cola de fallas de entrega</h2>${naBlock('failures', naF, { type: 'report', id: 'failures', label: 'Cola de fallas de entrega', route: 'failures', context: Object.fromEntries(Object.entries({ reason: F.reason, channel: F.channel, brand: F.brand }).filter(([, v]) => v)) })}
       <p class="muted">Mensajes que el proveedor rechazó (fallidos) o que quedaron sin respuesta (inciertos: el proveedor pudo aceptarlos). Elige una falla para ver qué pasó y si conviene reprocesarla.</p>
       <div class="row">${kv(q.by_class)}</div>
       <form id="fqf" class="row fqf" aria-label="Filtros de la cola">
@@ -2610,8 +2669,9 @@ const BIND = {
   },
   failures() {
     const f = $('#fqf');
-    if (f) f.onsubmit = (ev) => { ev.preventDefault(); const d = new FormData(f); FQ = { ...FQ, brand: d.get('brand') ?? '', journey: d.get('journey') ?? '', channel: d.get('channel') ?? '', status: d.get('status') ?? '', reason: String(d.get('reason') ?? '').trim(), from: d.get('from') ?? '', to: d.get('to') ?? '', resolved: d.get('resolved') === 'on', open: '' }; show(); };
-    if ($('#fqclear')) $('#fqclear').onclick = () => { FQ = { brand: '', journey: '', channel: '', status: '', reason: '', from: '', to: '', resolved: false, open: '' }; show(); };
+    if (f) f.onsubmit = (ev) => { ev.preventDefault(); const d = new FormData(f); FQ = { ...FQ, brand: d.get('brand') ?? '', journey: d.get('journey') ?? '', channel: d.get('channel') ?? '', status: d.get('status') ?? '', reason: String(d.get('reason') ?? '').trim(), from: d.get('from') ?? '', to: d.get('to') ?? '', resolved: d.get('resolved') === 'on', open: '' };
+      setRoute({ ctx: Object.fromEntries(Object.entries({ brand: FQ.brand, journey: FQ.journey, channel: FQ.channel, status: FQ.status, reason: FQ.reason, from: FQ.from, to: FQ.to, resueltas: FQ.resolved ? '1' : '' }).filter(([, v]) => v)) }); show(); };
+    if ($('#fqclear')) $('#fqclear').onclick = () => { FQ = { brand: '', journey: '', channel: '', status: '', reason: '', from: '', to: '', resolved: false, open: '' }; setRoute({ ctx: {} }); show(); };
     document.querySelectorAll('[data-fopen]').forEach((b) => b.onclick = () => openFailure(b.dataset.fopen));
     if (FQ.open) openFailure(FQ.open, false);
   },
@@ -3199,6 +3259,7 @@ const BIND = {
       const tc = Number(d.get('tcost')) || 0;
       post('/gamification/minigames', { id: d.get('id'), brand_id: 'rumbawin', name: d.get('name'), kind: 'wheel', spins_per_day: Number(d.get('spins')) || 0, ...(tc ? { ticket_spin_cost: tc, extra_spins_per_day: Number(d.get('extra')) || 0 } : {}), prizes }, '#wnewout', (g) => `Ruleta «${g.name}» guardada: queda pendiente de aprobación por otra persona. Se publicó el compromiso de su semilla.`); }; }
     const gv = $('#gver'); if (gv) gv.onsubmit = async (ev) => { ev.preventDefault(); const d = new FormData(gv); try { const r = await api(`/gamification/minigames/${encodeURIComponent(d.get('g'))}/verify?seed=${encodeURIComponent(d.get('seed'))}&player=${encodeURIComponent(d.get('player'))}&nonce=${encodeURIComponent(d.get('nonce'))}`); $('#gverout').innerHTML = `<p>Compromiso de esa semilla: <code>${esc(r.commit.slice(0, 16))}…</code> · resultado del giro: <b>${esc(r.outcome)}</b>. Compáralo con el compromiso publicado y con el resultado registrado.</p>`; } catch (e) { $('#gverout').innerHTML = `<p class="bad">${esc(e.message)}</p>`; } };
+    missionFunnelBind();
     document.querySelectorAll('[data-mact]').forEach((b) => b.onclick = async () => {
       try { const m = await api(`/gamification/missions/${b.dataset.mid}/${b.dataset.mact}`, { method: 'POST' }); flash(m.status === 'pending_approval' ? 'Misión enviada a aprobación. La activa otra persona con rol Aprobador.' : m.status === 'active' ? 'Misión activa.' : 'Misión en pausa.', 'ok'); show(); }
       catch (e) { flash(e.message, 'bad'); }
@@ -3246,6 +3307,9 @@ const BIND = {
     };
   },
   analytics() {
+    // acceso directo de una recomendación: lleva al reporte y marca la fila (fuente) señalada
+    const C = CTX();
+    if (C.reporte) requestAnimationFrame(() => { const card = document.querySelector(`[data-nextaction="${CSS.escape(C.reporte)}"]`)?.closest('.card'); const row = C.fuente ? document.querySelector(`tr[data-fuente="${CSS.escape(C.fuente)}"]`) : null; (row ?? card)?.scrollIntoView({ block: 'center' }); (row ?? card)?.setAttribute('tabindex', '-1'); (row ?? card)?.focus({ preventScroll: true }); });
     document.querySelectorAll('[data-nba]').forEach((b) => b.onclick = () => openSegmentWith(JSON.parse(b.dataset.nba)));
     document.querySelectorAll('[data-abr]').forEach((b) => b.onclick = async () => {
       try { await api(`/risk/bonus-abuse/${encodeURIComponent(b.dataset.abr)}/review`, { method: 'POST', body: { status: b.dataset.st, note: $('#abnote').value } });
