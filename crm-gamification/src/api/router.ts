@@ -31,6 +31,7 @@ import { findEndpoint, SCOPES } from './catalog.ts';
 import { RECOGNITION_LADDER } from '../gamification/recognition.ts';
 import { BI_KPIS, parseFinancialCsv, periodReport, rankings, reconcile, type RankDim } from '../analytics/bi.ts';
 import { nextForFunnel, nextForMission, nextForPeriods, nextForRanking, type MissionStage } from '../analytics/nextAction.ts';
+import { stepDwell, longestDwell } from '../analytics/journeyDwell.ts';
 import { nextForAbuse, nextForCampaigns, nextForExperiments, nextForFailures, nextForJourneyImpact, nextForSources } from '../analytics/nextActionReports.ts';
 import { FieldErrors } from '../crm/followups.ts';
 import { CampaignService, OBJECTIVES, REASON_LABEL, reasonKey, STEPS, type Campaign } from '../crm/campaigns.ts';
@@ -1124,9 +1125,9 @@ export async function route(app: App, req: ApiRequest, opts: { ask?: AskFn; writ
         const label = (n: { id: string; type: string; template?: string; channel?: string }) => n.type === 'message' ? `Mensaje ${n.channel ?? ''} «${n.template ?? ''}»`.trim() : n.type === 'wait' ? 'Espera' : n.type === 'condition' ? 'Condición' : n.type === 'grant_reward' ? 'Recompensa' : n.type === 'exit' ? 'Fin' : n.id;
         const steps = [{ node: '__entry', label: 'Entrada', reached: inst.length }, ...def.nodes.map((n) => {
           const hits = inst.flatMap((i) => i.trace.filter((t) => t.node === n.id));
-          return { node: n.id, label: label(n as never), reached: new Set(inst.filter((i) => i.trace.some((t) => t.node === n.id)).map((i) => i.instance_id)).size, failed: hits.filter((t) => t.outcome === 'failed').length, suppressed: hits.filter((t) => t.outcome === 'suppressed').length };
+          return { node: n.id, type: n.type, label: label(n as never), reached: new Set(inst.filter((i) => i.trace.some((t) => t.node === n.id)).map((i) => i.instance_id)).size, failed: hits.filter((t) => t.outcome === 'failed').length, suppressed: hits.filter((t) => t.outcome === 'suppressed').length, dwell: stepDwell(inst, n.id) };
         })];
-        out = { ...nextForFunnel({ journey_id: jid, name: def.name, steps }, { days }), steps };
+        out = { ...nextForFunnel({ journey_id: jid, name: def.name, steps }, { days }), steps, slowest: longestDwell(steps)?.node ?? null };
       } else if (rep === 'mission_funnel') {
         const mid = String(req.query.get('mission') ?? '');
         const m = app.gamification.list(T).find((x) => x.id === mid);
